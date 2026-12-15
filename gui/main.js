@@ -75,7 +75,8 @@ function updateTarget() {
     const bundle = resolve(process.execPath, "../../..");
     return writable(dirname(bundle), bundle) && statSync(bundle).dev === statSync(homedir()).dev ? { kind: "mac", bundle } : null;
   }
-  if (process.platform === "win32") return process.arch === "ia32" ? null : { kind: "win" };
+  // This build has no trusted Windows release signer. Link to upstream releases for manual review.
+  if (process.platform === "win32") return null;
   if (process.platform === "linux" && process.arch === "x64") {
     // an AppImage in a folder it may write; or the .deb, installed with dpkg
     const file = process.env.APPIMAGE;
@@ -354,7 +355,8 @@ app.whenReady().then(() => {
 
   // from the window's own page only: not from a frame in it (a post's video), which has no way to ask anyway (the
   // preload is the page's alone)
-  const mine = (e) => e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame;
+  const mine = (e) => e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame
+    && e.senderFrame?.url === new URL("./renderer/index.html", import.meta.url).href;
   ipcMain.handle("act", async (e, name, ...args) => {
     const result = await act(e, name, args);
     controller.did(name, args, result); // counted, with usage reports on (src/reports.ts)
@@ -376,8 +378,11 @@ app.whenReady().then(() => {
   // a named link, a page of the repo (the update's notes link its pull requests), Telegram's own link to this computer's
   // proxy (the proxy card's button), or an address one of the news' posts links (its signed feed's: its button's, a
   // link in its words, a video's page)
-  const link = (which) => LINKS[which] ?? (typeof which === "string" && (which.startsWith(`${REPO_URL}/`) || TELEGRAM.test(which) || controller.newsLink(which)) ? which : null);
-  ipcMain.handle("open", (e, which) => mine(e) && link(which) && shell.openExternal(link(which)));
+  const link = (which) => typeof which === "string" && Object.hasOwn(LINKS, which) ? LINKS[which] : (typeof which === "string" && (which.startsWith(`${REPO_URL}/`) || TELEGRAM.test(which) || controller.newsLink(which)) ? which : null);
+  ipcMain.handle("open", (e, which) => {
+    const url = mine(e) && link(which);
+    if (url) return shell.openExternal(url);
+  });
 
   // Shutting down or restarting with global mode on: hold it until the routes and DNS are back (Linux, macOS)
   powerMonitor.on("shutdown", (e) => {

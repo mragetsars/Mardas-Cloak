@@ -18,9 +18,10 @@
     "flags": "electron flag-icons.mjs"
   },
   "devDependencies": {
-    "electron": "44.7.0",
-    "electron-builder": "26.17.0"
+    "electron": "44.12.2",
+    "electron-builder": "26.18.0"
   },
+  "overrides": { "tar": "8.1.8" },
   "build": {
     "appId": "io.github.diercohen.foxhole",
     "productName": "Foxhole",
@@ -31,7 +32,7 @@
     "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "category": "public.app-category.utilities", "identity": "-", "hardenedRuntime": false,
       "extendInfo": { "NSCameraUsageDescription": "Foxhole scans another device's QR code with the camera, to sign it in." },
       "artifactName": "${productName}-${version}-${arch}.${ext}" },
-    "win": { "target": "nsis" },
+    "win": { "target": "nsis", "electronLanguages": ["en-US", "fa", "ru"] },
     "nsis": { "artifactName": "${productName}-${version}-setup.${ext}" },
     "appImage": { "artifactName": "${productName}-${version}.${ext}", "executableArgs": ["--no-sandbox"] },
     "deb": { "artifactName": "foxhole-desktop_${version}_amd64.${ext}" },
