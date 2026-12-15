@@ -134,6 +134,7 @@ export function importPlan(mine: Settings, sh: Shared): Partial<Pick<Settings, "
 }
 
 export interface ShareServer {
+  readonly port: number;
   close(): void;
 }
 
@@ -156,7 +157,7 @@ const ENGLISH: Words = (strings, ...values) => strings.reduce((out, s, i) => out
  * page of a `computer` waits while the app comes, says how the phone signs in from there after, and tells an iPhone
  * what works for it. `t` and `lang`: the page's words and language. A download under way when it's closed still finishes.
  */
-export async function serveShare(opts: { name: string; version?: string; apk: string | null | (() => ApkNow); computer?: boolean; t?: Words; lang?: string; port?: number }): Promise<ShareServer> {
+export async function serveShare(opts: { name: string; version?: string; apk: string | null | (() => ApkNow); computer?: boolean; t?: Words; lang?: string; port?: number; host?: string }): Promise<ShareServer> {
   const now = (): ApkNow => (typeof opts.apk === "function" ? opts.apk() : { file: opts.apk, version: opts.version ?? null });
   const server = http.createServer((req, res) => {
     const path = (req.url ?? "/").split("?")[0];
@@ -177,8 +178,10 @@ export async function serveShare(opts: { name: string; version?: string; apk: st
     const html = page({ name: opts.name, apk, href: file, size, computer: !!opts.computer, t: opts.t ?? ENGLISH, lang: opts.lang ?? "en" });
     res.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }).end(html);
   });
-  await new Promise<void>((resolve, reject) => server.once("error", reject).listen(opts.port ?? SHARE_PORT, "0.0.0.0", () => resolve()));
-  return { close: () => void server.close() };
+  await new Promise<void>((resolve, reject) => server.once("error", reject).listen(opts.port ?? SHARE_PORT, opts.host ?? "0.0.0.0", () => resolve()));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing share address");
+  return { port: address.port, close: () => void server.close() };
 }
 
 /**
