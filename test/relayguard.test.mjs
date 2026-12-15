@@ -19,6 +19,23 @@ const relayJs = JSON.stringify(new URL("../dist/relay.js", import.meta.url).href
 const recorder = [process.execPath, "-e", "require('fs').appendFileSync(process.env.REC, JSON.stringify(process.argv.slice(1)) + '\\n')"];
 const plan = macGuardPlan({ service: "Wi-Fi", servers: ["192.168.1.1"] }, [["route", "-n", "delete", "-host", "1.2.3.4"], ["route", "-n", "delete", "-net", "0.0.0.0/1"]]);
 
+// Wait for bind and handler registration even on a busy machine.
+function ready(child) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => child.kill("SIGKILL"), 10_000);
+    const fail = (code, signal) => {
+      clearTimeout(timer);
+      reject(new Error(`Relay failed to start (${signal ?? code})`));
+    };
+    child.once("exit", fail);
+    child.stdout.once("data", (chunk) => {
+      clearTimeout(timer);
+      child.off("exit", fail);
+      resolve(Number(chunk.toString().trim()));
+    });
+  });
+}
+
 /** A relay as global-darwin.ts starts one (its forwarder on a port of its own), told `lines`, then ended by `end`; its commands. */
 async function relay(name, lines, end) {
   const rec = join(dir, name);
@@ -28,12 +45,12 @@ async function relay(name, lines, end) {
     via: ["192.168.1.1"],
     prefix: recorder,
   });
-  const p = spawn(process.execPath, ["--input-type=module", "-e", `import { relayMain } from ${relayJs}; await relayMain(${opts});`], {
-    stdio: ["pipe", "ignore", "inherit"],
+  const p = spawn(process.execPath, ["--input-type=module", "-e", `import { relayMain } from ${relayJs}; const port = await relayMain(${opts}); console.log(port);`], {
+    stdio: ["pipe", "pipe", "inherit"],
     env: { ...process.env, REC: rec },
   });
   const exited = new Promise((r) => p.once("exit", (code, signal) => r({ code, signal })));
-  await new Promise((r) => setTimeout(r, 800)); // its forwarder up
+  await ready(p);
   for (const line of lines) p.stdin.write(`${line}\n`);
   await new Promise((r) => setTimeout(r, 200));
   if (end === "stdin") p.stdin.end();
@@ -58,26 +75,20 @@ assert.deepEqual(await relay("moved", [guard, `guard ${JSON.stringify(newer)}`],
 // BLOCKED_MARK); with that pipe closed (Foxhole gone), a stop doesn't crash it before the guard has run
 async function shieldRelay(name, closeErr) {
   const rec = join(dir, name);
-  const port = await new Promise((r) => {
-    const u = dgram.createSocket("udp4").bind(0, "127.0.0.1", () => {
-      const { port } = u.address();
-      u.close(() => r(port));
-    });
-  });
   const opts = JSON.stringify({
-    dns: { socksHost: "127.0.0.1", socksPort: 9, dohHost: "cloudflare-dns.com", host: "127.0.0.1", port },
+    dns: { socksHost: "127.0.0.1", socksPort: 9, dohHost: "cloudflare-dns.com", host: "127.0.0.1", port: 0 },
     split: { default: "vpn", rules: [] },
     via: ["192.168.1.1"],
     prefix: recorder,
   });
-  const p = spawn(process.execPath, ["--input-type=module", "-e", `import { relayMain } from ${relayJs}; await relayMain(${opts});`], {
-    stdio: ["pipe", "ignore", "pipe"],
+  const p = spawn(process.execPath, ["--input-type=module", "-e", `import { relayMain } from ${relayJs}; const port = await relayMain(${opts}); console.log(port);`], {
+    stdio: ["pipe", "pipe", "pipe"],
     env: { ...process.env, REC: rec },
   });
   const exited = new Promise((r) => p.once("exit", (code, signal) => r({ code, signal })));
   let err = "";
   p.stderr.on("data", (d) => (err += d));
-  await new Promise((r) => setTimeout(r, 800));
+  const port = await ready(p);
   p.stdin.write(`${guard}\nblocker ${JSON.stringify({ lists: [], rules: [{ match: "blocked.example", via: "block" }], dir })}\n`);
   await new Promise((r) => setTimeout(r, 200));
   if (closeErr) p.stderr.destroy();

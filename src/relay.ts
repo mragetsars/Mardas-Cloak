@@ -66,7 +66,7 @@ export function directRoutes(via: string[], run: (argv: string[]) => Promise<boo
  * tunnel with no proxy behind it. On stderr, the sites Shield stops (blocker.ts BLOCKED_MARK), for the app's Recently
  * blocked.
  */
-export async function relayMain(o: { dns: DnsForwarderOptions; split: Split; via: string[]; prefix?: string[] }): Promise<void> {
+export async function relayMain(o: { dns: DnsForwarderOptions; split: Split; via: string[]; prefix?: string[] }): Promise<number> {
   let split = o.split;
   useSplit(() => split);
   // prefix: without root, the commands go through the network helper (helper.ts)
@@ -115,5 +115,6 @@ export async function relayMain(o: { dns: DnsForwarderOptions; split: Split; via
   onStopped((site) => process.stderr.write(`${BLOCKED_MARK}${site}\n`));
   // SIGHUP: the terminal `foxhole global` ran in, closed (foxhole cleans up then too, the guard's a second go at it)
   for (const sig of ["SIGTERM", "SIGHUP"] as const) process.on(sig, quit);
-  await startDnsForwarder({ ...o.dns, onAnswer: (name, ips) => routes.answer(name, ips) });
+  const forwarder = await startDnsForwarder({ ...o.dns, onAnswer: (name, ips) => routes.answer(name, ips) });
+  return forwarder.port; // actual port when the OS picks a free TCP/UDP pair
 }

@@ -9,8 +9,22 @@ import assert from "node:assert";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, statSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
+
+// Persistence is shared by traffic counters and preferences.
+{
+  const { writePrivateFile } = await import("../dist/storage.js");
+  const dir = mkdtempSync(path.join(os.tmpdir(), "foxhole-save-"));
+  const file = path.join(dir, "snapshot");
+  writePrivateFile(file, "old");
+  writePrivateFile(file, "new");
+  assert.equal(readFileSync(file, "utf8"), "new");
+  if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
+  mkdirSync(path.join(dir, "occupied"));
+  assert.throws(() => writePrivateFile(path.join(dir, "occupied"), "new"));
+  assert.deepEqual(readdirSync(dir).sort(), ["occupied", "snapshot"], "no partial file on failed replacement");
+}
 
 // The shipped lists, read in a HOME that has none of its own
 const bare = mkdtempSync(path.join(os.tmpdir(), "foxhole-smart-"));
@@ -127,8 +141,12 @@ assert.equal(runsOut(50n * GB, 25n * GB, null, nov(11)), null, "no reset date: n
     sock.on("data", on);
     sock.write("x".repeat(n));
   });
+  save(); // no pending rows, only bytes on an open connection
   track(sock, "live.example", "vpn");
   await send(1000);
+  save();
+  const saved = JSON.parse(readFileSync(path.join(home, ".config", "foxhole-vpn", "traffic.json"), "utf8"));
+  assert.deepEqual(saved.sites["live.example"], [2000, 0], "save flushes a live socket without opening Data");
   assert.equal(site("live.example")?.vpn, 2000, "open: counted as it goes, both ways");
   setCounting(false);
   assert.equal(counting(), false);
@@ -270,8 +288,8 @@ assert.deepEqual(verdictText("blocked", { fail: "cut" }, ok), ["Blocked by Iran'
 console.log("ok - blocked or sanctioned: the filter, sanctions, open, down, and what can't be told");
 
 // ── save data through the proxy: a fake VPN upstream that counts its tunnels, and "sites" on 127.0.0.1:443 that
-// answer, reset, stay silent or answer as the filter does. 443 is privileged: macOS lets anyone have it on every
-// address only (loopback's clients alone are answered), Linux not at all (skipped there unless allowed).
+// answer, reset, stay silent or answer as the filter does. Only the final loopback dial is
+// redirected to an unprivileged ephemeral port. The SOCKS request still targets 443.
 const listen = (srv, port = 0, host = "127.0.0.1") =>
   new Promise((res, rej) => srv.once("error", rej).listen(port, host, () => res(srv.address().port)));
 const read = (sock) => new Promise((res) => sock.once("data", res));
@@ -289,13 +307,12 @@ const site = net.createServer((sock) => {
     // silent: never answers
   });
 });
-try {
-  await listen(site, 443).catch((err) => (err.code === "EACCES" && process.platform === "darwin" ? listen(site, 443, "0.0.0.0") : Promise.reject(err)));
-} catch (err) {
-  if (err.code !== "EACCES") throw err;
-  console.log("ok - save data through the proxy # SKIP: can't listen on port 443 here");
-  process.exit(0);
-}
+const sitePort = await listen(site);
+const originalConnect = net.connect;
+net.connect = (opts, ...rest) => originalConnect(
+  opts?.host === "127.0.0.1" && opts.port === 443 ? { ...opts, port: sitePort } : opts,
+  ...rest,
+);
 rules = { default: "vpn", rules: [], smart: true, probe: true }; // save data on: the parts above end with it off
 let tunnels = 0;
 const upstream = tls.createServer({ key: readFileSync(path.join(dir, "k.pem")), cert: readFileSync(path.join(dir, "c.pem")) }, (sock) => {
@@ -390,7 +407,7 @@ await new Promise((res) => setTimeout(res, 300));
 assert.deepEqual(said, [NET_CUT], "a failed dial looks at the network, and says it's cut off");
 assert.equal(await get("www.reset.example"), "vpn:GET / HTTP/1.1");
 assert.deepEqual(said, [NET_CUT, null], "and that it's back once a dial works");
-net.connect = realConnect;
+net.connect = originalConnect;
 await dead.close();
 door.close();
 console.log("ok - the network: cut off (the country's own sites only) or offline, told when the VPN's dials fail, and when they work again");

@@ -4,6 +4,8 @@
 // signed out), one Mozilla turns down isn't taken, and a new code is shown again.
 // fetch stands in for Mozilla's account server; no Firefox, no network.
 import assert from "node:assert";
+import { createServer } from "node:net";
+import { once } from "node:events";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,6 +79,15 @@ globalThis.fetch = async (url, init) => {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Fixed port numbers can collide with another test or a recent outbound socket.
+async function availablePort() {
+  const probe = createServer().listen(0, "0.0.0.0");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  await new Promise((resolve) => probe.close(resolve));
+  return port;
+}
+
 /** This "computer" waiting on `port`, and the other device's side of it: the code on the terminal now, and where to send. */
 function wait(port) {
   const said = [];
@@ -98,7 +109,7 @@ saveAccounts(withFirefox(loadAccounts()));
 const account = { uid: "u1", email: "me@example.com", refreshToken: tok("c") };
 const relay = { deploymentId: "AKfycb" + "x".repeat(40), authKey: "my key" };
 alive.add(tok("c"));
-let w = wait(47591);
+let w = wait(await availablePort());
 let code = await w.code();
 assert.match(w.out(), /Sign in from another device/);
 assert.match(w.out(), /Waiting for the sign-in · press q or Ctrl\+C to cancel/);
@@ -111,7 +122,7 @@ assert.match(w.out(), /✓ Your VPN relay came from Phone\.\n✓ Signed in with 
 
 // the account's here already, its sign-in good: used as it is, the new one not kept (its sender is told, and ends it)
 alive.add(tok("d"));
-w = wait(47592);
+w = wait(await availablePort());
 code = await w.code();
 await assert.rejects(sendToTv(await w.tv(), { code }, { account: { ...account, refreshToken: tok("d") } }, "Phone"), /the other device is already signed in with me@example\.com/);
 assert.equal(await w.done, "me@example.com");
@@ -120,7 +131,7 @@ assert.match(w.out(), /✓ me@example\.com is signed in here already: it's the a
 
 // its sign-in has ended since: the new one takes its place, and the one it replaces is signed out at Mozilla
 alive.delete(tok("c"));
-w = wait(47594);
+w = wait(await availablePort());
 code = await w.code();
 assert.deepEqual(await sendToTv(await w.tv(), { code }, { account: { ...account, refreshToken: tok("d") } }, "Phone"), { account: true, relay: false, bridge: false });
 assert.equal(await w.done, "me@example.com");
@@ -130,7 +141,8 @@ assert.deepEqual(destroyed, [tok("c")], "the ended one, signed out");
 
 // one Mozilla turns down isn't taken, and it goes on waiting; a relay alone is, and it goes on waiting too, as do a
 // bridge and a relay switched off
-w = wait(47593);
+const inUse = await availablePort();
+w = wait(inUse);
 code = await w.code();
 await assert.rejects(sendToTv(await w.tv(), { code }, { account: { uid: "u9", email: "nine@example.com", refreshToken: tok("e") } }, "Laptop"), /This sign-in has ended/);
 assert.match(w.out(), /The sign-in from Laptop wasn't taken: This sign-in has ended/);
@@ -152,7 +164,7 @@ assert.equal(w.said.filter((t) => t.includes("Sign in from another device")).len
 assert.deepEqual(await sendToTv(await w.tv(), { code: renewed }, { relay }, "Laptop"), { account: false, relay: true, bridge: false }, "the new code is the one that works");
 
 // another Foxhole here waits already (its window's dialog): said, not waited for
-await assert.rejects(wait(47593).done, /Another app on this computer is using Foxhole's sign-in port \(47593\)/);
+await assert.rejects(wait(inUse).done, (err) => err.message.includes("Another app on this computer is using Foxhole's sign-in port (" + inUse + ")"));
 w.stop.abort(); // q
 assert.equal(await w.done, null, "cancelled");
 

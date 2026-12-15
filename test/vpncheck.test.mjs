@@ -172,6 +172,25 @@ gone.setAuth({ getAccessToken: async () => Promise.reject(Object.assign(new Erro
 await fails(gone.currentPass());
 assert.equal(told, 1, "another failure isn't an ended sign-in");
 
+// Cancelling one caller must never pin it to a shared unresponsive request,
+// including when the signal arrived before a non-cooperative authenticator.
+let tokens = 0;
+const delayed = new Connection({ getAccessToken: () => { tokens++; return new Promise(() => {}); } }, 5000);
+const cancelled = new Error("cancelled");
+const before = AbortSignal.abort(cancelled);
+const prompt = (task) => Promise.race([fails(task), new Promise((r) => setTimeout(r, 500, "still waiting").unref())]);
+assert.equal(await prompt(delayed.currentPass(before)), cancelled);
+assert.equal(tokens, 0);
+const owner = new AbortController();
+const other = new AbortController();
+const first = fails(delayed.currentPass(owner.signal));
+const second = delayed.currentPass(other.signal);
+other.abort(cancelled);
+assert.equal(await prompt(second), cancelled);
+assert.equal(tokens, 1, "same request while another caller waits");
+owner.abort(cancelled);
+assert.equal(await first, cancelled);
+
 // a pass that doesn't come (its token waiting on a lookup that never ends): given up on in its time, by all that wait
 // on it (a connect, and every connection through the proxy), not held for ever; the next asks anew, and gets one
 let hang = true;

@@ -150,5 +150,26 @@ assert.ok(await until(() => row("HUB").exit?.now === true), "heard on this one")
 assert.equal(row("HUB").exit.code, "NL");
 await c.disconnect();
 
+// A slow OS lookup is shared. Each new refresh cancels the previous public
+// address check. Quitting retires the last one and forbids new checks.
+await new Promise((resolve) => setImmediate(resolve)); // settle disconnect's network read
+let reads = 0;
+const signals = [];
+android.wifiAccess = async () => "granted";
+android.network = async () => { reads++; return "Wi-Fi · Cafe"; };
+globalThis.fetch = async (url, { signal }) => {
+  signals.push(signal);
+  return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+};
+await Promise.all([c.showWifiName(), c.showWifiName()]);
+assert.equal(reads, 1);
+assert.deepEqual(signals.map((s) => s.aborted), [true, false]);
+const done = c.shutdown();
+assert.equal(done, c.shutdown());
+await done;
+await c.showWifiName();
+assert.deepEqual(signals.map((s) => s.aborted), [true, true]);
+assert.equal(reads, 1);
+
 console.log("ok - Fox Knocks Hub's exit: where it comes out asked through it once it's connected (Cloudflare's trace), its row's now, the last time's once it isn't, the same where the trace doesn't say, another time's, none on another network; another location's row has none and asks ipify");
 process.exit(0);

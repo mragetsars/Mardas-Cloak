@@ -35,6 +35,7 @@ assert.equal(parseSsid("  SSID : <redacted>\n"), null, "macOS without location a
 assert.ok(windowsHidesWifi("Network shell commands need location permission to access WLAN information. Turn on Location services on the Location page in Privacy & security settings.\n\nHere is the URI for the Location page in the Settings app:\nms-settings:privacy-location\n"), "netsh: hidden");
 assert.ok(!windowsHidesWifi("    SSID                   : Cafe\n"), "netsh: shown");
 assert.ok(!windowsHidesWifi(""), "netsh: no Wi-Fi");
+assert.equal(parseSsid("SSID :  \r\nBSSID : 00:11:22:33:44:55"), null, "empty SSID never consumes the next field");
 assert.equal(parseSsid("Current Wi-Fi Network: Office\n"), "Office", "macOS networksetup");
 
 assert.equal(describeNetwork("Home 5G", "en0"), "Wi-Fi · Home 5G", "on Wi-Fi");
@@ -45,6 +46,8 @@ assert.equal(describeNetwork(null, "Wi-Fi"), "Wi-Fi", "Windows Wi-Fi, name needs
 assert.equal(describeNetwork(null, undefined), null, "offline");
 
 // The exit IP: ipify answers with it alone; relay mode reads it from Cloudflare's trace
+for (const invalid of ["dead", "999.1.1.1", "...", "0:0:0"]) assert.equal(ipIn(invalid, false), null);
+assert.equal(ipIn("2001:db8::1", false), "2001:db8::1");
 assert.equal(ipIn("1.2.3.4\n", false), "1.2.3.4");
 assert.equal(ipIn("fl=1\nh=www.cloudflare.com\nip=34.116.28.199\nts=1\nloc=US\n", true), "34.116.28.199");
 assert.equal(ipIn("<html>blocked</html>", true), null, "not a trace");
@@ -52,6 +55,22 @@ assert.equal(ipIn("<html>blocked</html>", true), null, "not a trace");
 assert.equal(locIn("fl=1\nip=34.116.28.199\nts=1\nloc=NL\ntls=off\n"), "NL");
 assert.equal(locIn("ip=1.2.3.4\r\nloc=BE\r\n"), "BE", "CRLF");
 for (const bad of ["ip=1.2.3.4\nloc=XX\n", "loc=T1\n", "loc=nl\n", "loc=NLD\n", "colo=AMS\n", "<html>loc=NL</html>", ""]) assert.equal(locIn(bad), null, JSON.stringify(bad));
+
+// No external network. Check size before parsing, including well-formed prefixes.
+{
+  const real = globalThis.fetch;
+  try {
+    globalThis.fetch = async () => new Response("203.0.113.1", { status: 503 });
+    assert.equal(await publicIp(undefined, 1), null);
+    globalThis.fetch = async () => new Response("ip=203.0.113.1\nloc=DE\n" + "x".repeat(9000));
+    assert.equal(await publicExit(undefined, 1), null);
+    const stop = new AbortController();
+    const retry = publicIp(undefined, 3, false, stop.signal);
+    await new Promise((r) => setImmediate(r));
+    stop.abort();
+    assert.equal(await Promise.race([retry, new Promise((r) => setTimeout(r, 500, "still waiting").unref())]), null);
+  } finally { globalThis.fetch = real; }
+}
 
 // publicExit asks Cloudflare's trace through foxhole's proxy (a stand-in here), as an absolute-form GET over HTTP
 {
@@ -69,7 +88,29 @@ for (const bad of ["ip=1.2.3.4\nloc=XX\n", "loc=T1\n", "loc=nl\n", "loc=NLD\n", 
   answer = "198.51.100.1";
   assert.equal(await publicIp(at, 1), "198.51.100.1", "publicIp still asks ipify");
   assert.equal(asked.at(-1), "http://api.ipify.org/");
-  proxy.close();
+  answer = "198.51.100.1" + " ".repeat(32_768);
+  assert.equal(await publicIp(at, 1), null);
+  let received;
+  const arrival = new Promise((resolve) => { received = resolve; });
+  let calls = 0;
+  const hanging = http.createServer((req, res) => {
+    calls++;
+    res.writeHead(200).write("192.");
+    received();
+  });
+  await new Promise((r) => hanging.listen(0, "127.0.0.1", r));
+  try {
+    const stop = new AbortController();
+    const pending = publicIp({ host: "127.0.0.1", port: hanging.address().port }, 3, false, stop.signal);
+    await arrival;
+    stop.abort();
+    assert.equal(await Promise.race([pending, new Promise((r) => setTimeout(r, 500, "still open").unref())]), null);
+    assert.equal(calls, 1, "an obsolete IP check never retries");
+  } finally {
+    hanging.close();
+    hanging.closeAllConnections();
+    proxy.close();
+  }
 }
 
 console.log("ok - Wi-Fi name parsers, network row");

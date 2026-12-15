@@ -194,7 +194,12 @@ export class Controller extends EventEmitter {
   // (else the hub proxy's own, hub.json's), asked with the IP (#refreshNet); `now`, through it now, else the last time.
   // Kept till the network changes (another one's nearest place may be another) or Foxhole quits
   #hubExit = null;
-  #netSeq = 0; // drops answers from an older check
+  #netStop = null;
+  #readingNetwork = null;
+  #usageRequest = null;
+  #shutdown = null;
+  #offLog;
+  #periodic = new Set();
   #pw = null; // the administrator password popup: { error, checking, for: global | router | trust | untrust | dns }
   #trustAsk = false; // the window asks to trust foxhole's certificate: "relay" (relay mode) or "youtube" (Shield's YouTube switch)
   #trustFor = "relay"; // what the last ask was for: what trusting it does, said once it's done
@@ -298,7 +303,27 @@ export class Controller extends EventEmitter {
     onServerTrouble(() => void this.#serverTrouble());
   }
 
-  #network = () => (this.#android?.network ?? network)();
+  // Windows netsh and the macOS helpers may outlive a polling period.
+  // Share the current OS query, but never cache its result across polls.
+  #network() {
+    return this.#readingNetwork ??= Promise.resolve().then(() => (this.#android?.network ?? network)())
+      .catch(() => this.#net ?? null)
+      .finally(() => { this.#readingNetwork = null; });
+  }
+
+  #every(ms, run) {
+    if (this.#shutdown) return;
+    let running = false;
+    const timer = setInterval(async () => {
+      if (running || this.#shutdown) return;
+      running = true;
+      try { await run(); }
+      catch (err) { log(`Background refresh: ${err.message}`); }
+      finally { running = false; }
+    }, ms);
+    timer.unref();
+    this.#periodic.add(timer);
+  }
   #caTrusted = () => (this.#android?.caTrusted ?? caTrusted)();
 
   /** connect: to the last location, on a start at login or a restart (opened by hand, it waits for the user); global: going on to whole-system mode. */
@@ -312,6 +337,7 @@ export class Controller extends EventEmitter {
     const ksBack = this.#settings.killSwitch && !this.#android ? this.#ksLift() : Promise.resolve();
     const dnsBack = ksBack.then(() => this.#dnsBack()).catch((err) => log(`DNS: ${err.message}`));
     await Promise.race([dnsBack, new Promise((r) => setTimeout(r, 5000).unref())]);
+    if (this.#shutdown) return;
     useRelay(this.#relay()); // where vpn.mozilla.org is blocked, relay Guardian's control calls (httprelay.ts)
     useBridge(bridgesOf(this.#settings)); // the locations this network blocks, through the user's bridges (bridge.ts)
     onWorker(() => void this.#lookBridges()); // newer code for their Workers (worker.ts): which need it
@@ -323,11 +349,11 @@ export class Controller extends EventEmitter {
     useBlocker(() => blockerOf(this.#settings.blocker)); // Shield's, live too
     onBlockerChange((written) => (written && this.#global?.blockerChanged?.(), this.#changed())); // macOS's DNS relay reads a new list
     void refreshBlocker(); // lists missing or old: directly till connected, then through the VPN
-    setInterval(() => void refreshBlocker(), 6 * 3600_000).unref();
+    this.#every(6 * 3600_000, refreshBlocker);
     // YouTube's ads (youtube.ts): never a TV's, and only once this device trusts Foxhole's certificate
     useYoutube(() => !this.#android?.tv && !!blockerOf(this.#settings.blocker).youtube, () => this.#caOk === true);
     onYoutubeNotice((msg) => this.#say("warn", msg));
-    onLog(() => this.emit("log", logLines[logLines.length - 1]));
+    this.#offLog = onLog(() => this.emit("log", logLines[logLines.length - 1]));
     onProxyWarning((msg) => this.#say("error", `proxy: ${msg}`));
     // the VPN's connections fail for the network (cut off, offline): connected, the orb says so till it's back (#lose)
     onNetState((said) => {
@@ -354,22 +380,22 @@ export class Controller extends EventEmitter {
     // A network switch changes the public IP too; the LAN address catches switches the name can't show.
     let lan = lanIp();
     let had = true; // a network, at the last look
-    setInterval(() => {
-      void this.#network().then((n) => {
-        const was = lan;
-        lan = lanIp();
-        // another network: Fox Knocks Hub comes out at its nearest place, maybe another, so where it did is put away (and
-        // asked again with the IP, if it's in use)
-        if (this.#net !== undefined && (n !== this.#net || lan !== was)) (this.#hubExit = null), this.#refreshNet();
-        // another network blocks other servers, or none: what was heard of them was the last one's
-        const where = `${n} ${lan}`;
-        if (this.#serversWhere !== undefined && where !== this.#serversWhere) this.#servers.forget(), this.checkServers(), void this.#lookBridges();
-        this.#serversWhere = where;
-        const has = n !== null || lan !== null;
-        if (has !== had) this.#netMoved(has);
-        had = has;
-      });
-    }, 5000).unref();
+    this.#every(5000, async () => {
+      const n = await this.#network();
+      if (this.#shutdown) return;
+      const was = lan;
+      lan = lanIp();
+      // another network: Fox Knocks Hub comes out at its nearest place, maybe another, so where it did is put away (and
+      // asked again with the IP, if it's in use)
+      if (this.#net !== undefined && (n !== this.#net || lan !== was)) (this.#hubExit = null), this.#refreshNet(n);
+      // another network blocks other servers, or none: what was heard of them was the last one's
+      const where = `${n} ${lan}`;
+      if (this.#serversWhere !== undefined && where !== this.#serversWhere) this.#servers.forget(), this.checkServers(), void this.#lookBridges();
+      this.#serversWhere = where;
+      const has = n !== null || lan !== null;
+      if (has !== had) this.#netMoved(has);
+      had = has;
+    });
     // No account, and Relay set up, or Fox Knocks Hub last used without one (through the bridge): the window
     // opens on Foxhole itself, the sign-in screen closed (a Location row of its own invites it), as neither needs one; a
     // phone's too. Not a TV's, which has no Relay row, nor signed-out locations.
@@ -378,14 +404,21 @@ export class Controller extends EventEmitter {
     // A connect at login waits for the sign-in, unless it's to Relay, which needs none; with no account to
     // sign in with, nothing comes to wait for (the connect asks for one, or goes through Relay)
     const code = loadLastCountry();
-    if (!(code === RELAY_CODE && this.#relayWay())) await Promise.race([signing, this.#until(() => !this.#signing || this.#auth.stage === "choose")]);
+    if (!(code === RELAY_CODE && this.#relayWay())) {
+      await this.#untilOr(signing, () => !this.#signing || this.#auth.stage === "choose");
+    }
     await list;
+    if (this.#shutdown) return;
     if (connect) {
       // at login the network may not be up yet: then it waits for it, without bringing the window up, and connects
       const go = () => this.connect(code, { again: go, quiet: true }).then(() => global && this.#active && !this.#global && this.toggleGlobal());
       if (this.#listError || this.#rows().some((c) => c.code === code)) void go();
     }
-    setInterval(() => (this.#refreshUsage(), this.#avatarInUse(), this.#entitled === false && this.#checkEntitled(false)), 3 * 60_000).unref();
+    this.#every(3 * 60_000, () => {
+      this.#refreshUsage();
+      this.#avatarInUse();
+      if (this.#entitled === false) return this.#checkEntitled(false);
+    });
   }
 
   // ── No internet: a connect waits for it, a connection that lost it carries on once it's back ─────────────────────
@@ -398,6 +431,7 @@ export class Controller extends EventEmitter {
 
   /** Looks at the network every few seconds while something waits for it: a connect, a connection that lost it, the sign-in. */
   #followNet() {
+    if (this.#shutdown) return;
     const want = !!this.#offline || !!this.#lost || (this.#auth.stage === "offline" && !!this.#auth.net);
     if (want && !this.#netWatch) this.#netWatch = watchReach((r) => this.#seen(r));
     else if (!want && this.#netWatch) {
@@ -534,7 +568,10 @@ export class Controller extends EventEmitter {
    * by itself (a bridge or relay saved, the internet back) leaves it as it is.
    */
   #resignIn(open = false) {
+    if (this.#shutdown) return Promise.resolve();
     if (open) this.#signInClosed = false;
+    this.#usageRequest?.stop.abort();
+    this.#usageRequest = null;
     this.#gen++;
     // its wait ends now, not at its next look a second on: the session the sign-in page hands over is signed in with
     // at once (its window says "Signed in" meanwhile: signinpage.js)
@@ -550,6 +587,7 @@ export class Controller extends EventEmitter {
       this.#entitled = null;
       this.#changed();
       const auth = await this.#ensureAuth(gen);
+      if (this.#shutdown) return;
       if (gen !== this.#gen) continue; // another account picked meanwhile
       this.#conn.setAuth(auth);
       this.#email = this.#currentEmail();
@@ -570,11 +608,11 @@ export class Controller extends EventEmitter {
       const after = this.#afterToken;
       this.#afterToken = null;
       // once the connect that asked for the token is over (its proxy closed)
-      if (after) void this.#until(() => !this.#busy).then(() => ((this.#tokenRetry = true), after())).finally(() => (this.#tokenRetry = false));
+      if (after) void this.#until(() => !this.#busy).then(() => !this.#shutdown && ((this.#tokenRetry = true), after())).finally(() => (this.#tokenRetry = false));
       // a connect that brought the sign-in screen up: made now, as it was asked
       const asked = this.#afterSignIn;
       this.#afterSignIn = null;
-      if (asked && !after) void this.#until(() => !this.#busy).then(asked);
+      if (asked && !after) void this.#until(() => !this.#busy).then(() => !this.#shutdown && asked());
       return;
     }
   }
@@ -715,9 +753,9 @@ export class Controller extends EventEmitter {
     this.#copy(rec.snippet);
     this.#auth = { stage: "console", error, email: this.#firefoxEmail, snippet: rec.snippet };
     this.#changed();
-    const token = await Promise.race([rec.token, this.#until(() => false, gen)]);
+    const token = await this.#untilOr(rec.token, () => false, gen);
     this.#receiver = null;
-    if (!token) {
+    if (!token || gen !== this.#gen || this.#shutdown) {
       rec.close(); // another account picked
       return null;
     }
@@ -731,17 +769,27 @@ export class Controller extends EventEmitter {
     return r === "offline" || r === "cut" ? r : null;
   }
 
+  // The promise may settle first. Retire the losing poll immediately.
+  async #untilOr(result, ok, gen) {
+    const stop = new AbortController();
+    try { return await Promise.race([result, this.#until(ok, gen, stop.signal)]); }
+    finally { stop.abort(); }
+  }
+
   /** Resolves once `ok()` holds (checked every second), or the account choice changes (`gen` given): then at once (#resignIn). */
-  #until(ok, gen) {
+  #until(ok, gen, signal) {
     return new Promise((resolve) => {
       const look = () => {
-        if ((gen === undefined || gen === this.#gen) && !ok()) return;
+        if (!this.#shutdown && !signal?.aborted && (gen === undefined || gen === this.#gen) && !ok()) return;
+        signal?.removeEventListener("abort", look);
         clearInterval(timer);
         this.#waits.delete(look);
         resolve();
       };
       const timer = setInterval(look, 1000);
-      if (gen !== undefined) this.#waits.add(look);
+      this.#waits.add(look);
+      signal?.addEventListener("abort", look, { once: true });
+      if (this.#shutdown || (gen !== undefined && gen !== this.#gen)) look();
     });
   }
 
@@ -1378,8 +1426,10 @@ export class Controller extends EventEmitter {
   }
 
   /** Re-reads the network and the public IP: the VPN exit's when connected, else the real one. */
-  #refreshNet() {
-    const seq = ++this.#netSeq;
+  #refreshNet(knownNetwork) {
+    if (this.#shutdown) return;
+    this.#netStop?.abort();
+    const { signal } = this.#netStop = new AbortController();
     if (this.#settings.smartDns) void this.#followSmartDns(); // to the network's new address
     const country = this.#global ? this.#globalCountry : this.#active;
     // Proxy mode: ask through the proxy. Global mode tunnels the direct check already (not on Android: the app's own
@@ -1387,8 +1437,9 @@ export class Controller extends EventEmitter {
     const proxy = this.#global && !this.#android ? undefined : this.via();
     this.#ip = undefined;
     this.#changed();
-    void this.#network().then((n) => {
-      if (seq !== this.#netSeq) return;
+    const reading = knownNetwork === undefined ? this.#network() : Promise.resolve(knownNetwork);
+    void reading.then((n) => {
+      if (signal.aborted) return;
       const joined = this.#net !== undefined && n !== this.#net; // not the first look, at the start
       this.#net = n;
       this.#changed();
@@ -1399,9 +1450,9 @@ export class Controller extends EventEmitter {
     const hub = country?.code === HUB_CODE;
     if (!hub && this.#hubExit?.now) this.#hubExit = { ...this.#hubExit, now: false };
     // relay mode: HTTP, as HTTPS in global mode would meet foxhole's own certificate, which Node doesn't trust
-    const asked = hub ? publicExit(proxy) : publicIp(proxy, 3, country === RELAY_ROW).then((ip) => (ip ? { ip, country: null } : null));
+    const asked = hub ? publicExit(proxy, 3, signal) : publicIp(proxy, 3, country === RELAY_ROW, signal).then((ip) => (ip ? { ip, country: null } : null));
     void asked.then((exit) => {
-      if (seq !== this.#netSeq) return;
+      if (signal.aborted) return;
       this.#ip = exit?.ip ?? null;
       const code = hub && (exit?.country ?? this.#conn?.server?.hub?.country);
       if (code) {
@@ -1522,7 +1573,14 @@ export class Controller extends EventEmitter {
   /** Re-reads the data used, quietly: a failed check keeps what's shown. */
   #refreshUsage() {
     if (this.#auth.stage !== "ready") return; // no account's to look at, or not yet
-    this.#conn.refreshUsage().then(() => this.#changed(), () => {});
+    if (this.#shutdown || this.#usageRequest?.account === this.#tokenSource) return;
+    this.#usageRequest?.stop.abort();
+    const request = this.#usageRequest = { account: this.#tokenSource, stop: new AbortController() };
+    void this.#conn.refreshUsage(request.stop.signal).then(() => {
+      if (!request.stop.signal.aborted && request.account === this.#tokenSource) this.#changed();
+    }, () => {}).finally(() => {
+      if (this.#usageRequest === request) this.#usageRequest = null;
+    });
   }
 
   /**
@@ -1533,7 +1591,7 @@ export class Controller extends EventEmitter {
    * cancelConnect (the orb's Cancel, Disconnect), and by itself after connectLimit, whatever it's waiting for.
    */
   async connect(code = this.#selected, how = null) {
-    if (this.#busy || this.#connectRun) return;
+    if (this.#shutdown || this.#busy || this.#connectRun) return;
     this.#afterSignIn = null; // a connect the sign-in screen held: this one instead
     // Relay asked for (the blocked prompt's "Use Relay") with its switch off and one saved: it's switched on, its row back
     if (code === RELAY_CODE && !this.#relayWay() && !relayEnabled(this.#settings) && this.#settings.relay && (await this.setRelayOn(true)) !== true) return;
@@ -1826,7 +1884,7 @@ export class Controller extends EventEmitter {
   }
 
   connectRelay() {
-    if (this.#busy || this.#connectRun) return;
+    if (this.#shutdown || this.#busy || this.#connectRun) return;
     if (this.#auth.stage !== "ready") this.#signInClosed = true;
     if (this.#offline) {
       this.#offline = this.#again = null;
@@ -1897,7 +1955,7 @@ export class Controller extends EventEmitter {
     if (this.#ksBlocking && this.#active && !this.#global) await this.toggleGlobal();
     const off = !this.#active;
     await this.connect(code, { again: () => this.pick(code) }); // with no internet, once it's back
-    if (!off || !this.#active || this.#settings.proxyOnly || this.#global) return;
+    if (this.#shutdown || !off || !this.#active || this.#settings.proxyOnly || this.#global) return;
     // relay mode's certificate first: its question and the password's would come up together
     if (this.#conn?.relay && !(await this.#caTrusted())) return;
     await this.toggleGlobal();
@@ -3215,8 +3273,25 @@ export class Controller extends EventEmitter {
   }
 
   /** Quitting: puts global mode's routes and DNS back, then closes the proxy. */
-  async shutdown() {
+  shutdown() {
+    // Mark shutdown before any in-flight callbacks can schedule more work.
+    return this.#shutdown ??= Promise.resolve().then(() => this.#stop());
+  }
+
+  async #stop() {
     this.ending();
+    this.#offLog?.();
+    for (const timer of this.#periodic) clearInterval(timer);
+    this.#periodic.clear();
+    clearTimeout(this.#usageTimer);
+    this.#netStop?.abort();
+    this.#usageRequest?.stop.abort();
+    this.#netWatch?.stop();
+    this.#netWatch = null;
+    this.#gen++;
+    for (const look of [...this.#waits]) look();
+    this.#servers.forget();
+    await this.cancelConnect();
     if (this.#global) {
       this.#restoring = true;
       this.#changed();
@@ -3452,6 +3527,7 @@ export class Controller extends EventEmitter {
    * "bridgeOut", in Settings' language, `until` it's back).
    */
   #usageSaid({ key, kind }) {
+    if (this.#shutdown) return;
     if (kind === "count") {
       if (this.#usageTimer) return;
       const wait = Math.max(0, this.#usageAt + 5_000 - Date.now());

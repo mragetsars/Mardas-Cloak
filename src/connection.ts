@@ -180,30 +180,37 @@ export class Connection {
   /**
    * Returns a currently-valid pass, refreshing it if missing or near expiry. A refresh is shared by every caller
    * meanwhile (a connect, and each connection the proxy opens), so it ends within PASS_MS whatever it waits for: one
-   * that never did would hold them all, and the next pass with them. Given up on, it goes on, and a pass it gets is kept.
+   * that never did would hold them all, and the next pass with them. A late result cannot replace a newer pass after cancellation.
    */
   async currentPass(signal?: AbortSignal): Promise<ProxyPass> {
+    signal?.throwIfAborted();
     if (this.#pass && !shouldRotate(this.#pass)) return this.#pass;
-    if (this.#passPromise) return this.#passPromise;
+    // A joining caller can leave immediately without cancelling the owner.
+    if (this.#passPromise) return signal ? unlessStopped(signal, this.#passPromise) : this.#passPromise;
     const auth = this.#auth;
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(new Error(`no VPN pass from Mozilla within ${this.#passMs / 1000} s`)), this.#passMs);
     timer.unref?.();
     const onAbort = () => stop.abort(signal?.reason);
     signal?.addEventListener("abort", onAbort, { once: true });
-    if (signal?.aborted) onAbort();
     const given = new Promise<never>((_, reject) => stop.signal.addEventListener("abort", () => reject(stop.signal.reason), { once: true }));
+    const request = async () => {
+      const token = await this.#token(auth, stop.signal);
+      stop.signal.throwIfAborted();
+      return fetchPass(token, stop.signal);
+    };
     const work = (async () => {
-      const s = stop.signal;
       let got: Awaited<ReturnType<typeof fetchPass>>;
       try {
-        got = await fetchPass(await this.#token(auth, s), s);
+        got = await request();
       } catch (err) {
+        stop.signal.throwIfAborted();
         // Guardian refused the token kept from before (its sign-in may have ended since): a new one, once, which says why
         if (!(err instanceof GuardianError && err.status === 401 && auth.forget)) throw err;
         auth.forget();
-        got = await fetchPass(await this.#token(auth, s), s);
+        got = await request();
       }
+      stop.signal.throwIfAborted();
       const { pass, usage } = got;
       if (this.#auth !== auth) return pass; // switched meanwhile: it's for this caller only
       this.#pass = pass;
@@ -223,7 +230,11 @@ export class Connection {
   /** Refreshes just the usage figure (cheap). An answer without it keeps the last one. */
   async refreshUsage(signal?: AbortSignal): Promise<Usage | null> {
     const auth = this.#auth;
-    const usage = await fetchUsage(await this.#token(auth, signal), signal);
+    signal?.throwIfAborted();
+    const token = await this.#token(auth, signal);
+    signal?.throwIfAborted();
+    const usage = await fetchUsage(token, signal);
+    signal?.throwIfAborted();
     if (this.#auth === auth) this.#usage = usage ?? this.#usage;
     return this.#usage;
   }

@@ -1,7 +1,8 @@
 // User settings, edited in the TUI's Settings popup and kept between runs.
 // Command-line flags (--host, --port) still win for the run they're given on.
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { writePrivateFile } from "./storage.js";
 import { userHome } from "./profile.js";
 import type { ProxyLogin } from "./proxy.js";
 import { NO_SPLIT, appOf, parseApp, parseSite, type Split, type Via } from "./split.js";
@@ -204,9 +205,7 @@ export function loadSettings(): Settings {
 
 /** Throws if the file can't be written; the TUI shows why. Private (0600): it may hold the proxy password. */
 export function saveSettings(s: Settings): void {
-  mkdirSync(dirname(settingsFile()), { recursive: true, mode: 0o700 });
-  writeFileSync(settingsFile(), JSON.stringify(s, null, 2) + "\n", { mode: 0o600 });
-  chmodSync(settingsFile(), 0o600); // mode above only applies when the file is new
+  writePrivateFile(settingsFile(), JSON.stringify(s, null, 2) + "\n");
 }
 
 /**

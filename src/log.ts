@@ -12,7 +12,10 @@ export function log(msg: string): void {
   for (const f of listeners) f();
 }
 
-export const onLog = (f: () => void) => void listeners.add(f);
+export function onLog(f: () => void): () => void {
+  listeners.add(f);
+  return () => { listeners.delete(f); };
+}
 
 // A line logged again within the minute (an app retrying a site that's down, several times a second) is counted, not
 // logged each time, and the count logged as the minute ends. Else a few such lines push everything else out of the

@@ -31,7 +31,6 @@ const until = async (ok, ms = 5000) => {
 const free = net.createServer();
 await new Promise((r) => free.listen(0, "127.0.0.1", r));
 const PORT = free.address().port;
-await new Promise((r) => free.close(r));
 const dir = join(process.env.HOME, ".config", "foxhole-vpn");
 mkdirSync(dir, { recursive: true });
 // no account, and not Firefox's: a settings.json with no accounts.json is an earlier version's, signed in through
@@ -94,6 +93,8 @@ https.Agent.prototype.createConnection = function (o, ...rest) {
 // the country's own); Mozilla's account server and the server list are stand-ins
 const door = net.createServer((sock) => sock.destroy());
 await new Promise((r) => door.listen(0, "127.0.0.1", r));
+// Keep the proxy port reserved until all local stand-ins have their sockets.
+await new Promise((r) => free.close(r));
 let worldUp = true;
 const realConnect = net.connect;
 net.connect = (o, ...rest) => {

@@ -3,8 +3,9 @@
 // Kept in traffic.json (a new month starts it over), saved once a minute while it grows. Usage monitor can be off
 // (setCounting): for this run, or for good (settings.ts countSites), which forgets the month's too (forget).
 import net from "node:net";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { writePrivateFile } from "./storage.js";
 import { userHome } from "./profile.js";
 import { siteOf } from "./smart.js";
 import type { Via } from "./split.js";
@@ -28,18 +29,40 @@ let book: Book | null = null;
 let dirty = false;
 let on = true; // counting: off, nothing's counted, and nothing new is saved
 
+// Do not keep a periodic task alive just because the user viewed Data once.
+let pending: ReturnType<typeof setTimeout> | null = null;
+function scheduleSave(): void {
+  if (pending || !on) return;
+  pending = setTimeout(() => {
+    pending = null;
+    save();
+    if (live.size || dirty) scheduleSave();
+  }, 60_000);
+  pending.unref();
+}
+
+function emptyBook(): Book {
+  return { month: month(), since: Date.now(), sites: Object.create(null) };
+}
+
 function current(): Book {
   if (!book) {
     try {
       const o = JSON.parse(readFileSync(file(), "utf8")) as Partial<Book>;
-      if (o.month === month() && o.sites && typeof o.sites === "object") book = { month: o.month, since: Number(o.since) || Date.now(), sites: o.sites };
+      if (o.month === month() && o.sites && typeof o.sites === "object" && !Array.isArray(o.sites)) {
+        book = emptyBook();
+        if (typeof o.since === "number" && Number.isSafeInteger(o.since) && o.since > 0) book.since = o.since;
+        for (const [site, totals] of Object.entries(o.sites)) {
+          if (Array.isArray(totals) && totals.length === 2 && totals.every((n) => Number.isSafeInteger(n) && n >= 0))
+            book.sites[site] = totals;
+        }
+      }
     } catch {
       /* none yet, or unreadable: from now */
     }
-    book ??= { month: month(), since: Date.now(), sites: {} };
-    setInterval(save, 60_000).unref();
+    book ??= emptyBook();
   }
-  if (book.month !== month()) (book = { month: month(), since: Date.now(), sites: {} }), (dirty = true);
+  if (book.month !== month()) (book = emptyBook()), (dirty = true);
   return book;
 }
 
@@ -48,12 +71,13 @@ export const keyOf = (name?: string): string => (!name ? "(unnamed)" : net.isIP(
 
 /** Adds `bytes` to `name`'s site, through `via`. */
 export function count(name: string | undefined, via: Via, bytes: number): void {
-  if (!on || bytes <= 0) return;
+  if (!on || !Number.isSafeInteger(bytes) || bytes <= 0) return;
   const sites = current().sites;
   const k = keyOf(name);
   const row = (sites[k] ??= [0, 0]);
   row[via === "vpn" ? 0 : 1] += bytes;
   dirty = true;
+  scheduleSave();
 }
 
 // Connections still open: counted as they go, not only once they close (a video can stream for an hour)
@@ -70,6 +94,7 @@ export function track(client: net.Socket, name: string | undefined, via: Via): v
   if (!on) return;
   const c = { socket: client, name, via, counted: client.bytesRead + client.bytesWritten }; // its handshake isn't the site's
   live.add(c);
+  scheduleSave();
   client.once("close", () => void (live.delete(c) && flush(c))); // not if counting stopped meanwhile: it dropped them
 }
 
@@ -88,12 +113,18 @@ export function setCounting(want: boolean): void {
     save();
   } else if (book && !Object.keys(book.sites).length) book.since = Date.now(); // none counted (forgotten): since now
   on = want;
+  if (!want && pending) {
+    clearTimeout(pending);
+    pending = null;
+  }
 }
 
 /** Forgets this month's counts, on disk too: counting again starts from now. */
 export function forget(): void {
+  if (pending) clearTimeout(pending);
+  pending = null;
   live.clear();
-  book = book && { month: month(), since: Date.now(), sites: {} };
+  book = book && emptyBook();
   dirty = false;
   try {
     rmSync(file(), { force: true });
@@ -113,16 +144,15 @@ export function traffic(): { since: number; sites: SiteTraffic[] } {
 
 /** Writes the month's counts, the biggest MAX_SITES. */
 export function save(): void {
-  if (!dirty || !book) return;
   for (const c of live) flush(c);
+  if (!dirty || !book) return;
   const keep = Object.entries(book.sites).sort(([, a], [, b]) => b[0] + b[1] - (a[0] + a[1])).slice(0, MAX_SITES);
-  book.sites = Object.fromEntries(keep);
+  book.sites = Object.assign(Object.create(null), Object.fromEntries(keep));
   try {
-    mkdirSync(join(userHome(), ".config", "foxhole-vpn"), { recursive: true });
-    writeFileSync(file(), JSON.stringify(book));
+    writePrivateFile(file(), JSON.stringify(book));
     dirty = false;
   } catch {
-    /* read-only home: counted for this run only */
+    // Keep dirty data in memory for the next save.
   }
 }
 

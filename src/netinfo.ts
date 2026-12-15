@@ -3,6 +3,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import http from "node:http";
+import { isIP } from "node:net";
+import { setTimeout as delay } from "node:timers/promises";
 import { readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 
@@ -15,7 +17,7 @@ export function parseIwDev(out: string): string[] {
 
 /** SSID from `iw dev <if> link`, `netsh wlan show interfaces`, or macOS's `ipconfig getsummary` / `networksetup -getairportnetwork`. Pure. */
 export function parseSsid(out: string): string | null {
-  const m = out.match(/^\s*(?:SSID\s*:|Current Wi-Fi Network:)\s*(.+?)\s*$/m);
+  const m = out.match(/^[ \t]*(?:SSID[ \t]*:|Current Wi-Fi Network:)[ \t]*(\S.*?)[ \t]*$/m);
   if (!m || m[1] === "<redacted>") return null; // newer macOS hides it without location access
   return m[1];
 }
@@ -162,11 +164,10 @@ export const IP_HOST = "api.ipify.org";
 // Relay mode asks Cloudflare instead: Google's fetches pass the user's own IP on in X-Forwarded-For, which ipify
 // reports; Cloudflare's trace reports the address that connected (Google's), which is what most sites go by.
 export const TRACE_HOST = "www.cloudflare.com";
-const isIp = (s: string) => /^[0-9a-f.:]+$/i.test(s) && s.length <= 45;
 /** The IP in an answer from ipify (just the IP), or from Cloudflare's trace (`trace`: an ip= line). Pure. */
 export const ipIn = (text: string, trace: boolean): string | null => {
   const ip = (trace ? (text.match(/^ip=(.+)$/m)?.[1] ?? "") : text).trim();
-  return isIp(ip) ? ip : null;
+  return ip.length <= 45 && !ip.includes("%") && isIP(ip) ? ip : null;
 };
 
 /** Where an address is, as Cloudflare's trace places it (its loc= line): ISO 3166's two letters; null where it doesn't know ("XX"), it's Tor's ("T1") or that's no trace. Pure. */
@@ -181,58 +182,88 @@ export interface Exit {
   country: string | null;
 }
 
+type ProxyAddress = { host: string; port: number };
+
 /**
  * The public IP the internet sees. With `proxy`, asks through foxhole's own HTTP
  * proxy, so it's the VPN exit's; without, it's whatever the system routes (global
  * mode tunnels that too). Tries `tries` times, 1.5s apart: the first check often
  * races a tunnel that's still coming up. Null if unreachable. `plain`: relay mode (over plain HTTP, from TRACE_HOST).
  */
-export const publicIp = (proxy?: { host: string; port: number }, tries = 3, plain = false): Promise<string | null> =>
-  asked(proxy, tries, plain, (text) => ipIn(text, plain));
+export const publicIp = (proxy?: ProxyAddress, tries = 3, plain = false, signal?: AbortSignal): Promise<string | null> =>
+  asked(proxy, tries, plain, (text) => ipIn(text, plain), signal);
 
-/**
- * The public IP and where it is, as publicIp asks for it, from Cloudflare's trace (over plain HTTP: its loc= line): for
- * "Fox Knocks Hub", which has no country of its own (serverlist.ts HUB_CODE), where its connection comes out.
- */
-export const publicExit = (proxy?: { host: string; port: number }, tries = 3): Promise<Exit | null> =>
+/** The Hub also needs the country reported by the trace. */
+export const publicExit = (proxy?: ProxyAddress, tries = 3, signal?: AbortSignal): Promise<Exit | null> =>
   asked(proxy, tries, true, (text) => {
     const ip = ipIn(text, true);
     return ip ? { ip, country: locIn(text) } : null;
-  });
+  }, signal);
 
-/** What `read` makes of the answer of ipify (Cloudflare's trace, `plain`), asked `tries` times, 1.5s apart, till it makes something; null if it never does. */
-async function asked<T>(proxy: { host: string; port: number } | undefined, tries: number, plain: boolean, read: (text: string) => T | null): Promise<T | null> {
-  for (let i = 1; ; i++) {
-    const text = await askOnce(proxy, plain);
+async function asked<T>(proxy: ProxyAddress | undefined, tries: number, plain: boolean, read: (text: string) => T | null, signal?: AbortSignal): Promise<T | null> {
+  for (let i = 1; !signal?.aborted; i++) {
+    const text = await askOnce(proxy, plain, signal);
+    if (signal?.aborted) return null;
     const got = text === null ? null : read(text);
     if (got || i >= tries) return got;
-    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      await delay(1500, undefined, { signal });
+    } catch {
+      return null; // superseded while waiting to retry
+    }
   }
+  return null;
 }
 
-/** ipify's answer (Cloudflare's trace, `plain`), through `proxy` where given; null if it doesn't come. */
-async function askOnce(proxy?: { host: string; port: number }, plain = false): Promise<string | null> {
+// A trace is a few hundred bytes. Bound both the decoded response and the whole
+// attempt, including a peer that trickles data without ever going idle.
+const MAX_REPLY = 8192;
+async function askOnce(proxy: ProxyAddress | undefined, plain: boolean, signal?: AbortSignal): Promise<string | null> {
+  const stop = new AbortController();
+  const cancel = () => stop.abort();
+  const timer = setTimeout(cancel, 8000);
+  signal?.addEventListener("abort", cancel, { once: true });
   try {
     const [host, path] = plain ? [TRACE_HOST, "/cdn-cgi/trace"] : [IP_HOST, "/"];
     if (!proxy) {
-      // plain: relay mode in global mode, where HTTPS would end at relay mode's certificate, which Node doesn't trust
-      return await (await fetch(`${plain ? "http" : "https"}://${host}${path}`, { signal: AbortSignal.timeout(8000) })).text();
+      const res = await fetch(`${plain ? "http" : "https"}://${host}${path}`, { signal: stop.signal });
+      if (!res.ok || !res.body) {
+        await res.body?.cancel();
+        return null;
+      }
+      const reader = res.body.getReader();
+      const parts: Uint8Array[] = [];
+      let size = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return Buffer.concat(parts).toString("utf8");
+        if ((size += value.length) > MAX_REPLY) {
+          await reader.cancel();
+          return null;
+        }
+        parts.push(value);
+      }
     }
-    // Plain-HTTP GET in absolute form: the proxy forwards it through the tunnel.
-    return await new Promise<string>((resolve, reject) => {
-      const req = http.get(
-        { host: proxy.host, port: proxy.port, path: `http://${host}${path}`, headers: { Host: host }, timeout: 8000 },
+    return await new Promise<string | null>((resolve, reject) => {
+      http.get(
+        { host: proxy.host, port: proxy.port, path: `http://${host}${path}`, headers: { Host: host }, signal: stop.signal },
         (res) => {
           let body = "";
-          res.setEncoding("utf8");
-          res.on("data", (d: string) => (body += d));
-          res.on("end", () => (res.statusCode === 200 ? resolve(body.trim()) : reject(new Error(`HTTP ${res.statusCode}`))));
+          const discard = () => { resolve(null); res.destroy(); };
           res.on("error", reject);
+          if (res.statusCode !== 200) return discard();
+          res.on("data", (chunk: Buffer) => {
+            if (body.length + chunk.length > MAX_REPLY) return discard();
+            body += chunk.toString("latin1"); // the relevant fields are ASCII
+          });
+          res.on("end", () => resolve(body));
         },
-      );
-      req.on("timeout", () => req.destroy(new Error("timed out"))).on("error", reject);
+      ).on("error", reject);
     });
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", cancel);
   }
 }
