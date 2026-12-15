@@ -79,7 +79,9 @@ const tray = (face, dot) => svg(dot ? `<defs>${cut}</defs><g mask="url(#cut)">${
 const colors = { off: null, on: "#2df1af", global: "#fe4c7c", relay: "#b76bff", relayGlobal: "#d35cff" };
 for (const [name, dot] of Object.entries(colors)) {
   for (const [size, suffix] of [[16, ""], [32, "@2x"]]) {
-    save(`build/tray/${name}${suffix}.png`, png(size, tray(fox, dot)));
+    // Keep the cutout and the status color identical on light and dark system bars.
+    save(`build/tray/${name}${suffix}.png`, png(size, tray(shape, dot)));
+    save(`build/tray/${name}White${suffix}.png`, png(size, tray(fill("#fff"), dot)));
     const mono = dot ? shape : `<g opacity=".55">${shape}</g>`;
     save(`build/tray/${name}Template${suffix}.png`, png(size, tray(mono, /global/i.test(name) ? "#000" : null)));
   }

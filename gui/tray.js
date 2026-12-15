@@ -1,5 +1,5 @@
 // The tray icon (in the menu bar, on macOS): the state at a glance, and the main actions without the window.
-import { Tray, Menu, nativeImage, systemPreferences } from "electron";
+import { Tray, Menu, nativeImage, nativeTheme, systemPreferences } from "electron";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -164,14 +164,19 @@ async function trayReady() {
 
 /**
  * The tray, redrawn by update() when what it shows changed; placed(): whether it had a tray to go in (Linux may not
- * have one, or not yet). `icon(name)`: the file for off, on, global, relay or relayGlobal.
+ * have one, or not yet). `icon(name)` resolves the state name and optional White suffix.
  */
 export function createTray(controller, act, icon) {
-  const images = Object.fromEntries(["off", "on", "global", "relay", "relayGlobal"].map((n) => [n, nativeImage.createFromPath(icon(n))]));
   const mac = process.platform === "darwin";
-  // The menu bar's own appearance: the app's is dark whatever the system's (main.js), so nativeTheme can't tell
-  const darkBar = () => systemPreferences.getUserDefault("AppleInterfaceStyle", "string") === "Dark";
-  let dark = mac && darkBar();
+  // A Windows taskbar can have a different theme from the apps on it.
+  function darkBar() {
+    if (mac) return systemPreferences.getUserDefault("AppleInterfaceStyle", "string") === "Dark";
+    return process.platform === "win32" ? nativeTheme.shouldUseDarkColorsForSystemIntegratedUI : nativeTheme.shouldUseDarkColors;
+  }
+  let dark = darkBar();
+  const loadImages = () => Object.fromEntries(["off", "on", "global", "relay", "relayGlobal"].map((name) =>
+    [name, nativeImage.createFromPath(icon(name + (!mac && dark ? "White" : "")))]));
+  let images = loadImages();
   const drawn = new Map(); // icon + flag pictures made so far
   let tray = null;
   let shown = "";
@@ -220,14 +225,16 @@ export function createTray(controller, act, icon) {
     return drawn.get(id);
   }
 
-  if (mac) {
-    // the system switching between light and dark: the icon follows
-    systemPreferences.subscribeNotification("AppleInterfaceThemeChangedNotification", () => {
-      dark = darkBar();
-      shown = "";
-      update();
-    });
+  function themeChanged() {
+    const next = darkBar();
+    if (next === dark) return;
+    dark = next;
+    if (!mac) images = loadImages();
+    shown = "";
+    update();
   }
+  if (mac) systemPreferences.subscribeNotification("AppleInterfaceThemeChangedNotification", themeChanged);
+  else nativeTheme.on("updated", themeChanged);
   // Linux: started at login, Foxhole can be up before the bar is, so the icon waits for it: looked for each second for
   // a minute, then every 30 s. On X11 it's made meanwhile too, as GTK's, which some trays there still show.
   let placed = process.platform !== "linux";

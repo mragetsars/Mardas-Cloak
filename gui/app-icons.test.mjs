@@ -53,7 +53,7 @@ for (let pos = 8; pos < mac.length;) {
 }
 assert.equal(expected.size, 0);
 for (const name of ["off", "on", "global", "relay", "relayGlobal"])
-  for (const template of ["", "Template"])
+  for (const template of ["", "White", "Template"])
     for (const scale of [1, 2])
       checkPng(read(`build/tray/${name}${template}${scale === 1 ? "" : "@2x"}.png`), 16 * scale);
 console.log("ok - A3 geometry, ICO payloads, ICNS, Linux icons and tray sizes");
