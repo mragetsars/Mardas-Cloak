@@ -120,7 +120,7 @@ async function setLang(lang) {
 }
 
 /** The sign-in screens' way to the other languages, before Settings can be reached. */
-const langLink = () => `<p class="fine lang-link">${Object.keys(LANG_NAMES).filter((l) => l !== LANG).map((l) => `<span class="link" data-lang="${l}" lang="${l}">${LANG_NAMES[l]}</span>`).join(" · ")}</p>`;
+const langLink = () => `<p class="fine lang-link">${Object.keys(LANG_NAMES).filter((l) => l !== LANG).map((l) => `<button type="button" class="link" data-lang="${l}" lang="${l}">${LANG_NAMES[l]}</button>`).join(" · ")}</p>`;
 
 let langSynced = false;
 /** Once: the language Settings set where this window's storage kept none (cleared), drawn anew in it; else the core follows the window. */
@@ -547,11 +547,19 @@ function renderHero(ph) {
   put($("#orb-label"), "textContent", label);
   attr($("#orb"), "aria-label", label);
   // power() cancels a connect; signed out, it connects through Relay, or brings the sign-in up for Firefox VPN
-  put($("#orb"), "disabled", (ph === "busy" && !(S.connecting && !S.restoring)) || (S.auth.stage !== "ready" && !S.guest));
+  const unavailable = S.auth.stage !== "ready" && !S.guest;
+  const busy = ph === "busy";
+  attr($("#orb"), "aria-disabled", String(unavailable || (busy && !(S.connecting && !S.restoring))));
+  attr($("#orb"), "aria-busy", String(busy && !S.connecting));
   const mode = $("#mode");
-  put(mode.dataset, "v", globalMode() ? "1" : "0");
-  for (const b of mode.querySelectorAll("button")) attr(b, "aria-pressed", String((b.dataset.mode === "global") === globalMode()));
-  mode.classList.toggle("disabled", ph === "busy" || (S.auth.stage !== "ready" && !S.guest));
+  const global = globalMode();
+  put(mode.dataset, "v", global ? "1" : "0");
+  mode.classList.toggle("disabled", busy || unavailable);
+  for (const b of mode.querySelectorAll("button")) {
+    attr(b, "aria-pressed", String((b.dataset.mode === "global") === global));
+    attr(b, "aria-disabled", String(busy || unavailable));
+  }
+  attr($("#list"), "aria-busy", String(busy));
 }
 
 /**
@@ -562,7 +570,7 @@ function renderHero(ph) {
 function renderKillSwitch() {
   const ks = S.killSwitch;
   if (!ks && ksTipOn) ksTip(false);
-  section("killswitch", [ks, S.settings.killSwitch, S.globalOn, S.relayOn, S.busy, S.auth.stage], () => {
+  section("killswitch", [ks, S.settings.killSwitch, S.globalOn, S.relayOn, S.busy, S.restoring, S.guest, S.auth.stage], () => {
     const el = $("#ks");
     el.hidden = !ks;
     if (!ks) return;
@@ -574,7 +582,8 @@ function renderKillSwitch() {
       : S.relayOn ? ["warn", t`On, but not with Relay: it guards Whole system mode through Firefox VPN.`]
       : ks.armed && S.globalOn ? ["armed", t`On and guarding: nothing gets around the VPN now.`]
       : ["", t`On: it guards Whole system mode, blocking the internet if the VPN drops.`];
-    el.className = `ks${on ? " on" : ""}${state ? ` ${state}` : ""}${S.busy || (S.auth.stage !== "ready" && !S.guest) ? " disabled" : ""}`;
+    el.className = `ks${on ? " on" : ""}${state ? ` ${state}` : ""}${phase() === "busy" || (S.auth.stage !== "ready" && !S.guest) ? " disabled" : ""}`;
+    attr(el, "aria-disabled", String(el.classList.contains("disabled")));
     attr(el, "aria-checked", String(on));
     put($("#ks-tip .now"), "textContent", say);
     put($("#ks-tip .now"), "className", `now ${state}`);
@@ -660,41 +669,113 @@ addEventListener("focus", serversOnScreen);
 
 // ── Locations ──────────────────────────────────────────────────────────────────────────────
 
-let listShown = false; // the rows rise in once, on the first fill
+// Match Persian and Arabic keyboards with or without a space or ZWNJ.
+const searchKey = (text) => text.toLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\s\u200c]/g, "");
+
+function clearSearch() {
+  $("#search").value = "";
+  renderList();
+  $("#search").focus();
+}
+
+function selectRadio(group, key, value) {
+  for (const button of group.querySelectorAll('[role="radio"]')) {
+    const checked = button.dataset[key] === value;
+    button.setAttribute("aria-checked", String(checked));
+    button.tabIndex = checked ? 0 : -1;
+  }
+}
+
+// Reuse buttons across latency, state and sort changes. Only parse updated
+// rows and preserve focus even on engines without state-preserving moves.
+const rowSource = new WeakMap();
+function patchLocations(list, shown, last, separator) {
+  const existing = new Map([...list.children].map((el) => [el.dataset.code ?? el.id, el]));
+  const focused = document.activeElement;
+  let cursor = list.firstElementChild;
+  function place(node) {
+    if (node !== cursor) {
+      if (node.isConnected && list.moveBefore) list.moveBefore(node, cursor);
+      else list.insertBefore(node, cursor);
+    }
+    cursor = node.nextElementSibling;
+  }
+  for (const [i, country] of shown.entries()) {
+    const key = country.intro ? "relay-intro" : country.code;
+    const source = rowHtml(country);
+    let button = existing.get(key);
+    if (!button || rowSource.get(button) !== source) {
+      const template = document.createElement("template");
+      template.innerHTML = source;
+      const fresh = template.content.firstElementChild;
+      if (!button) button = fresh;
+      else {
+        button.className = fresh.className;
+        button.title = fresh.title;
+        button.replaceChildren(...fresh.childNodes);
+      }
+      rowSource.set(button, source);
+    }
+    attr(button, "aria-current", String(country.code === S.active));
+    if (button.dataset.code) attr(button, "aria-disabled", String(phase() === "busy"));
+    place(button);
+    if (i === last && separator) {
+      const sep = existing.get("loc-divider") ?? document.createElement("div");
+      sep.id = "loc-divider";
+      if (rowSource.get(sep) !== separator) {
+        sep.innerHTML = separator;
+        rowSource.set(sep, separator);
+      }
+      place(sep);
+    }
+  }
+  while (cursor) {
+    const next = cursor.nextElementSibling;
+    cursor.remove();
+    cursor = next;
+  }
+  if (focused?.isConnected && list.contains(focused) && document.activeElement !== focused) focused.focus({ preventScroll: true });
+}
 
 const SORTS = ["free", "name", "speed"]; // index.html #loc-sort's, in its order (controller.js setSort)
 
 function renderList() {
-  const q = $("#search").value.trim().toLowerCase();
+  const raw = $("#search").value;
+  const q = raw.trim();
+  const match = searchKey(q);
+  $("#clear-search").hidden = !raw;
   // how they're listed: the core sends them in that order (controller.js #shownRows), the relay first
   const by = S.settings?.sort ?? "speed"; // the quickest here first, unless another's picked
   section("loc-sort", [by], () => {
     $("#loc-sort").dataset.v = String(SORTS.indexOf(by));
-    for (const b of $("#loc-sort").querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.sort === by));
+    selectRadio($("#loc-sort"), "sort", by);
   });
   const age = ago(S.servers?.at); // "Fastest here"'s line says it: drawn again as the minutes go by
   // the count by itself: a look changes it several times a second, and the rows drawn again each time would lose a click
   const count = S.guest ? 0 : S.countries.filter((c) => c.code !== RELAY && c.code !== FASTEST).length;
   section("loc-count", [count, S.servers, age], () => locCount(count));
-  section("list", [S.countries, S.active, S.connecting, S.selected, S.listError, q, S.auth.stage, blockedHere(), age, !!S.settings?.relay, !!S.settings?.relayOn, S.guest, S.email, S.listBlocked, bridgeKept()], () => {
+  section("list", [S.countries, S.active, S.connecting, S.busy, S.restoring, S.selected, S.listError, q, S.auth.stage, blockedHere(), age, !!S.settings?.relay, !!S.settings?.relayOn, S.guest, S.email, S.listBlocked, bridgeKept()], () => {
     const list = $("#list");
     // "Fastest here" first; Relay, where its switch is on (Settings → Relay's Manage), after it and "Fox Knocks Hub", set up
     // or not (then dimmed: a click says what it is): Firefox VPN's own ways first. A line between them and the countries
     const relay = S.countries.find((c) => c.code === RELAY) ?? (S.settings?.relayOn ? { code: RELAY, name: t`Relay`, en: "Relay", locked: false, available: false, intro: true } : null);
     const heads = [...S.countries.filter((c) => c.code === FASTEST), ...(relay ? [...S.countries.filter((c) => c.code === HUB), relay] : [])];
-    const shown = [...heads, ...S.countries.filter((c) => !heads.includes(c))].filter((c) => c && (!q || c.name.toLowerCase().includes(q) || c.en?.toLowerCase().includes(q) || c.code.toLowerCase() === q));
+    const shown = [...heads, ...S.countries.filter((c) => !heads.includes(c))].filter((c) => c && (!match || searchKey(c.name).includes(match) || searchKey(c.en ?? "").includes(match) || c.code.toLowerCase() === match));
+    // A code like NL comes before incidental matches like Finland.
+    const exact = match.length === 2 ? shown.findIndex((c) => c.code.toLowerCase() === match) : -1;
+    if (exact > 0) shown.unshift(...shown.splice(exact, 1));
     $("#sheet-locations").classList.toggle("guest", !!S.guest); // nothing to search or sort (style.css)
     if (S.guest) {
       // signed out: Fox Knocks Hub (the hub's proxies through the user's bridge: controller.js #guestHub; without one, a
       // pick says it needs one) and Relay, then Firefox VPN's locations held back, an invite to sign in for them
       const hub = S.countries.find((c) => c.code === HUB);
-      list.innerHTML = (hub ? rowHtml(hub, 0, false) : "") + (relay ? rowHtml(relay, 1, false) : "") + guestInvite();
+      list.innerHTML = (hub ? rowHtml(hub) : "") + (relay ? rowHtml(relay) : "") + guestInvite();
       return;
     }
     if (S.listError) {
       // Mozilla's list blocked here: a bridge, while there's none. The relay still goes: it's for emergencies
       const invite = S.listBlocked && !bridgeKept() ? bridgeInvite(t`Mozilla's blocked here`) : "";
-      list.innerHTML = invite + t`${relay ? rowHtml(relay, 0, false) : ""}<div class="empty"><b>Couldn't load the locations</b>${esc(S.listError)}<br><button class="btn" data-act="reloadList">${icon("refresh")}Try again</button></div>`;
+      list.innerHTML = invite + t`${relay ? rowHtml(relay) : ""}<div class="empty"><b>Couldn't load the locations</b>${esc(S.listError)}<br><button class="btn" data-act="reloadList">${icon("refresh")}Try again</button></div>`;
       return;
     }
     if (!S.countries.length) {
@@ -705,15 +786,13 @@ function renderList() {
       list.innerHTML = t`<div class="empty"><b>No country matches “${esc(q)}”</b>Try a name like Germany, or a code like DE.</div>`;
       return;
     }
-    const rise = !listShown;
-    listShown = true;
     // under the last of the relay and "Fastest here" shown, when countries follow
     const last = shown.findLastIndex((c) => heads.includes(c));
     // and under it, where few or none of them answer here, and no bridge is kept: one carries Firefox VPN to the rest
     const none = blockedHere();
     const invite = none === null ? "" : bridgeInvite(none ? t`All locations are blocked here` : t`Most locations are blocked here`);
-    const sep = last >= 0 && last < shown.length - 1 ? `<div class="sep${rise ? " rise" : ""}" style="--d:2"></div>${invite}` : "";
-    list.innerHTML = shown.map((c, i) => rowHtml(c, i, rise) + (i === last ? sep : "")).join("");
+    const sep = last >= 0 && last < shown.length - 1 ? `<div class="sep"></div>${invite}` : "";
+    patchLocations(list, shown, last, sep);
     retip();
   });
   reveal();
@@ -813,12 +892,12 @@ function locCount(count) {
 }
 
 /** A location's row: a country, "Fox Knocks Hub", or one of their own (fastestRow, relayRow). */
-function rowHtml(c, i, rise) {
-  if (c.code === FASTEST) return fastestRow(c, i, rise);
-  if (c.code === RELAY) return relayRow(c, i, rise);
+function rowHtml(c) {
+  if (c.code === FASTEST) return fastestRow(c);
+  if (c.code === RELAY) return relayRow(c);
   const h = c.here; // whether its servers answer on this network (servercheck.ts), once looked at
   const blocked = h?.s === "blocked" && c.code !== S.active;
-  const cls = [c.code === S.active && "active", c.code === S.connecting && "connecting", !c.available && !c.locked && "off", blocked && "blocked", rise && "rise"].filter(Boolean).join(" ");
+  const cls = [c.code === S.active && "active", c.code === S.connecting && "connecting", !c.available && !c.locked && "off", blocked && "blocked"].filter(Boolean).join(" ");
   const tiers = !c.available && !c.locked ? t`<span class="tier none">no servers</span>`
     : c.locked ? t`<span class="tier paid">paid</span><span class="tier free">free</span>` : t`<span class="tier free">free</span>`;
   const title = c.code === S.active ? t`Connected`
@@ -828,7 +907,7 @@ function rowHtml(c, i, rise) {
   const here = h?.s === "ok" ? (h.ms ? `<span class="here ok">${t`${h.ms} ms`}</span>` : "") + (h.bridge ? bridgeTag() : "") // only through the user's bridge (bridge.ts)
     : blocked ? `<span class="here no">${t`blocked here`}</span>`
     : h?.s === "checking" ? `<span class="here wait">${t`checking…`}</span>` : "";
-  return `<button class="row ${cls}" data-code="${esc(c.code)}" style="--i:${i}" title="${title}">
+  return `<button class="row ${cls}" data-code="${esc(c.code)}" title="${title}">
     ${flag(c.code)}<span><div class="nm">${esc(c.name)}</div><div class="cd${c.code === HUB && c.exit ? " exit" : ""}">${(c.code === HUB ? hubLine(c) : esc(c.code)) + here}</div></span>
     <span class="tiers">${tiers}</span><span class="state-dot"><i></i></span></button>`;
 }
@@ -898,10 +977,10 @@ const bridgeKept = () => !!S.settings?.bridges?.length;
  * Relay's row (`intro`: its switch on, no relay set up yet: dimmed, and a click says what it is, #relay-modal): clicked,
  * it connects as a country's does, through the user's Apps Script.
  */
-function relayRow(c, i, rise) {
-  const cls = [c.code === S.active && "active", c.code === S.connecting && "connecting", c.intro && "off", rise && "rise"].filter(Boolean).join(" ");
+function relayRow(c) {
+  const cls = [c.code === S.active && "active", c.code === S.connecting && "connecting", c.intro && "off"].filter(Boolean).join(" ");
   const title = c.code === S.active ? t`Connected` : c.intro ? t`What's Relay? Set it up` : t`Browse through your own relay`;
-  return `<button class="row ${cls}" ${c.intro ? 'id="relay-intro"' : `data-code="${esc(c.code)}"`} style="--i:${i}" title="${title}">
+  return `<button class="row ${cls}" ${c.intro ? 'id="relay-intro"' : `data-code="${esc(c.code)}"`} title="${title}">
     ${flag(c.code)}<span><div class="nm">${esc(c.name)}</div><div class="cd">${c.intro ? t`Not set up yet` : t`via Google · EMERGENCY USE`}</div></span>
     <span class="tiers">${t`<span class="tier relay">relay</span>`}</span><span class="state-dot"><i></i></span></button>`;
 }
@@ -923,12 +1002,12 @@ function goSetUp(kind) {
 }
 
 /** "Fastest here"'s row: lit while it's what's connected, its line where it goes (fastestLine). */
-function fastestRow(c, i, rise) {
+function fastestRow(c) {
   const picked = S.selected === FASTEST;
-  const cls = ["fastest", picked && S.active && "active", picked && S.busy && S.connecting && "connecting", rise && "rise"].filter(Boolean).join(" ");
+  const cls = ["fastest", picked && S.active && "active", picked && S.busy && S.connecting && "connecting"].filter(Boolean).join(" ");
   const to = c.to && country(c.to);
   const title = picked && S.active ? t`Connected` : to ? t`Connect to the quickest location here, now ${esc(to.name)}` : t`Connect to the quickest location here`;
-  return `<button class="row ${cls}" data-code="${FASTEST}" style="--i:${i}" title="${title}">
+  return `<button class="row ${cls}" data-code="${FASTEST}" title="${title}">
     ${flag(FASTEST)}<span><div class="nm">${esc(c.name)}</div><div class="cd">${fastestLine(c)}</div></span>
     <span class="tiers"></span><span class="state-dot"><i></i></span></button>`;
 }
@@ -942,7 +1021,7 @@ function reveal() {
   const row = code && $(`#list .row[data-code="${CSS.escape(code)}"]`);
   if (code && !row) return; // the list is still loading, or the search hides it: the next state tries again
   revealed = code;
-  if (!row) return;
+  if (!row || $("#list").contains(document.activeElement)) return;
   const box = $("#list").getBoundingClientRect();
   const r = row.getBoundingClientRect();
   // the list fades out over its top 10 and bottom 18 px (style.css)
@@ -1337,7 +1416,7 @@ function renderSplit() {
     $("#split-smart").hidden = sp.default !== "vpn";
     const country = sp.smart ?? "";
     $("#smart").dataset.v = String(["", "ir", "ru"].indexOf(country));
-    for (const b of $("#smart").querySelectorAll("button")) b.setAttribute("aria-checked", String(b.dataset.smart === country));
+    selectRadio($("#smart"), "smart", country);
     const lead = $("#smart-lead");
     if (lead.dataset.c !== country) {
       lead.dataset.c = country;
@@ -1402,21 +1481,39 @@ const LISTS_SHOWN = {
 let knownBlockRules = null; // the rules last drawn: a new one pops in
 
 function renderShield() {
-  section("shield", [S.shield.lists, S.shield.rules, S.shield.youtube, S.shieldNote, S.smartDns === null, S.caOk], () => {
-    const sh = S.shield;
+  const sh = S.shield;
+  section("shield-info", [!!S.smartDns], () => {
     $("#shield-info").textContent =
       t`Shield blocks the sites on the lists you turn on: in every app in Whole system mode, in apps using the proxy in Proxy only mode.` +
       (S.smartDns ? ` ${t`TVs and consoles using Smart DNS get it too.`}` : "");
-    $("#shield-lists").innerHTML = sh.lists
-      .map((l) => {
-        const [ico, name] = LISTS_SHOWN[l.id];
-        const [status, tone] = !l.on ? [t`Allowing`, ""] : l.state === "ready" ? [t`Blocking`, "on"] : l.state === "failed" ? [t`Couldn't get the list: trying again`, "warn"] : [t`Getting the list…`, ""];
-        return `<div class="row-line shield-row${l.on ? " on" : ""}">
-          <span class="dot">${icon(ico)}</span>
-          <div><b>${name}</b><span data-tone="${tone}">${status}</span></div>
-          <button class="switch${l.on ? " on" : ""}" data-list="${l.id}" role="switch" aria-checked="${l.on}" aria-label="${esc(name)}"></button></div>`;
-      })
-      .join("");
+  });
+  // The set of filters is stable. Changing a switch or receiving a list
+  // download must not replace the other controls, or the focused button.
+  section("shield-list-shape", sh.lists.map((l) => l.id), () => {
+    $("#shield-lists").innerHTML = sh.lists.map(({ id }) => {
+      const [ico, name] = LISTS_SHOWN[id];
+      return `<div class="row-line shield-row">
+        <span class="dot">${icon(ico)}</span>
+        <div><b>${name}</b><span data-tone=""></span></div>
+        <button class="switch" data-list="${esc(id)}" role="switch" aria-label="${esc(name)}"></button></div>`;
+    }).join("");
+  });
+  section("shield-states", sh.lists, () => {
+    const rows = $("#shield-lists").children;
+    sh.lists.forEach((l, i) => {
+      const row = rows[i];
+      const button = row.querySelector("button");
+      const line = row.querySelector("[data-tone]");
+      const [status, tone] = !l.on ? [t`Allowing`, ""] : l.state === "ready" ? [t`Blocking`, "on"] : l.state === "failed" ? [t`Couldn't get the list: trying again`, "warn"] : [t`Getting the list…`, ""];
+      row.classList.toggle("on", l.on);
+      button.classList.toggle("on", l.on);
+      attr(button, "aria-checked", String(l.on));
+      put(line.dataset, "tone", tone);
+      put(line, "textContent", status);
+    });
+  });
+  section("shield-youtube", [sh.youtube, S.caOk], () => {
+    const keepFocus = $("#shield-youtube").contains(document.activeElement);
     // YouTube's ads (youtube.ts): in browsers trusting Foxhole's certificate
     const yt = sh.youtube;
     const [ytStatus, ytTone] = !yt ? [t`Allowing`, ""]
@@ -1426,9 +1523,14 @@ function renderShield() {
       <span class="dot">${icon("play")}</span>
       <div><b>${t`YouTube ads`}</b><span data-tone="${ytTone}">${ytStatus}</span>${yt && !S.caOk ? `<button class="link" data-yt-trust>${t`Trust it`}</button>` : ""}</div>
       <button class="switch${yt ? " on" : ""}" data-youtube role="switch" aria-checked="${yt}" aria-label="${esc(t`YouTube ads`)}"></button></div>`;
+    if (keepFocus) $("#shield-youtube [data-youtube]").focus({ preventScroll: true });
+  });
+  section("shield-note", S.shieldNote ?? null, () => {
     const note = $("#shield-note");
     note.dataset.tone = S.shieldNote?.tone ?? "";
     note.textContent = S.shieldNote?.text ?? "";
+  });
+  section("shield-rules", sh.rules, () => {
     $("#shield-count").textContent = sh.rules.length ? `(${sh.rules.length})` : "";
     const before = knownBlockRules;
     knownBlockRules = new Set(sh.rules.map((r) => r.match));
@@ -3077,6 +3179,9 @@ document.addEventListener("click", async (e) => {
     return act("useAccount", row.dataset.use);
   }
   if (!btn || !S) return;
+  // aria-disabled preserves focus. Suppress keyboard and pointer activation alike.
+  if (btn.matches("#orb, #mode button, #ks") && btn.getAttribute("aria-disabled") === "true") return;
+  if (btn.id === "clear-search") return clearSearch();
   if (btn.hasAttribute("data-logs")) return showSheet("logs", undefined, btn); // a dialog's See logs: over it
   if (btn.dataset.lang) return setLang(btn.dataset.lang);
   if (btn.dataset.act === "addAccount") $("#add-modal").classList.remove("on");
@@ -3127,6 +3232,7 @@ document.addEventListener("click", async (e) => {
     return flash(btn, icon("check"));
   }
   if (btn.dataset.code) {
+    if (phase() === "busy") return;
     locationsClicked();
     closeSheet(); // a narrow window's Locations sheet: the orb behind it shows the connecting
     return act("connect", btn.dataset.code);
@@ -3811,8 +3917,43 @@ $("#search").addEventListener("input", () => S && renderList());
 // the dialogs that come over the sign-in screen (style.css): Esc closes them before it
 const OVER_SIGNIN = ["#notice-modal", "#wifi-modal", "#take-modal", "#tvwait-modal", "#ways-modal", "#relaytest-modal", "#bridgeup-modal", "#trust-modal", "#reports-modal"];
 
+// Both segmented radio groups follow the visual direction of their labels.
+for (const group of [$("#loc-sort"), $("#smart")]) {
+  group.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const buttons = [...group.querySelectorAll('[role="radio"]')];
+    const index = buttons.indexOf(e.target);
+    if (index < 0) return;
+    const right = getComputedStyle(group).direction === "rtl" ? -1 : 1;
+    const step = { ArrowRight: right, ArrowLeft: -right, ArrowDown: 1, ArrowUp: -1 }[e.key];
+    const next = e.key === "Home" ? 0 : e.key === "End" ? buttons.length - 1
+      : step ? (index + step + buttons.length) % buttons.length : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    buttons[next].focus();
+    if (next !== index) buttons[next].click();
+  });
+}
+
+$("#sheet-locations").addEventListener("keydown", (e) => {
+  if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const rows = [...$("#list").querySelectorAll("button.row")];
+  const i = rows.indexOf(e.target);
+  if (i < 0 && e.target !== $("#search")) return;
+  if (i < 0 && e.key === "ArrowUp") return;
+  e.preventDefault();
+  const next = i + (e.key === "ArrowUp" ? -1 : 1);
+  (next < 0 ? $("#search") : rows[next])?.focus();
+});
+
 document.addEventListener("keydown", (e) => {
+  if (e.isComposing || e.defaultPrevented) return;
   if (e.key === "Escape") {
+    if ((e.target === $("#search") || e.target === $("#clear-search")) && $("#search").value) {
+      e.preventDefault();
+      return clearSearch();
+    }
     if (S?.pw) return void act("cancelPassword");
     if (logsFrom) return closeSheet(); // the Logs over a dialog: back to it, which stays as it was (the offline one waiting on)
     if (S?.trustAsk) return void act("dismissTrust");
@@ -3849,12 +3990,9 @@ document.addEventListener("keydown", (e) => {
     if (openSheet) return closeSheet();
     if (verOpen) return toggleVer(false);
     if ($("#update-tip").classList.contains("on") && document.activeElement !== $("#search")) return closeTip();
-    if (document.activeElement === $("#search")) {
-      $("#search").value = "";
-      renderList();
-    }
   }
-  if (e.key === "/" && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")) {
+  if (e.key === "/" && S && !S.guest && !e.ctrlKey && !e.metaKey && !e.altKey &&
+      !$(".modal.on, .overlay.on, .sheet.on") && !e.target.closest("input, textarea, [contenteditable]")) {
     e.preventDefault();
     if (locationsSheet() && openSheet !== "locations") showSheet("locations"); // a narrow window's: the search is in the sheet
     $("#search").focus();
