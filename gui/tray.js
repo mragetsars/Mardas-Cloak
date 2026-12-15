@@ -182,9 +182,9 @@ export function createTray(controller, act, icon) {
     shown = "";
     update();
   };
-  const update = () => {
+  const update = (state) => {
     if (!tray) return; // Linux: still waiting for a tray
-    const v = trayView(controller.state(), act);
+    const v = trayView(state ?? controller.state(), act);
     const sig = JSON.stringify(v); // the visible part: the click handlers drop out
     if (sig === shown) return; // the state comes each second: redraw only what changed
     shown = sig;

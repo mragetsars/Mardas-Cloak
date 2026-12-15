@@ -1288,8 +1288,9 @@ let showHidden = false; // the Data sheet's "show hidden sites" switch: off each
 /** Draws the Data sheet, and again every 2 s while it's open: the counts climb as sites load. */
 async function drawData() {
   clearTimeout(dataTimer);
-  if (openSheet !== "data") return;
+  if (openSheet !== "data" || document.hidden) return;
   const tf = await act("traffic", showHidden);
+  if (openSheet !== "data" || document.hidden) return;
   const u = S.usage;
   const on = tf.counting === "on"; // Usage monitor: not on, no list (controller.js traffic)
   $("#data-left").innerHTML = !u ? t`Not known yet <small>till connected</small>` : u.unlimited ? t`Unlimited` : t`${esc(u.left)} left <small>of ${esc(u.max)}${u.reset ? t` · resets ${esc(u.reset)}` : ""}</small>`;
@@ -2472,6 +2473,7 @@ function drawAutostart(on) {
 // it, which waits under them (the offline dialog's wait goes on), out of the keyboard's way till they close
 function showSheet(name, line, from) {
   for (const el of document.querySelectorAll(".sheet, .locations")) el.classList.toggle("on", el.id === `sheet-${name}`);
+  if (openSheet === "logs" && name !== "logs") releaseLogs();
   openSheet = name;
   if (S?.reports?.on) void act("opened", name); // counted (reports.ts)
   clearTimeout(logsOverTimer);
@@ -2484,13 +2486,14 @@ function showSheet(name, line, from) {
   if (name === "settings") void act("autostart").then(drawAutostart);
   if (name === "split") act("openSplit");
   if (name === "locations") act("checkServers"); // which of them answer here, if not looked at lately
-  if (name === "logs") void act("logs").then((lines) => ((logBuf = lines.slice(-1000)), drawLogs(true, [], line)));
+  if (name === "logs") void readLogs(line);
   if (name === "data") void ((showHidden = false), drawData());
   if (name === "news") void loadPosts();
 }
 
 function closeSheet() {
   for (const el of document.querySelectorAll(".sheet, .locations")) el.classList.remove("on");
+  if (openSheet === "logs") releaseLogs();
   openSheet = null;
   if (!S?.pw) $("#scrim").classList.remove("on");
   const from = logsFrom;
@@ -3051,7 +3054,26 @@ function drawLogs(all, added = [], line) {
   } else if (all || (atEnd && !logHeld)) box.scrollTop = box.scrollHeight;
 }
 
+let logRequest = 0;
+function releaseLogs() {
+  logRequest++;
+  fh.logsClosed?.();
+  logBuf = [];
+  $("#logs").replaceChildren();
+}
+async function readLogs(line) {
+  const ticket = ++logRequest;
+  const lines = await act("logs");
+  if (ticket !== logRequest || openSheet !== "logs" || document.hidden) return;
+  logBuf = lines.slice(-1000);
+  drawLogs(true, [], line);
+}
+document.addEventListener("visibilitychange", () => {
+  if (openSheet === "logs") document.hidden ? releaseLogs() : void readLogs();
+  if (openSheet === "data") void drawData();
+});
 fh.onLog((lines) => {
+  if (openSheet !== "logs" || document.hidden) return;
   logBuf.push(...lines);
   if (logBuf.length > 1000) logBuf.splice(0, logBuf.length - 1000);
   if (openSheet === "logs") drawLogs(false, lines);
@@ -3981,4 +4003,5 @@ void act("state").then((state) => {
   syncLang();
   render();
   sayBlocked();
+  fh.ready?.();
 });

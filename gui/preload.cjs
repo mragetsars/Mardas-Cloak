@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("foxhole", {
   platform: process.platform,
+  ready: () => ipcRenderer.send("dashboard-ready"),
+  logsClosed: () => ipcRenderer.send("logs-closed"),
   act: (name, ...args) => ipcRenderer.invoke("act", name, ...args),
   open: (which) => ipcRenderer.invoke("open", which),
   onState: (cb) => ipcRenderer.on("state", (_e, state) => cb(state)),

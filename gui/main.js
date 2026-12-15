@@ -1,10 +1,12 @@
 // Foxhole's desktop app: one window and a tray icon over the Controller, which runs the VPN in this (main) process.
-import { app, BrowserWindow, ipcMain, clipboard, dialog, shell, nativeTheme, nativeImage, Notification, powerMonitor } from "electron";
+import { app, session, ipcMain, clipboard, dialog, shell, nativeTheme, nativeImage, Notification, powerMonitor } from "electron";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
 import net from "node:net";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createPanel } from "./panel.js";
+import { dashboardClock, logStream } from "./updates.js";
 import { Controller } from "./controller.js";
 import { createTray } from "./tray.js";
 import "./renderer/fa.js"; // foxholeWords: for Settings → Language
@@ -131,7 +133,7 @@ const controller = new Controller({
       (i) => (i.isEmpty() ? null : i.toDataURL()),
     ),
 });
-let win = null;
+let win = null, panel = null;
 let done = false; // global mode's routes are back and the proxy closed: free to quit
 let relaunch = false; // the quit is a restart into the downloaded version
 
@@ -143,6 +145,7 @@ function restartToUpdate() {
 
 function show() {
   if (!win || win.isDestroyed()) return; // gone: a throw here would hold the quit for good
+  panel.mount();
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
@@ -178,7 +181,9 @@ app.whenReady().then(() => {
   nativeTheme.themeSource = "dark"; // the window frame and scrollbars on Windows and Linux
   if (autostart?.on()) autostart.set(true); // a moved AppImage or app: at its new path from now on
   void clearDeadMounts(); // Linux: the AppImage mounts a killed Foxhole left dead in /tmp (appimage.js)
-  win = new BrowserWindow({
+  guardFrames(session.defaultSession, `${REPO_URL}/`);
+  const routeFrames = frameRouter(session.defaultSession);
+  panel = createPanel({
     width: 1120,
     height: 740,
     // small: a tiling window manager (Hyprland, sway, i3) sizes the window regardless of these, and Electron then lays the
@@ -187,21 +192,16 @@ app.whenReady().then(() => {
     minHeight: 480,
     show: false,
     title: "Foxhole",
-    backgroundColor: "#07060c",
+    backgroundColor: "#000000",
     autoHideMenuBar: true,
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     trafficLightPosition: { x: 20, y: 20 },
     icon: here("build/icon.png"),
-    // started hidden, the window's animations mustn't run: by default a window that hasn't been shown yet counts as visible
-    paintWhenInitiallyHidden: !startHidden,
-    webPreferences: { preload: here("preload.cjs"), sandbox: true, contextIsolation: true },
-  });
+  }, { preload: here("preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false },
+  here("renderer/index.html"), startHidden);
+  win = panel.win;
   const badge = createBadge(win, here("build/icon.png")); // the app's icon, with a dot while connected
   badge.update(controller.state());
-  if (!startHidden) win.once("ready-to-show", () => win.show());
-  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  // nowhere else, but the page may reload itself: Settings → Language draws it anew (Electron counts a reload as a navigation)
-  win.webContents.on("will-navigate", (e, url) => url !== win.webContents.getURL() && e.preventDefault());
   // Closing the window leaves Foxhole running in the tray; it quits from there (or Cmd+Q).
   let told = false; // Windows and Linux hide tray icons easily: say once where it went
   win.on("close", (e) => {
@@ -210,7 +210,7 @@ app.whenReady().then(() => {
     win.hide();
     // a post's video playing stops with it (app.js stopVideos): closed, the window shouldn't go on sounding from the
     // tray. Minimized or behind another window it plays on, as someone following its steps there has it
-    void win.webContents.executeJavaScript('document.dispatchEvent(new Event("foxhole-closed"))').catch(() => {});
+    panel.rest();
     if (told || process.platform === "darwin" || !Notification.isSupported()) return;
     told = true;
     const t = foxholeWords(controller.state().settings.lang);
@@ -219,16 +219,10 @@ app.whenReady().then(() => {
   });
   // come back to (from Firefox, where the VPN's turned on for the account): whether it has been, looked at now
   for (const back of ["focus", "show"]) win.on(back, () => controller.backInView());
-  // a video in one of the news' posts plays in YouTube's or Aparat's player, in a frame (videoframes.js): what it may do
-  guardFrames(win.webContents.session, `${REPO_URL}/`);
-  // and nothing of it past the proxy: WebRTC's UDP goes by no proxy, and would tell the player this network's address
-  win.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
-  void win.loadFile(here("renderer/index.html"));
-
   // Firefox VPN blocked here, no relay yet: what Relay is, and its setup (the Locations' "What's Relay?")
-  const setupRelay = () => (show(), void win?.webContents.executeJavaScript('document.getElementById("relay-modal").classList.add("on")'));
+  const setupRelay = () => (show(), panel.run('document.getElementById("relay-modal").classList.add("on")'));
   // Fox Knocks Hub picked from the tray signed out, with no bridge: the bridge's setup step by step (the toast's button, app.js)
-  const setupBridge = () => (show(), void win?.webContents.executeJavaScript('closeSheet(); openWizard("bridge")'));
+  const setupBridge = () => (show(), panel.run('closeSheet(); openWizard("bridge")'));
   const tray = createTray(
     controller,
     {
@@ -240,9 +234,9 @@ app.whenReady().then(() => {
       show,
       update: restartToUpdate,
       // the window's Update button: what's new, then its button downloads it
-      getUpdate: () => (show(), void win?.webContents.executeJavaScript('document.getElementById("update").click()')),
+      getUpdate: () => (show(), panel.run('document.getElementById("update").click()')),
       // Settings' Foxhole on your phone: its dialog, over the main screen
-      phone: () => (show(), void win?.webContents.executeJavaScript('document.getElementById("phone-open").click()')),
+      phone: () => (show(), panel.run('document.getElementById("phone-open").click()')),
       setupRelay,
       setupBridge,
       releases: () => shell.openExternal(LINKS.releases),
@@ -252,7 +246,7 @@ app.whenReady().then(() => {
     (name) => here(`build/tray/${name}${process.platform === "darwin" ? "Template" : ""}.png`),
   );
 
-  // State goes to the window and the tray at most every 50 ms, and each second anyway (split tunneling's counts climb as sites load).
+  // Coalesce bursts of events independently of periodic counter updates.
   let timer = null;
   let offlineShown = 0; // the connect waiting for the internet the window was brought up for: once, not on each state
   let asked = null; // the sign-in or password popup it was brought up for, the same way
@@ -265,7 +259,7 @@ app.whenReady().then(() => {
   controller.on("bridgeOut", ({ title, body }) => {
     if (!Notification.isSupported()) return;
     outNote = new Notification({ title, body, icon: here("build/icon.png") });
-    outNote.on("click", () => (show(), void win?.webContents.executeJavaScript('goSetUp("bridge")')));
+    outNote.on("click", () => (show(), panel.run('goSetUp("bridge")')));
     outNote.show();
   });
   // Fox Knocks Hub on another of the hub's proxies now, or on none that works (controller.js #tellHub): a notification,
@@ -290,7 +284,9 @@ app.whenReady().then(() => {
   // a post's video comes through the VPN while it's on (videoframes.js), at the proxy's port for the window, where
   // YouTube isn't taken over (Shield's YouTube switch). Not through the relay: its proxy opens HTTPS with Foxhole's
   // own certificate, which the window needn't trust, and a video is more than it carries
-  const routeFrames = frameRouter(win.webContents.session);
+  const visible = () => !!panel.contents && !win.isDestroyed() && win.isVisible() && !win.isMinimized();
+  const clock = dashboardClock(() => controller.emit("change"));
+  const logs = logStream((lines) => { if (visible()) panel.contents.send("log", lines); });
   let sent = ""; // the state the window last heard, and when
   let sentAt = 0;
   controller.on("change", () => {
@@ -298,16 +294,17 @@ app.whenReady().then(() => {
       timer = null;
       if (win.isDestroyed()) return;
       const state = controller.state();
-      // The window hears a state that's changed, and twice a minute one that hasn't (its "5 min ago" goes by the
-      // clock). Each second's look, below, finds most states as they were: sent all the same, each was read through,
-      // laid out and drawn again in a window that mostly isn't looked at.
-      const now = JSON.stringify(state);
-      if (now !== sent || Date.now() - sentAt >= 30_000) {
-        sent = now;
-        sentAt = Date.now();
-        win.webContents.send("state", state);
+      const awake = visible();
+      clock(awake, !!state.active);
+      if (awake) {
+        const now = JSON.stringify(state);
+        if (now !== sent || Date.now() - sentAt >= 30_000) {
+          sent = now;
+          sentAt = Date.now();
+          panel.contents.send("state", state);
+        }
       }
-      tray.update();
+      tray.update(state);
       badge.update(state);
       routeFrames(state.relayOn ? null : (controller.frameVia() ?? null));
       // The password popup or a sign-in, asked for from the tray: they're in the window. Once each: brought up on each
@@ -342,21 +339,23 @@ app.whenReady().then(() => {
       closeSignIn(state.auth.stage);
     }, 50);
   });
-  setInterval(() => controller.emit("change"), 1000);
-  // Log lines in batches: tun2socks can log many a second
-  let lines = [];
-  controller.on("log", (line) => {
-    if (lines.push(line) > 1) return; // a batch is already on its way
-    setTimeout(() => {
-      if (!win.isDestroyed()) win.webContents.send("log", lines);
-      lines = [];
-    }, 150);
+  for (const event of ["hide", "minimize"]) win.on(event, () => {
+    clock(false);
+    logs.listen(false);
+    sent = "";
   });
+  for (const event of ["show", "restore"]) win.on(event, () => {
+    sent = "";
+    controller.emit("change");
+  });
+  controller.on("log", logs.add);
 
   // from the window's own page only: not from a frame in it (a post's video), which has no way to ask anyway (the
   // preload is the page's alone)
-  const mine = (e) => e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame
+  const mine = (e) => e.sender === panel.contents && e.senderFrame === panel.contents.mainFrame
     && e.senderFrame?.url === new URL("./renderer/index.html", import.meta.url).href;
+  ipcMain.on("dashboard-ready", (e) => { if (mine(e)) panel.loaded(); });
+  ipcMain.on("logs-closed", (e) => { if (mine(e)) logs.listen(false); });
   ipcMain.handle("act", async (e, name, ...args) => {
     const result = await act(e, name, args);
     controller.did(name, args, result); // counted, with usage reports on (src/reports.ts)
@@ -366,6 +365,7 @@ app.whenReady().then(() => {
     if (!mine(e) || !(ACTIONS.has(name) || ["restartToUpdate", "relaunch", "update", "installUpdateFile", "showUpdateFile", "autostart"].includes(name))) throw new Error(`no such action: ${name}`);
     // with no argument, only asks; null: this copy can't
     if (name === "autostart") return autostart && (args.length && autostart.set(args[0] === true), autostart.on());
+    if (name === "logs") logs.listen(visible());
     if (name === "update") return updater.update(); // resolves once the new version is ready (true) or the try failed
     // the downloaded update, to install by hand
     if (name === "installUpdateFile") return void (updater.installByHand() && app.quit()); // opened once the app has quit
