@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { windowsTools, verifiedPair, matchesFile } from "./windows-tools.js";
 import { spawn } from "node:child_process";
 import http from "node:http";
 import https from "node:https";
@@ -401,7 +402,9 @@ async function downloadTun2socks(dest: string, via: DownloadVia): Promise<void> 
     throw new Error(`no prebuilt tun2socks for ${process.platform}/${process.arch}`);
   }
   const os = IS_WIN ? "windows" : process.platform;
-  const tmp = await fetchZip(`https://github.com/xjasonlyu/tun2socks/releases/latest/download/tun2socks-${os}-${arch}.zip`, via);
+  const release = IS_WIN ? "download/v2.7.0" : "latest/download";
+  const tmp = await fetchZip(`https://github.com/xjasonlyu/tun2socks/releases/${release}/tun2socks-${os}-${arch}.zip`, via,
+    IS_WIN ? windowsTools().archive : undefined);
   try {
     const bin = readdirSync(tmp).find((f) => /^tun2socks/.test(f) && !/\.(zip|md|txt)$/i.test(f));
     if (!bin) throw new Error("tun2socks binary not found in archive");
@@ -421,7 +424,7 @@ const WINTUN_SHA256 = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2
 /** Puts wintun.dll next to the tun2socks binary at `exe`, if it isn't there yet. */
 async function ensureWintun(exe: string, via: DownloadVia): Promise<void> {
   const dll = join(dirname(exe), "wintun.dll");
-  if (existsSync(dll)) return;
+  if (await matchesFile(dll, windowsTools().dll)) return;
   const arch = GO_ARCH[process.arch];
   const tmp = await fetchZip(WINTUN_URL, via, WINTUN_SHA256);
   try {
@@ -441,12 +444,10 @@ export async function ensureTun2socks(via: DownloadVia = {}): Promise<string> {
   const cache = join(home, ".cache", "foxhole-vpn", `tun2socks${EXE}`);
   if (IS_WIN) {
     // Only our own copy: it must sit next to wintun.dll, which we can put there.
-    try {
-      await exec(cache, ["--version"]);
-    } catch {
-      await downloadTun2socks(cache, via);
-    }
+    if (await verifiedPair(cache)) return cache;
+    if (!await matchesFile(cache, windowsTools().exe)) await downloadTun2socks(cache, via);
     await ensureWintun(cache, via);
+    if (!await verifiedPair(cache)) throw new Error("Windows tunnel tools failed verification");
     return cache;
   }
   // one on PATH by its full path: the network helper's install copies it from there, run from no folder in particular

@@ -10,6 +10,7 @@
 // ipconfig's verbose mode, which shows the Wi-Fi's name, and the kill switch: refusing what leaves around the tunnel but
 // for addresses given (killswitch.ts), rules the script makes itself. Nothing that reaches a
 // root shell. On macOS no JavaScript runs as root with it either: the DNS relay stays the user's (global-darwin.ts).
+import { windowsTools, verifiedPair } from "./windows-tools.js";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -402,6 +403,8 @@ export const winInstall = (sid: string, tun2socks: string) => {
     `[IO.File]::WriteAllBytes((Join-Path $d 'net.ps1'), [Convert]::FromBase64String('${Buffer.from(winScript(task)).toString("base64")}'))`,
     `Copy-Item -Force ${plain(tun2socks)} (Join-Path $d 'tun2socks.exe')`,
     `Copy-Item -Force ${plain(join(dirname(tun2socks), "wintun.dll"))} (Join-Path $d 'wintun.dll')`,
+    `if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $d 'tun2socks.exe')).Hash -ne '${windowsTools().exe}') { throw 'Invalid tun2socks' }`,
+    `if ((Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $d 'wintun.dll')).Hash -ne '${windowsTools().dll}') { throw 'Invalid wintun' }`,
     `$a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ${plain(file)}`,
     `$p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest`,
     // -Priority 4: a task's own default (7) is below normal, tun2socks' too as its child: on a busy computer the helper
@@ -420,7 +423,7 @@ async function winHelper(tun2socks: () => Promise<string>): Promise<{ priv: Priv
   if (await isWindowsAdmin()) return null; // nothing to ask, so nothing to spare
   const sid = await windowsSid();
   const task = taskName(sid);
-  if (helperInstalled() && readFileSync(WIN_NET, "utf8").includes(`version ${VERSIONS.win32}:`) && restoreInstalled() && (await taskExists(task))) {
+  if (helperInstalled() && readFileSync(WIN_NET, "utf8").includes(`version ${VERSIONS.win32}:`) && restoreInstalled() && await taskExists(task) && await verifiedPair(WIN_T2S)) {
     try {
       return { priv: await taskPriv(task), tun2socksPath: WIN_T2S };
     } catch (err) {
@@ -437,6 +440,10 @@ async function winHelper(tun2socks: () => Promise<string>): Promise<{ priv: Priv
     return { priv, tun2socksPath: WIN_T2S };
   } catch (err) {
     log(`network helper: not set up: ${(err as Error).message.slice(-300)}`);
+    if (!await verifiedPair(path)) {
+      elevated.close?.();
+      throw new Error("Windows tunnel tools failed verification");
+    }
     return { priv: elevated, tun2socksPath: path }; // the prompt's been answered: this session goes on with it
   }
 }

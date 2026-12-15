@@ -1,5 +1,6 @@
 // The network helper's root script (helper.ts) run for real by sh, its commands echoed instead of run. No root.
 import assert from "node:assert";
+import { matchesFile, verifiedPair, windowsTools } from "../dist/windows-tools.js";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -189,6 +190,20 @@ for (const argv of [
 for (const line of [ps(NRPT_ADD), winStale()[0], ps(DNS_FLUSH)]) assert.ok(winScripts().includes(line.at(-1)), `not in the helper: ${line.at(-1)}`);
 const sid = "S-1-5-21-1-2-3-1001";
 const winFull = winInstall(sid, "C:\\Users\\o'brien\\.cache\\foxhole-vpn\\tun2socks.exe");
+assert.ok(winFull.indexOf(windowsTools().exe) > 0 && winFull.indexOf(windowsTools().dll) < winFull.indexOf("Register-ScheduledTask"));
+assert.ok(winFull.includes(windowsTools().dll));
+assert.notEqual(windowsTools("x64").archive, windowsTools("arm64").archive);
+assert.throws(() => windowsTools("ia32"));
+const cacheDir = mkdtempSync(join(tmpdir(), "foxhole-hash-"));
+try {
+  const mock = join(cacheDir, "tun2socks.exe");
+  assert.equal(await verifiedPair(mock), false);
+  writeFileSync(mock, "abc");
+  assert.ok(await matchesFile(mock, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+  assert.equal(await verifiedPair(mock), false);
+} finally {
+  rmSync(cacheDir, { recursive: true, force: true });
+}
 assert.equal(winFull.split(" -Priority 4").length, 3, "both tasks run at normal priority, not a task's own below normal");
 assert.ok(!winFull.includes('"foxhole"') && winFull.includes("C:\\Users\\o''brien"), "the install's path quoted for PowerShell");
 assert.ok(winFull.includes(`(A;;GRGX;;;${sid})`), "only this user may start the task");
