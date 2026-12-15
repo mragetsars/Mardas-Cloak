@@ -69,7 +69,7 @@ MIRRORS.splice(0, MIRRORS.length, `${at}/hot.json`, `${at}/gone.json`);
 assert.equal(hot(), null, "none yet: the built-in values");
 let told = 0;
 onHot(() => told++);
-await refreshHot();
+await Promise.all(Array.from({ length: 10 }, () => refreshHot()));
 assert.equal(told, 1, "a new one is told of");
 assert.deepEqual(hot(), parseHot(repoFile));
 assert.equal(readFileSync(join(home, ".config", "foxhole-vpn", "hot.json"), "utf8"), repoFile, "kept as it came, signature and all");

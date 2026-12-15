@@ -175,16 +175,25 @@ function askLocal(q: Buffer, server: string, from: string): Promise<Buffer> {
 function socksConnect(socksHost: string, socksPort: number, host: string, port: number): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
     const s = net.connect(socksPort, socksHost);
+    const fail = (err: Error) => {
+      s.destroy();
+      reject(err);
+    };
+    const closed = () => fail(new Error("SOCKS5 closed during DNS setup"));
+    s.once("close", closed);
+    s.setTimeout(10_000, () => fail(new Error("SOCKS5 timeout")));
     let stage = 0;
     const onData = (d: Buffer) => {
       if (stage === 0) {
-        if (d[0] !== SOCKS_V || d[1] !== 0x00) return reject(new Error("SOCKS5 no-auth refused"));
+        if (d[0] !== SOCKS_V || d[1] !== 0x00) return fail(new Error("SOCKS5 no-auth refused"));
         const h = Buffer.from(host, "ascii");
         s.write(Buffer.concat([Buffer.from([SOCKS_V, 0x01, 0x00, 0x03, h.length]), h, Buffer.from([port >> 8, port & 0xff])]));
         stage = 1;
       } else {
         s.removeListener("data", onData);
-        if (d[1] !== 0x00) return reject(new Error(`SOCKS5 connect failed (reply ${d[1]})`));
+        if (d[1] !== 0x00) return fail(new Error(`SOCKS5 connect failed (reply ${d[1]})`));
+        s.setTimeout(0);
+        s.removeListener("close", closed);
         resolve(s);
       }
     };
@@ -202,6 +211,7 @@ export class DohClient {
   readonly #dohHost: string;
   #sock: tls.TLSSocket | null = null;
   #chain: Promise<unknown> = Promise.resolve();
+  #closed = false;
 
   constructor(socksHost: string, socksPort: number, dohHost: string) {
     this.#socksHost = socksHost;
@@ -219,6 +229,7 @@ export class DohClient {
 
   async #doQuery(q: Buffer): Promise<Buffer> {
     for (let attempt = 0; attempt < 2; attempt++) {
+      if (this.#closed) throw new Error("DNS forwarder closed");
       try {
         return await this.#request(await this.#ensure(), q);
       } catch (err) {
@@ -233,14 +244,26 @@ export class DohClient {
   async #ensure(): Promise<tls.TLSSocket> {
     if (this.#sock && !this.#sock.destroyed) return this.#sock;
     const raw = await socksConnect(this.#socksHost, this.#socksPort, this.#dohHost, 443);
+    if (this.#closed) {
+      raw.destroy();
+      throw new Error("DNS forwarder closed");
+    }
     // in relay mode the proxy answers DoH itself, with a certificate from its own CA (mitm.ts), as made by then
     const ca = caPem();
     const sock = tls.connect({ socket: raw, servername: this.#dohHost, ALPNProtocols: ["http/1.1"], ...(ca && { ca: [...tls.rootCertificates, ca] }) });
-    await new Promise<void>((res, rej) => {
-      sock.once("secureConnect", res);
-      sock.once("error", rej);
-    });
     this.#sock = sock;
+    // An idle keep-alive socket can fail between requests.
+    sock.on("error", () => sock.destroy());
+    await new Promise<void>((resolve, reject) => {
+      const closed = () => reject(new Error("DoH closed during handshake"));
+      sock.once("close", closed);
+      sock.setTimeout(10_000, () => sock.destroy());
+      sock.once("secureConnect", () => {
+        sock.setTimeout(0);
+        sock.removeListener("close", closed);
+        resolve();
+      });
+    });
     return sock;
   }
 
@@ -254,27 +277,32 @@ export class DohClient {
         clearTimeout(timer);
         sock.removeListener("data", onData);
         sock.removeListener("error", onErr);
+        sock.removeListener("close", onClose);
         if (err) reject(err);
         else resolve(out!);
       };
       const onErr = (e: Error) => done(e);
+      const onClose = () => done(new Error("DoH connection closed"));
       const onData = (d: Buffer) => {
         buf = Buffer.concat([buf, d]);
         if (bodyStart < 0) {
           const i = buf.indexOf("\r\n\r\n");
-          if (i < 0) return;
+          if (i < 0 && buf.length <= 16_384) return;
+          if (i < 0 || i > 16_384) return done(new Error("DoH headers too large"));
           const head = buf.toString("latin1", 0, i);
           const status = Number(head.split(" ")[1]);
           if (status !== 200) return done(new Error(`DoH HTTP ${status}`));
           const m = head.match(/content-length:\s*(\d+)/i);
           if (!m) return done(new Error("DoH response had no content-length"));
           bodyLen = Number(m[1]);
+          if (bodyLen < 12 || bodyLen > 65_535) return done(new Error("Invalid DNS message size"));
           bodyStart = i + 4;
         }
         if (buf.length >= bodyStart + bodyLen) done(undefined, buf.subarray(bodyStart, bodyStart + bodyLen));
       };
       sock.on("data", onData);
       sock.once("error", onErr);
+      sock.once("close", onClose);
       sock.write(
         `POST /dns-query HTTP/1.1\r\nHost: ${this.#dohHost}\r\n` +
           `Content-Type: application/dns-message\r\nAccept: application/dns-message\r\n` +
@@ -285,6 +313,7 @@ export class DohClient {
   }
 
   close(): void {
+    this.#closed = true;
     this.#sock?.destroy();
     this.#sock = null;
   }
@@ -316,13 +345,46 @@ export async function startDnsForwarder(o: DnsForwarderOptions): Promise<DnsForw
     busy: 0,
   }));
   // Send each query down the least-busy connection.
-  const doh = async (q: Buffer): Promise<Buffer> => {
+  const send = async (q: Buffer): Promise<Buffer> => {
     const c = pool.reduce((a, b) => (b.busy < a.busy ? b : a));
     c.busy++;
     try {
       return await c.doh.query(q);
     } finally {
       c.busy--;
+    }
+  };
+  // Share only concurrent, ordinary single-question lookups in this forwarder. Match every
+  // byte except the ID. Additional records (e.g. signatures) and nonstandard queries pass
+  // through untouched. No answer cache: a later query always observes its own TTL and route.
+  const pending = new Map<string, Promise<Buffer>>();
+  const doh = async (q: Buffer, end?: number): Promise<Buffer> => {
+    if (end !== q.length || q.length > 512 || (q[2] & 0xf8) || q.readUInt16BE(4) !== 1
+        || q.readUInt32BE(6) || q.readUInt16BE(10)) return send(q);
+    const key = q.toString("base64", 2);
+    const same = pending.get(key);
+    if (same) {
+      const answer = Buffer.from(await same);
+      answer.writeUInt16BE(q.readUInt16BE(0), 0);
+      return answer;
+    }
+    const sent = send(q);
+    pending.set(key, sent);
+    try {
+      return await sent;
+    } finally {
+      pending.delete(key);
+    }
+  };
+  let waiting = 0;
+  // Bound queued work (including duplicate waiters) if the upstream stalls.
+  const limitedQuery = async (q: Buffer): Promise<Buffer> => {
+    if (waiting >= 512) throw new Error("DNS forwarder busy");
+    waiting++;
+    try {
+      return await query(q);
+    } finally {
+      waiting--;
     }
   };
   // A site that goes direct is looked up where it'll be reached, on the local network (local
@@ -332,7 +394,7 @@ export async function startDnsForwarder(o: DnsForwarderOptions): Promise<DnsForw
     if (qi && shieldBlocks(qi.name)) return nxdomain(q, qi.end); // Shield: before the tunnel's asked, or macOS routes it
     const name = qi?.name ?? null;
     const local = name && viaOf(name) === "direct" ? o.local?.() : null;
-    const ans = (local && (await askLocal(q, local.server, local.from).catch(() => null))) || (await doh(q));
+    const ans = (local && (await askLocal(q, local.server, local.from).catch(() => null))) || (await doh(q, qi?.end));
     remember(ans);
     if (name && o.onAnswer) await o.onAnswer(name, answerAddrs(ans).map((a) => a.ip)).catch(() => {});
     return ans;
@@ -357,7 +419,7 @@ export async function startDnsForwarder(o: DnsForwarderOptions): Promise<DnsForw
         const len = buf.readUInt16BE(0);
         const q = buf.subarray(2, 2 + len);
         buf = buf.subarray(2 + len);
-        query(q)
+        limitedQuery(q)
           .then((ans) => {
             const out = Buffer.alloc(2 + ans.length);
             out.writeUInt16BE(ans.length, 0);
@@ -375,7 +437,7 @@ export async function startDnsForwarder(o: DnsForwarderOptions): Promise<DnsForw
     const udp = dgram.createSocket("udp4");
     udp.on("message", (msg, rinfo) => {
       if (!local(rinfo.address)) return;
-      query(msg)
+      limitedQuery(msg)
         .then((ans) => udp.send(ans, rinfo.port, rinfo.address))
         .catch(() => {});
     });

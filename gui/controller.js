@@ -49,7 +49,7 @@ import { listApps } from "./dist/apps.js";
 import { GlobalSession, sudoPriv, adminPriv, isPrivileged, validateSudo, sudoUsesTouchId, touchIdSudo, ensureTun2socks, dialHost, otherVpn } from "./dist/global.js";
 import { VERSION } from "./dist/update.js";
 import { countryName, gb, shortDate } from "./dist/ui.js";
-import { order, loadLastCountry, saveLastCountry } from "./dist/tui.js";
+import { order, loadLastCountry, saveLastCountry } from "./dist/locations.js";
 import { HubKeeper, HubTries, GoogleRefuses, hubNote } from "./dist/hubkeep.js";
 import { relayCheck, relayTest, relayStats, onRelayNotice, onRelaySplit } from "./dist/relaymode.js";
 import { downloadWays, updateWays } from "./dist/ways.js";

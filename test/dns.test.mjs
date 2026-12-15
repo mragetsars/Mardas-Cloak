@@ -46,12 +46,14 @@ const doh = tls.createServer({ key: readFileSync(key), cert: readFileSync(cert) 
       if (i < 0) return;
       const len = Number(buf.toString("latin1", 0, i).match(/content-length:\s*(\d+)/i)[1]);
       if (buf.length < i + 4 + len) return;
+      const answer = Buffer.from(ANSWER);
+      buf.copy(answer, 0, i + 4, i + 6);
       buf = buf.subarray(i + 4 + len);
       dohRequests++;
       s.write(
         `HTTP/1.1 200 OK\r\nContent-Type: application/dns-message\r\nContent-Length: ${ANSWER.length}\r\nConnection: keep-alive\r\n\r\n`,
       );
-      s.write(ANSWER);
+      s.write(answer);
     }
   });
 });
@@ -114,6 +116,38 @@ const tcpAns = await new Promise((resolve, reject) => {
 });
 assert.deepEqual(tcpAns, ANSWER, "TCP query returns the DoH answer");
 assert.ok(dohRequests >= 2, "DoH server was reached for both queries");
+
+// A burst from different clients asks only once per wire question. No stale answer
+// survives it. Vary only the transaction ID, then change type and flags independently.
+const question = (id, type = 1, flags = 1) => {
+  const packet = Buffer.concat([QUERY, Buffer.from([1, 97, 4, ...Buffer.from("test"), 0, 0, type, 0, 1])]);
+  packet.writeUInt16BE(id, 0);
+  packet[2] = flags;
+  return packet;
+};
+const burst = (packets) => new Promise((resolve, reject) => {
+  const ids = [];
+  const c = net.connect(PORT, "127.0.0.1", () => c.write(Buffer.concat(packets.map(framed))));
+  let buf = Buffer.alloc(0);
+  c.on("error", reject);
+  c.on("data", (data) => {
+    buf = Buffer.concat([buf, data]);
+    while (buf.length >= 2 && buf.length >= 2 + buf.readUInt16BE(0)) {
+      ids.push(buf.readUInt16BE(2));
+      buf = buf.subarray(2 + buf.readUInt16BE(0));
+    }
+    if (ids.length === packets.length) {
+      c.destroy();
+      resolve(ids.sort((a, b) => a - b));
+    }
+  });
+});
+const before = dohRequests;
+const ids = Array.from({ length: 32 }, (_, i) => i + 1);
+assert.deepEqual(await burst(ids.map((id) => question(id))), ids, "each client gets its own ID");
+assert.equal(dohRequests - before, 1, "32 concurrent queries share one POST");
+assert.deepEqual(await burst([question(42), question(43, 28), question(44, 1, 0)]), [42, 43, 44]);
+assert.equal(dohRequests - before, 4, "distinct flags, type and later queries go upstream");
 
 // Shield: a blocked name gets NXDOMAIN at once, the DoH server not asked
 useBlocker(() => ({ lists: [], rules: [{ match: "ads.example", via: "block" }] }));

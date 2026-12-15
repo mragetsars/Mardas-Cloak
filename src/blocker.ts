@@ -185,8 +185,11 @@ function hashesOf(id: ListId): Float64Array | null {
   if (!loaded.has(id)) {
     try {
       const raw = readFileSync(fileOf(id));
-      const a = new Float64Array(raw.length >> 3); // a fresh copy: a small file's Buffer can sit at an unaligned offset
-      new Uint8Array(a.buffer).set(raw.subarray(0, a.length * 8));
+      // Keep the file buffer directly when aligned. Small pooled reads may need a copy.
+      const length = Math.floor(raw.length / 8);
+      const aligned = raw.byteOffset % 8 === 0;
+      const a = aligned ? new Float64Array(raw.buffer, raw.byteOffset, length) : new Float64Array(length);
+      if (!aligned) new Uint8Array(a.buffer).set(raw.subarray(0, length * 8));
       loaded.set(id, a);
     } catch {
       loaded.set(id, null);
@@ -329,7 +332,7 @@ export function listState(id: ListId): { state: "ready" | "getting" | "failed"; 
 /** `url`'s names' hashes, from the first mirror whose copy has at least `min`; null if none does. */
 async function fetchSource(src: Source): Promise<Float64Array | null> {
   for (const url of src.urls) {
-    const text = await fetchText(url);
+    const text = await fetchText(url, { max: 64 * 1024 * 1024, within: 120_000 });
     const hashes = text && (await hashList(text));
     if (hashes && hashes.length >= src.min) return hashes;
     log(`shield: ${url}: ${hashes ? `only ${hashes.length} names came` : "didn't come"}`);
@@ -345,13 +348,17 @@ async function getList(id: ListId): Promise<boolean> {
     if (hashes) parts.push(hashes);
     else if (!src.optional) return false;
   }
-  const all = new Float64Array(parts.reduce((n, p) => n + p.length, 0));
-  parts.reduce((at, p) => (all.set(p, at), at + p.length), 0);
-  const hashes = parts.length === 1 ? parts[0] : unique(all);
+  let hashes = parts[0];
+  if (!hashes) return false;
+  if (parts.length > 1) {
+    const all = new Float64Array(parts.reduce((n, p) => n + p.length, 0));
+    parts.reduce((at, p) => (all.set(p, at), at + p.length), 0);
+    hashes = unique(all);
+  }
   mkdirSync(folder(), { recursive: true });
   writeFileSync(`${fileOf(id)}.new`, Buffer.from(hashes.buffer, hashes.byteOffset, hashes.byteLength));
   renameSync(`${fileOf(id)}.new`, fileOf(id));
-  loaded.set(id, hashes);
+  if (current().lists.includes(id)) loaded.set(id, hashes);
   log(`shield: the ${id} list: ${hashes.length} names`);
   return true;
 }

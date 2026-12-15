@@ -176,7 +176,12 @@ export function signedFile<T extends { issued: string }>({ name, urls, parse, wh
     log(`${what} of ${got.value.issued} in`);
     for (const cb of listeners) cb();
   };
-  const refreshed = (): Promise<void> => refresh().catch((e) => log(`${what}: ${(e as Error).message}`));
+  // Startup, reconnect and a scheduled refresh can coincide. One request per mirror,
+  // one signature check and only one timer for the next round.
+  let inFlight: Promise<void> | null = null;
+  const refreshed = (): Promise<void> => (inFlight ??= refresh()
+    .catch((e) => log(`${what}: ${(e as Error).message}`))
+    .finally(() => { inFlight = null; }));
   return { kept: read, refresh: refreshed, on: (cb) => void listeners.push(cb) };
 }
 
