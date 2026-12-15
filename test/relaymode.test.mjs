@@ -195,7 +195,11 @@ assert.equal(new Set(shared).size, 2, "a site each");
 calls.length = 0;
 const both = await Promise.all(["first.example", "www.second.example", "img.first.example", "second.example"].map(hello));
 assert.deepEqual(both.map((r) => /^hello from (\S+) /.exec(r.body)?.[1]), ["first.example", "www.second.example", "img.first.example", "second.example"], "each request its own answer");
-assert.deepEqual(calls.map((c) => [c.at, c.q?.map((x) => new URL(x.u).hostname)]).sort(), [[shared[0], ["first.example", "img.first.example"]], [shared[1], ["www.second.example", "second.example"]]].sort(), "a batch to each, its own site's");
+// These requests race on independent sockets. Verify membership and batching
+// regardless of arrival order. The preceding assertion checks response order.
+assert.deepEqual(calls.map((c) => [c.at, c.q?.map((x) => new URL(x.u).hostname).sort()]).sort(),
+  [[shared[0], ["first.example", "img.first.example"]], [shared[1], ["second.example", "www.second.example"]]].sort(),
+  "a batch to each, its own site's");
 delete conn.relay.spares;
 
 calls.length = 0;
