@@ -49,7 +49,6 @@
   --brand-ink: #1a0e29;
   --fox: var(--brand-orange);
   --fox-2: #ff895c;
-  --route: #554078;
   --selection: #2a1c45;
   --selection-border: #644997;
   --selection-ink: #dfccff;
@@ -72,7 +71,7 @@
 body { --a1: var(--fox); --a2: var(--fox-2); }
 body:is([data-phase="on"], [data-phase="global"]) { --a1: var(--mint); --a2: #42aa63; }
 body[data-relay] { --a1: var(--violet); --a2: #ad8cf1; }
-body[data-lost], body[data-phase="busy"] { --a1: var(--amber); --a2: var(--fox); }
+body[data-lost], body[data-blocking], body[data-phase="busy"] { --a1: var(--amber); --a2: var(--fox); }
 body[data-unentitled] { --a1: var(--rose); --a2: #f05559; }
 body[data-unentitled] #g-ring stop { stop-color: var(--rose); }
 
@@ -213,7 +212,20 @@ body.mac .titlebar { --left: 80px; --right: 0px; }
 /* The connection view has no animation loop. Only an outstanding request spins. */
 .connection { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; flex-direction: column;
   gap: 18px; padding-block: 12px 24px; width: 100%; }
-.network-art { width: 100%; height: clamp(105px, 21vh, 186px); color: var(--a1); }
+/* A slight tilt and lowered eyelids when asleep. The live status stays
+   authoritative, even with a proxy still selected after a tunnel failure. */
+.connection-fox {
+  height: clamp(105px, 21vh, 186px); max-width: 100%; aspect-ratio: 160 / 138; flex: none;
+  --fur: #999; --ear: #696969; --cheek: #bdbdbd; --muzzle: #e8e8e8; color: #242424;
+}
+.fox-head { transform-origin: center; transform: rotate(-7deg); }
+.fox-awake { display: none; }
+body:is([data-phase="on"], [data-phase="global"]):not([data-lost], [data-blocking]) .connection-fox {
+  --fur: var(--brand-orange); --ear: #cb4829; --cheek: #ffa557; --muzzle: #ffe1b5; color: #27133f;
+  .fox-head { transform: none; }
+  .fox-asleep { display: none; }
+  .fox-awake { display: inline; }
+}
 .status { text-align: center; max-width: 100%; }
 .status h1 { color: var(--ink); font: 580 30px/1.23 var(--font); letter-spacing: -.04em; }
 .status h1::before { content: ""; display: inline-block; vertical-align: .2em; width: 9px; height: 9px;
@@ -1710,13 +1722,13 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px var(--violet), 
 [dir="rtl"] .status h1 { letter-spacing: normal; }
 @media (max-height: 650px) {
   .connection { gap: 10px; padding-block: 6px 15px; }
-  .network-art { height: 100px; }
+  .connection-fox { height: 100px; }
   .mode button { padding-inline: 12px; }
 }
 @media (max-width: 760px) {
   .mode-row { gap: 10px; }
   .mode button { padding-inline: 12px; font-size: 13px; }
-  .network-art { height: 128px; }
+  .connection-fox { height: 128px; }
   .connection { gap: 14px; }
 }
 
@@ -1729,10 +1741,11 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px var(--violet), 
     --ink: #171717; --ink-2: #444; --ink-3: #616161; --ink-4: #6b6b6b;
     --line: #e2e2e2; --line-2: #c3c3c3;
     --fox: #bc4b00; --fox-2: #c54b0d; --mint: #13753b; --sky: #0067c7;
-    --route: #c5b5e3; --selection: #efe7ff; --selection-ink: #482888;
+    --selection: #efe7ff; --selection-ink: #482888;
     --selection-border: #af91e2; --switch-on: #6932c8;
     --violet: #6030b6; --amber: #925300; --rose: #bf2633; --on-ink: #fff;
   }
+  .connection-fox { --fur: #858585; --ear: #555; --cheek: #ababab; --muzzle: #dedede; color: #1d1d1d; }
   .ks, .seg, .wizard .code, .ver { background: var(--hover); }
   input:not([type="checkbox"]), .wizard .code .btn { background: #fff; }
   .gauge .track { stroke: var(--line); }

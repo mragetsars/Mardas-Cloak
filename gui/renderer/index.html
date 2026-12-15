@@ -139,25 +139,22 @@
     <div class="toast" id="toast" role="status"><i class="dot"></i><span id="toast-text"></span><div class="toast-acts" id="toast-acts" hidden><small class="sos" id="toast-sos" title="For when Firefox VPN can't be used: Relay is slower, your script sees more of what you browse, and heavy use puts your Google account at risk." hidden>Emergency use only</small><button class="toast-go" type="button" id="toast-go"></button></div></div>
 
     <div class="connection">
-      <svg class="network-art" viewBox="0 0 440 160" fill="none" aria-hidden="true">
-        <defs>
-          <pattern id="grid" width="12" height="12" patternUnits="userSpaceOnUse">
-            <circle cx="4" cy="8" r=".9" fill="var(--route)"/>
-          </pattern>
-          <g id="branch">
-            <path d="M40 80H172M76 32H100Q106 32 112 38L132 58Q138 64 144 64H172M64 128H88Q94 128 100 122L120 102Q126 96 132 96H172" stroke="var(--route)" stroke-width="1.5"/>
-            <g fill="var(--panel)" stroke="var(--route)" stroke-width="1.5">
-              <circle cx="76" cy="32" r="4"/><circle cx="64" cy="128" r="4"/>
-            </g>
-            <circle cx="40" cy="80" r="4" fill="currentColor"/>
-            <circle cx="112" cy="80" r="3" fill="var(--violet)"/>
+      <!-- Decorative companion to the live connection status just below. -->
+      <svg class="connection-fox" viewBox="0 0 160 138" aria-hidden="true" focusable="false">
+        <g class="fox-head">
+          <path fill="var(--fur)" d="M72 42Q80 41 88 42C94 29 107 14 115 13C126 11 123 45 136 64Q140 71 151 72C157 73 155 78 150 81C159 82 157 88 150 91C155 94 150 98 144 100C120 108 107 123 80 123S40 108 16 100C10 98 5 94 10 91C3 88 1 82 10 81C5 78 3 73 9 72Q20 71 24 64C37 45 34 11 45 13C53 14 66 29 72 42Z"/>
+          <path fill="var(--ear)" d="M38 55Q40 21 46 25Q55 31 61 45Q49 48 38 55ZM122 55Q120 21 114 25Q105 31 99 45Q111 48 122 55Z"/>
+          <path fill="var(--cheek)" d="M10 81C30 81 42 99 64 103H96C118 99 130 81 150 81C159 82 157 88 150 91C155 94 150 98 144 100C120 108 107 123 80 123S40 108 16 100C10 98 5 94 10 91C3 88 1 82 10 81Z"/>
+          <path fill="var(--muzzle)" d="M80 84C90 84 98 94 104 101C112 111 100 124 80 124S48 111 56 101C62 94 70 84 80 84Z"/>
+          <path fill="currentColor" d="M80 93C88 93 91 98 86 103Q80 109 74 103C69 98 72 93 80 93Z"/>
+          <path class="fox-asleep" fill="currentColor" d="M46 76Q55 82 64 76C62 85 48 85 46 76ZM96 76Q105 82 114 76C112 85 98 85 96 76Z"/>
+          <g class="fox-awake" fill="currentColor">
+            <ellipse cx="55" cy="74" rx="8" ry="7.5"/>
+            <ellipse cx="105" cy="74" rx="8" ry="7.5"/>
+            <circle cx="52.5" cy="71.5" r="2.2" fill="#fff"/>
+            <circle cx="102.5" cy="71.5" r="2.2" fill="#fff"/>
           </g>
-        </defs>
-        <rect x="14" y="12" width="412" height="136" fill="url(#grid)" opacity=".55"/>
-        <use href="#branch"/><use href="#branch" transform="rotate(180 220 80)"/>
-        <rect x="156" y="16" width="128" height="128" rx="32" stroke="var(--route)" fill="var(--panel)"/>
-        <rect x="164" y="24" width="112" height="112" rx="25" fill="var(--brand-tile)"/>
-        <use href="#fox" x="176" y="37" width="88" height="88"/>
+        </g>
       </svg>
       <div class="status" role="status" aria-atomic="true">
         <h1 id="status-title">Not connected</h1>

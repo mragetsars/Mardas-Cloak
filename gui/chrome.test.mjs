@@ -34,7 +34,8 @@ app.whenReady().then(async () => {
   }
   session.defaultSession.webRequest.onBeforeRequest({ urls: ["http://*/*", "https://*/*"] }, (_, cb) => cb({ cancel: true }));
   const demo = readFileSync(join(dir, "../docs/app/site-core.js"), "utf8");
-  const state = JSON.parse(demo.match(/const STATES = (.*);/)[1]).global;
+  const states = JSON.parse(demo.match(/const STATES = (.*);/)[1]);
+  const state = states.global;
   state.settings.lang = "fa";
   const actions = [];
   ipcMain.handle("act", (_, name) => {
@@ -67,11 +68,32 @@ app.whenReady().then(async () => {
       const active = getComputedStyle(selected);
       const mark = document.querySelector("#fox path");
       return [mark.getAttribute("fill-rule"), mark.getAttribute("fill"), thumb.backgroundImage,
-        thumb.backgroundColor, active.color, !!document.querySelector('.network-art use[href="#fox"]')];
+        thumb.backgroundColor, active.color, !!document.querySelector('.connection > .connection-fox[aria-hidden="true"]')];
     })()`);
     assert.deepEqual(brand, ["evenodd", "#ff7139", "none",
       mode === "dark" ? "rgb(42, 28, 69)" : "rgb(239, 231, 255)",
       mode === "dark" ? "rgb(223, 204, 255)" : "rgb(72, 40, 136)", true]);
+    // A working proxy or a system tunnel wakes the fox. Busy, blocked and lost
+    // sessions stay asleep even if the last upstream is still selected.
+    for (const [name, sample, connected] of [
+      ["off", states.off, false], ["connecting", states.connecting, false],
+      ["proxy", states.proxy, true], ["disconnecting", states.disconnecting, false],
+      ["lost", { ...state, lost: "offline" }, false],
+      ["blocked", { ...states.proxy, killSwitch: { ...state.killSwitch, blocking: true } }, false],
+      ["global", state, true],
+    ]) {
+      panel.contents.send("state", { ...sample, settings: { ...sample.settings, lang: "fa" } });
+      const face = await read(`(() => {
+        const svg = document.querySelector(".connection-fox");
+        const visible = (cls) => getComputedStyle(svg.querySelector(cls)).display !== "none";
+        const fills = [...svg.querySelectorAll("path")].map(p => getComputedStyle(p).fill);
+        const gray = fills.every(c => c === "none" || new Set(c.match(/[0-9]+/g)).size === 1);
+        return [visible(".fox-asleep"), visible(".fox-awake"), gray, fills[0], svg.getAnimations({ subtree: true }).length];
+      })()`);
+      const fur = mode === "dark" ? "rgb(153, 153, 153)" : "rgb(133, 133, 133)";
+      assert.deepEqual(face, [!connected, connected, !connected, connected ? "rgb(255, 113, 57)" : fur, 0], mode + " " + name);
+    }
+    console.log(mode, "fox states OK");
     for (const width of [330, 760, 761, 1120]) {
       win.setContentSize(width, 640);
       // A Wayland compositor owns the actual bounds, including on hidden windows.

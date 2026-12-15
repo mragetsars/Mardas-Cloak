@@ -258,7 +258,8 @@ function render() {
   const ph = phase();
   put(document.body.dataset, "phase", ph);
   document.body.toggleAttribute("data-relay", S.relayOn); // purple, where Firefox VPN is mint and pink
-  document.body.toggleAttribute("data-lost", !!S.lost && ph !== "busy"); // amber, the fox searching: connected, with no internet
+  document.body.toggleAttribute("data-lost", !!S.lost && ph !== "busy");
+  document.body.toggleAttribute("data-blocking", !!S.killSwitch?.blocking);
   document.body.toggleAttribute("data-signin", !!S.signInOpen); // a way's Manage, and what it opens, over the sign-in screen (style.css)
   renderHeader();
   renderUpdateTip();
@@ -521,6 +522,8 @@ function renderHero(ph) {
   if (S.restoring) [title, sub, label] = [t`Restoring…`, t`Putting your routes and DNS back`, t`Wait`];
   // a connect can be cancelled (controller.js cancelConnect): the orb's Cancel; the rest is waited for
   else if (ph === "busy") [title, sub, label] = [S.connecting ? t`Connecting…` : t`Working…`, esc(S.message?.text ?? ""), S.connecting ? t`Cancel` : t`Wait`];
+  // The proxy can still be running after a tunnel failure.
+  else if (S.killSwitch?.blocking && S.active) [title, sub, label] = [t`Internet blocked`, t`Kill switch`, t`Disconnect`];
   // connected, but the internet's gone (controller.js #lose): it carries on by itself once it's back
   else if (S.lost) {
     const cut = S.lost === "cut";
