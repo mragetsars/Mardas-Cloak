@@ -121,14 +121,14 @@ fs.writeFileSync(
 // The page: its core first, the tour after the window's scripts; not for search engines
 let html = fs.readFileSync(path.join(out, "index.html"), "utf8");
 const first = html.indexOf("<script src=");
-const fox = html.indexOf('<script src="fox3d.js" defer></script>');
-if (first < 0 || fox < 0) throw new Error("the window's <script> tags have changed: update gui/site-demo.mjs");
+const last = html.indexOf("</head>");
+if (first < 0 || last < first) throw new Error("the window's <script> tags have changed: update gui/site-demo.mjs");
 html =
   html.slice(0, first) +
   '<meta name="robots" content="noindex">\n<script src="site-core.js"></script>\n' +
-  html.slice(first, fox) +
-  '<script src="fox3d.js" defer></script>\n<script src="../tour.js" defer></script>' +
-  html.slice(fox + '<script src="fox3d.js" defer></script>'.length);
+  html.slice(first, last) +
+  '<script src="../tour.js" defer></script>\n' +
+  html.slice(last);
 fs.writeFileSync(path.join(out, "index.html"), html);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`docs/app: the window ${version}, ${Object.keys(states).length} states`);

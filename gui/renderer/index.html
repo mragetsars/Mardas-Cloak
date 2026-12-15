@@ -9,8 +9,6 @@
 <script src="fa.js" defer></script>
 <script src="ru.js" defer></script>
 <script src="app.js" defer></script>
-<script src="foxmodel.js" defer></script>
-<script src="fox3d.js" defer></script>
 </head>
 <body data-phase="off">
 
@@ -102,13 +100,6 @@
   <symbol id="i-github" viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
 </svg>
 
-<div class="bg" aria-hidden="true">
-  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
-  <div class="dots"></div>
-  <div class="embers" id="embers"></div>
-  <div class="noise"></div>
-</div>
-
 <header class="titlebar">
   <div class="brand">
     <!-- the logo and the wordmark, one button: where the version's hidden (a narrow window: style.css), a click on
@@ -129,8 +120,8 @@
   <button class="chip account" id="account" title="Account and settings">
     <span class="avatar" id="acct-avatar">?</span><span class="name" id="acct-name"></span>
   </button>
-  <button class="icon-btn" id="open-logs" title="Logs"><svg class="i"><use href="#i-terminal"/></svg></button>
-  <button class="icon-btn" id="open-settings" title="Settings"><svg class="i"><use href="#i-sliders"/></svg></button>
+  <button class="icon-btn" id="open-logs" title="Logs" aria-label="Logs"><svg class="i"><use href="#i-terminal"/></svg></button>
+  <button class="icon-btn" id="open-settings" title="Settings" aria-label="Settings"><svg class="i"><use href="#i-sliders"/></svg></button>
 </header>
 <!-- The Update button's popover (app.js renderUpdateTip): its arrow on the button's middle, as Radix's Popover.Arrow -->
 <div class="popover" id="update-tip" role="dialog" aria-labelledby="update-tip-title" inert>
@@ -158,26 +149,43 @@
 </div>
 
 <main class="stage">
-  <section class="hero glass spot rise" style="--d:1">
+  <section class="hero glass">
     <div class="toast" id="toast" role="status"><i class="dot"></i><span id="toast-text"></span><div class="toast-acts" id="toast-acts" hidden><small class="sos" id="toast-sos" title="For when Firefox VPN can't be used: Relay is slower, your script sees more of what you browse, and heavy use puts your Google account at risk." hidden>Emergency use only</small><button class="toast-go" type="button" id="toast-go"></button></div></div>
 
-    <div class="orb-wrap" id="orb-wrap">
-      <div class="halo"></div>
-      <div class="ripple"></div><div class="ripple"></div><div class="ripple"></div>
-      <svg class="ticks" id="ticks" viewBox="0 0 300 300" aria-hidden="true"></svg>
-      <div class="ring glow"><i></i></div>
-      <div class="ring"><i></i></div>
+    <div class="connection">
+      <svg class="network-art" viewBox="0 0 440 160" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="longitude" x1="0" x2="0" y1="0" y2="1">
+            <stop stop-color="#707070"/><stop offset="1" stop-color="#252525"/>
+          </linearGradient>
+          <pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse">
+            <circle cx="6" cy="6" r=".8" fill="#3c3c3c"/>
+          </pattern>
+          <radialGradient id="fade"><stop offset=".6" stop-color="white"/><stop offset="1"/></radialGradient>
+          <mask id="dots"><rect width="440" height="160" fill="url(#fade)"/></mask>
+        </defs>
+        <rect width="440" height="160" fill="url(#grid)" mask="url(#dots)"/>
+        <g stroke="#454545"><path d="M38 80h10m-5-5v10m349-5h10m-5-5v10"/><circle cx="220" cy="80" r="77" stroke-dasharray="1 5"/></g>
+        <g transform="translate(220 80) rotate(-16)" stroke="url(#longitude)">
+          <circle r="65" fill="#101010"/>
+          <ellipse rx="50" ry="65"/><ellipse rx="26" ry="65"/>
+          <path d="M0-65V65M-64-11C-36 10 36 10 64-11M-59-27C-30-8 30-8 59-27M-46-46C-18-34 18-34 46-46M-63 16C-25 36 25 36 63 16M-51 40C-23 54 23 54 51 40"/>
+        </g>
+        <g transform="rotate(-21 220 80)" stroke="currentColor">
+          <path d="M159 59C70 65 68 105 220 105S370 65 281 59" stroke-width="1.5"/>
+          <g fill="currentColor" stroke="#0a0a0a" stroke-width="2">
+            <circle cx="119" cy="70" r="4"/><circle cx="249" cy="104.5" r="5"/><circle cx="337" cy="84" r="4"/>
+          </g>
+        </g>
+      </svg>
+      <div class="status" role="status" aria-atomic="true">
+        <h1 id="status-title">Not connected</h1>
+        <p id="status-sub"></p>
+      </div>
       <button class="orb" id="orb" aria-label="Connect">
-        <svg class="power"><use href="#i-power"/></svg>
-        <span class="orb-label" id="orb-label">Connect</span>
+        <svg class="power i" aria-hidden="true"><use href="#i-power"/></svg>
+        <span id="orb-label">Connect</span>
       </button>
-      <canvas class="fox3d" id="fox3d" aria-hidden="true"></canvas>
-      <div class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></div>
-    </div>
-
-    <div class="status">
-      <h1 id="status-title">Not connected</h1>
-      <p id="status-sub"></p>
     </div>
 
     <div class="mode-row">
@@ -204,18 +212,14 @@
     </div>
   </section>
 
-  <aside class="locations glass spot rise" id="sheet-locations" style="--d:2">
+  <aside class="locations glass" id="sheet-locations">
     <div class="loc-head"><h2>Locations<span class="tier new" data-badge="locations" hidden></span></h2><span class="loc-here"><span id="loc-count"></span><button class="icon-btn" type="button" id="loc-check" title="Check which locations work on this network" aria-label="Check which locations work on this network" hidden><i class="wave" aria-hidden="true"></i><svg class="i"><use href="#i-refresh"/></svg></button></span><button class="icon-btn close" data-close title="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
-    <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="search" dir="auto" placeholder="Search countries" spellcheck="false" autocomplete="off"></label>
+    <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="search" dir="auto" placeholder="Search countries" aria-label="Search countries" aria-keyshortcuts="/" spellcheck="false" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
     <!-- how they're listed (controller.js setSort): Firefox's way, by name, or the quickest here first -->
     <div class="seg small three" id="loc-sort" role="radiogroup" aria-label="Sort locations" data-v="2"><span class="thumb"></span><button type="button" role="radio" data-sort="free" title="Free locations first, then paid, each by name">Free first</button><button type="button" role="radio" data-sort="name" title="All locations by name">A–Z</button><button type="button" role="radio" data-sort="speed" title="Those that work on this network first, the quickest first">Fastest</button></div>
     <div class="list" id="list"></div>
     <!-- a wide window's Foxhole on your phone (the cards' has no room there): in place of the tip, while it's offered -->
     <div class="card promo" id="l-phone" hidden><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><div class="k">For your phone</div><div class="v">Foxhole on Android too</div><div class="s">On mobile data and away from home, with this computer off</div></div><button class="btn primary" type="button" id="l-phone-get">Get it</button><button class="mini" type="button" id="l-phone-close" title="Don't show this again" aria-label="Don't show this again"><svg class="i"><use href="#i-close"/></svg></button></div>
-    <div class="tip">
-      <svg class="i"><use href="#i-spark"/></svg>
-      <p data-t>Claude, ChatGPT, Gemini, Netflix, YouTube Music, Spotify and banks often block shared VPN IPs: pick a <b>paid</b> location for them. Foxhole made the paid servers <em>free</em> for you.</p>
-    </div>
   </aside>
 </main>
 

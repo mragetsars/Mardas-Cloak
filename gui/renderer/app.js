@@ -140,7 +140,7 @@ const WIN = fh.platform === "win32"; // an update goes in by its installer, in i
 const DEVICE = t`computer`; // this device, in the words that name it ("this {}")
 
 // ── Reduce Motion (Settings; the core's motion.ts): no 3D fox, blur or particles; quick fades, spinners ───────────
-// <html data-motion="still"> or "full" (style.css, fox3d.js), kept here to draw so from the start. None on the very
+// <html data-motion="still"> or "full" (style.css), kept here to draw so from the start. None on the very
 // first start, till the core says: the system's prefers-reduced-motion meanwhile, and the fox waits.
 const SYSTEM_STILL = matchMedia("(prefers-reduced-motion: reduce)");
 try {
@@ -150,26 +150,9 @@ try {
 /** Whether to draw without motion now. */
 const still = () => (document.documentElement.dataset.motion ?? (SYSTEM_STILL.matches ? "still" : "full")) === "still";
 
-/**
- * What the window can tell of this computer (motion.ts DeviceFacts), for the core to keep: the GPU by WebGL's name for
- * it, whether WebGL draws without one (or so slowly it's refused), the memory and the cores. Never throws.
- */
+// No graphics context or GPU fingerprint is needed for the static dashboard.
 function deviceFacts() {
-  const facts = { type: "desktop", gpu: null, software: false, memGb: navigator.deviceMemory ?? null, cores: navigator.hardwareConcurrency ?? null };
-  try {
-    const probe = (opts) => Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("webgl", opts);
-    const fast = probe({ failIfMajorPerformanceCaveat: true });
-    const gl = fast ?? probe({});
-    facts.software = !fast; // no WebGL at all, or only without a GPU
-    if (gl) {
-      const info = gl.getExtension("WEBGL_debug_renderer_info");
-      facts.gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "") || null;
-      gl.getExtension("WEBGL_lose_context")?.loseContext(); // its GPU memory back at once
-    }
-  } catch (err) {
-    console.error("looking at the GPU:", err);
-  }
-  return facts;
+  return { type: "desktop", gpu: null, software: false, memGb: navigator.deviceMemory ?? null, cores: navigator.hardwareConcurrency ?? null };
 }
 
 let motionTold = false; // this start's look told to the core (motionEnv)
@@ -234,7 +217,7 @@ function section(key, data, draw) {
 /**
  * Sets a property (a text, hidden, a data- value) or an attribute only where it differs: one set to what it has
  * already still counts as a change to the page, which lays it out and draws it again, and whatever watches it is told
- * (fox3d.js wakes the fox). What's outside a section is set this way, as each state passes through it.
+ *. What's outside a section is set this way, as each state passes through it.
  */
 const put = (on, key, value) => on[key] !== value && (on[key] = value);
 const attr = (el, name, value) => el.getAttribute(name) !== value && el.setAttribute(name, value);
@@ -550,19 +533,16 @@ function renderHero(ph) {
   // relay mode carries the web only: the rest goes direct, so it isn't "fully protected"
   else if (ph === "global" && S.relayOn) [title, sub, label] = [t`Relay, system-wide`, t`The web through your relay · the rest direct`, t`Disconnect`];
   else if (ph === "on" && S.relayOn) [title, sub, label] = [t`Relay on`, t`Through your Google script · apps set to use the proxy`, t`Disconnect`];
-  else if (ph === "global") [title, sub, label] = [t`Fully protected`, t`${whereOn} · all of this ${DEVICE}'s traffic`, t`Disconnect`];
+  else if (ph === "global") [title, sub, label] = [t`Connected`, `${whereOn} · ${t`Whole system`}`, t`Disconnect`];
   else if (ph === "on") [title, sub, label] = [t`Connected`, t`${whereOn} · apps set to use the proxy`, t`Disconnect`];
   else if (S.entitled === false) [title, sub, label] = [t`VPN not turned on`, t`Turn it on in Firefox, for this account`, t`Connect`];
   // the one picked is blocked here: said before it's tried (the list says so too), "Fastest here" never is
   else if (blocked && !fast) [title, sub, label] = [t`Not connected`, t`${where} is blocked on this network`, t`Connect`];
   // signed out, none of its own picked: Relay, or the sign-in Connect brings up for Firefox VPN's
   else if (!c && S.guest) [title, sub, label] = [t`Not connected`, country(RELAY) ? t`Pick Fox Knocks Hub or Relay, or sign in for Firefox VPN's locations` : country(HUB) ? t`Pick Fox Knocks Hub, or sign in for Firefox VPN's locations` : t`Sign in to a Mozilla account to connect`, t`Connect`];
-  else [title, sub, label] = [t`Not connected`, c ? t`${t`Tap`} to connect · ${whereOff}` : t`Pick a location to connect`, t`Connect`];
+  else [title, sub, label] = [t`Not connected`, c ? whereOff : t`Pick a location to connect`, t`Connect`];
   const st = $("#status-title");
-  if (st.textContent !== title) {
-    st.textContent = title;
-    replay(st, "swap");
-  }
+  put(st, "textContent", title);
   if ($("#status-sub").dataset.html !== sub) $("#status-sub").innerHTML = $("#status-sub").dataset.html = sub; // each state, not each second: the flag stays put
   put($("#orb-label"), "textContent", label);
   attr($("#orb"), "aria-label", label);
@@ -1029,7 +1009,7 @@ function renderMotion() {
     $("#motion-group").hidden = !m;
     $("#reduce-motion").classList.toggle("on", on);
     $("#reduce-motion").setAttribute("aria-checked", String(on));
-    const none = t`no 3D fox, blur or particles; only quick fades, and a spinner while you wait.`;
+    const none = t`short fades and a progress indicator.`;
     $("#reduce-motion-hint").textContent = !on
       ? t`Turn on for less motion: ${none}`
       : m?.chosen === null && m.why === "device"
@@ -1161,7 +1141,7 @@ function renderRelayTest() {
   });
 }
 
-/** The account in use hasn't turned on Firefox's VPN: everything in dark red, the fox sad (fox3d.js), and how to turn it on. */
+/** The account in use hasn't turned on Firefox's VPN: everything in dark red, the fox sad, and how to turn it on. */
 function renderEntitled() {
   const off = S.entitled === false;
   document.body.toggleAttribute("data-unentitled", off);
@@ -3185,15 +3165,7 @@ document.addEventListener("click", async (e) => {
     return setTimeout(() => act(shield ? "removeBlockRule" : "removeRule", rule), 260);
   }
   switch (btn.id) {
-    case "orb": {
-      if (still()) return act("power");
-      // its ripple
-      const shock = document.createElement("i");
-      shock.className = "shock";
-      $("#orb-wrap").append(shock);
-      shock.addEventListener("animationend", () => shock.remove());
-      return act("power");
-    }
+    case "orb": return act("power");
     // Telegram's own link: it asks to use the proxy (this device's, so no sign-in)
     case "tg-proxy": return fh.open(`tg://socks?server=127.0.0.1&port=${S.settings.port}`);
     case "copy-proxy":
@@ -3893,81 +3865,8 @@ const locationsSheet = () => getComputedStyle($("#sheet-locations")).position ==
 // a window widened while they're open as a sheet: they're a panel again, so the scrim over the rest goes
 addEventListener("resize", () => openSheet === "locations" && !locationsSheet() && closeSheet());
 
-// The soft light on the panels, and the orb tilting toward the pointer
-document.addEventListener("pointermove", (e) => {
-  if (e.pointerType === "touch" || still()) return; // a finger scrolling isn't a pointer to follow; nothing moves with less motion
-  for (const el of document.querySelectorAll(".spot")) {
-    const r = el.getBoundingClientRect();
-    el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    el.style.setProperty("--my", `${e.clientY - r.top}px`);
-  }
-  const o = $("#orb-wrap").getBoundingClientRect();
-  const dx = (e.clientX - (o.left + o.width / 2)) / window.innerWidth;
-  const dy = (e.clientY - (o.top + o.height / 2)) / window.innerHeight;
-  $("#orb-wrap").style.setProperty("--tx", `${(dx * 14).toFixed(2)}deg`);
-  $("#orb-wrap").style.setProperty("--ty", `${(-dy * 14).toFixed(2)}deg`);
-});
-
-// Out of focus, the window holds still (style.css body.idle): from the start, where it opens behind another. Not at once:
-// what it holds slows to a stop, and picks up again once the window's back, in as long as the fox does (fox3d.js). It's
-// held all that while, and moved along from here, by some of each frame's time
+// Platform-specific window actions.
 {
-  const SLOWS = 3000, STARTS = 2000; // ms
-  let focused = document.hasFocus(), raf = 0, last = 0;
-  let pace = focused ? 1 : 0; // how far along that is: 0 stopped, 1 at full speed
-  function step(now) {
-    if (now - last > 1000) pace = 0; // out of sight till now, with no frames: it picks up from a stop
-    const ms = Math.max(0, Math.min(50, now - last));
-    last = now;
-    pace = Math.max(0, Math.min(1, pace + (focused ? ms / STARTS : -ms / SLOWS)));
-    const on = ms * pace * pace * (3 - 2 * pace);
-    const held = on ? document.getAnimations().filter((a) => a.playState === "paused") : []; // only body.idle pauses any
-    for (const a of held) a.currentTime += on;
-    document.body.classList.toggle("idle", pace < 1);
-    raf = pace !== (focused ? 1 : 0) ? requestAnimationFrame(step) : 0;
-  }
-  const turned = (to) => {
-    focused = to;
-    document.body.classList.add("idle");
-    if (raf) return;
-    last = performance.now();
-    raf = requestAnimationFrame(step);
-  };
-  document.body.classList.toggle("idle", !focused);
-  window.addEventListener("blur", () => turned(false));
-  window.addEventListener("focus", () => turned(true));
-}
-
-// ── Built once: the dial's ticks and the embers ────────────────────────────────────────────
-
-{
-  const ns = "http://www.w3.org/2000/svg";
-  const ticks = $("#ticks");
-  for (let i = 0; i < 72; i++) {
-    const a = (i / 72) * 2 * Math.PI;
-    const major = i % 6 === 0;
-    const [r1, r2] = [major ? 128 : 132, 140];
-    const line = document.createElementNS(ns, "line");
-    line.setAttribute("x1", String(150 + r1 * Math.sin(a)));
-    line.setAttribute("y1", String(150 - r1 * Math.cos(a)));
-    line.setAttribute("x2", String(150 + r2 * Math.sin(a)));
-    line.setAttribute("y2", String(150 - r2 * Math.cos(a)));
-    if (major) line.classList.add("major");
-    line.style.setProperty("--i", String(i));
-    ticks.append(line);
-  }
-  const embers = $("#embers");
-  for (let i = 0; i < 26; i++) {
-    const e = document.createElement("i");
-    const rnd = (a, b) => a + Math.random() * (b - a);
-    e.style.setProperty("--x", `${rnd(0, 100)}%`);
-    e.style.setProperty("--s", `${rnd(1.5, 4).toFixed(1)}px`);
-    e.style.setProperty("--t", `${rnd(14, 30).toFixed(1)}s`);
-    e.style.setProperty("--d", `${-rnd(0, 30).toFixed(1)}s`);
-    e.style.setProperty("--dx", `${rnd(-80, 80).toFixed(0)}px`);
-    e.style.setProperty("--o", rnd(0.25, 0.8).toFixed(2));
-    embers.append(e);
-  }
   if (fh.platform === "darwin") document.body.classList.add("mac");
   if (WIN) {
     $("#update-modal h2").textContent = t`The update is downloaded`;

@@ -4,6 +4,7 @@
 // value can only follow a word that leaves it in the form its own key has, so "this {}" is этот {} and never на этом {}.
 // Words of Google's pages stay in English, as the relay wizard's screenshots have them. gui/i18n.test.mjs checks this file.
 globalThis.RU = {
+  "short fades and a progress indicator.": "краткие переходы и индикатор выполнения.",
   "TV": "телевизор",
   "phone": "телефон",
   "computer": "компьютер",
