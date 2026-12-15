@@ -15,6 +15,7 @@
     "start": "npm run core && electron .",
     "dist": "npm run core && electron-builder",
     "test": "npm run core && node updates.test.mjs && node updater.test.mjs && node updatevpn.test.mjs && node phoneapk.test.mjs && node accounts.test.mjs && node counting.test.mjs && node motion.test.mjs && node nointl.test.mjs && node offline.test.mjs && node blocked.test.mjs && node vpncheck.test.mjs && node hubexit.test.mjs && node hubkeep.test.mjs && node relaytest.test.mjs && node bridge.test.mjs && node bridgeout.test.mjs && node bridgeupdate.test.mjs && node guest.test.mjs && node autostart.test.mjs && node appmenu.test.mjs && node takeover.test.mjs && node appimage.test.mjs && node signin.test.mjs && node firefoxauth.test.mjs && node signinpage.test.mjs && node push.test.mjs && node news.test.mjs && node i18n.test.mjs",
+    "test:window": "electron chrome.test.mjs",
     "flags": "electron flag-icons.mjs"
   },
   "devDependencies": {
@@ -28,7 +29,7 @@
     "asar": false,
     "directories": { "output": "release" },
     "toolsets": { "appimage": "1.0.3" },
-    "files": ["start.js", "main.js", "panel.js", "updates.js", "signinwindow.js", "signinpage.js", "videoframes.js", "controller.js", "tray.js", "badge.js", "updater.js", "phoneapk.js", "autostart.js", "appmenu.js", "takeover.js", "appimage.js", "preload.cjs", "signin.cjs", "renderer/**/*", "!renderer/fox3d.js", "!renderer/foxmodel.js", "!renderer/fonts/GolosText-latin.woff2", "dist/**/*", "build/icon.png", "build/tray/*.png", "build/flags/*.png"],
+    "files": ["start.js", "main.js", "panel.js", "chrome.js", "updates.js", "signinwindow.js", "signinpage.js", "videoframes.js", "controller.js", "tray.js", "badge.js", "updater.js", "phoneapk.js", "autostart.js", "appmenu.js", "takeover.js", "appimage.js", "preload.cjs", "signin.cjs", "renderer/**/*", "!renderer/fox3d.js", "!renderer/foxmodel.js", "!renderer/fonts/GolosText-latin.woff2", "dist/**/*", "build/icon.png", "build/tray/*.png", "build/flags/*.png"],
     "mac": { "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "category": "public.app-category.utilities", "identity": "-", "hardenedRuntime": false,
       "extendInfo": { "NSCameraUsageDescription": "Foxhole scans another device's QR code with the camera, to sign it in." },
       "artifactName": "${productName}-${version}-${arch}.${ext}" },

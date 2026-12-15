@@ -1,38 +1,57 @@
-// Keep the native Windows event target for query-session-end (DNS cleanup) even
-// while no renderer exists. Other platforms retain their native BrowserWindow.
-import { BaseWindow, BrowserWindow, WebContentsView } from "electron";
+import { BaseWindow, BrowserWindow, nativeTheme, screen } from "electron";
+import { windowChrome } from "./chrome.js";
 
 export function createPanel(options, webPreferences, file, hidden) {
+  // A BrowserWindow owns both draggable regions and the window-controls overlay.
+  // When the dashboard is released Windows still needs a native event target for
+  // query-session-end so the controller can restore DNS before shutdown.
   const detachable = process.platform === "win32";
-  const win = detachable ? new BaseWindow(options)
-    : new BrowserWindow({ ...options, paintWhenInitiallyHidden: !hidden, webPreferences });
-  let view = null, contents = null, release = null;
+  const chrome = () => windowChrome(process.platform, nativeTheme.shouldUseDarkColors);
+  const bindings = [];
+  let win, contents = null, release = null, maximized = false;
   let ready = false;
   const queued = [];
-  const fit = () => {
-    if (!view || win.isDestroyed()) return;
-    const [width, height] = win.getContentSize();
-    view.setBounds({ x: 0, y: 0, width, height });
+  const bind = (fn) => {
+    bindings.push(fn);
+    fn(win);
+  };
+  const replace = (next) => {
+    const old = win;
+    win = next;
+    for (const fn of bindings) fn(win);
+    old?.destroy();
   };
   const drop = () => {
-    clearTimeout(release);
-    if (view && !win.isDestroyed()) win.contentView.removeChildView(view);
-    const wc = contents;
-    contents = view = null;
+    const bounds = win.getNormalBounds();
+    maximized = win.isMaximized();
+    const standby = new BaseWindow({ ...options, ...bounds, show: false });
+    contents = null;
     ready = false;
     queued.length = 0;
-    if (detachable && wc && !wc.isDestroyed()) wc.close();
+    replace(standby);
   };
   const mount = () => {
     clearTimeout(release);
     if (contents && !contents.isDestroyed()) return;
-    if (detachable) {
-      view = new WebContentsView({ webPreferences });
-      view.setBackgroundColor(options.backgroundColor);
-      win.contentView.addChildView(view);
-      fit();
+    const bounds = win?.getBounds();
+    // A monitor can be unplugged while the dashboard is asleep.
+    if (bounds && !screen.getAllDisplays().some(({ workArea: a }) =>
+      bounds.x + bounds.width > a.x + 64 && bounds.x < a.x + a.width - 64 &&
+      bounds.y >= a.y && bounds.y < a.y + a.height - 56)) {
+      delete bounds.x;
+      delete bounds.y;
     }
-    const wc = (contents = (view ?? win).webContents);
+    const next = new BrowserWindow({ ...options, ...bounds, ...chrome(), webPreferences });
+    const themeChanged = () => {
+      const { backgroundColor, titleBarOverlay } = chrome();
+      next.setBackgroundColor(backgroundColor);
+      if (titleBarOverlay) next.setTitleBarOverlay(titleBarOverlay);
+    };
+    nativeTheme.on("updated", themeChanged);
+    next.once("closed", () => nativeTheme.off("updated", themeChanged));
+    const wc = (contents = next.webContents);
+    replace(next);
+    if (maximized) win.maximize();
     wc.setWindowOpenHandler(() => ({ action: "deny" }));
     wc.on("will-navigate", (event, url) => url !== wc.getURL() && event.preventDefault());
     wc.on("did-start-navigation", (details) => { if (details.isMainFrame) ready = false; });
@@ -54,7 +73,7 @@ export function createPanel(options, webPreferences, file, hidden) {
     const wc = contents;
     if (!wc || wc.isDestroyed()) return;
     void wc.executeJavaScript('document.dispatchEvent(new Event("foxhole-closed"))').catch(() => {});
-    if (!detachable) return;
+    if (!detachable || win.getChildWindows().length > 0) return;
     clearTimeout(release);
     release = setTimeout(async () => {
       // Preserve unsaved forms, sign-in, setup and open sheets. Minimize always
@@ -64,15 +83,11 @@ export function createPanel(options, webPreferences, file, hidden) {
       if (idle && wc === contents && !win.isDestroyed() && !win.isVisible()) drop();
     }, 15_000);
   };
-  win.on("closed", drop);
-  if (detachable) {
-    win.on("resize", fit);
-    win.on("focus", () => contents?.focus());
-  }
-  if (!hidden) {
+  if (hidden && detachable) replace(new BaseWindow(options));
+  else {
     mount();
-    if (detachable) contents.once("did-finish-load", () => win.show());
-    else win.once("ready-to-show", () => win.show());
-  } else if (!detachable) mount();
-  return { win, mount, rest, run, loaded, get contents() { return contents; } };
+    if (!hidden) win.once("ready-to-show", () => win.show());
+  }
+  const on = (event, callback) => bind((window) => window.on(event, callback));
+  return { bind, on, mount, rest, run, loaded, get contents() { return contents; } };
 }

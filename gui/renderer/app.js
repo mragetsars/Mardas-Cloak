@@ -136,12 +136,11 @@ function syncLang() {
   }
   void act("setLang", LANG);
 }
+document.body.classList.toggle("mac", fh.platform === "darwin");
 const WIN = fh.platform === "win32"; // an update goes in by its installer, in its window, once Foxhole has closed (updater.js)
 const DEVICE = t`computer`; // this device, in the words that name it ("this {}")
 
-// ── Reduce Motion (Settings; the core's motion.ts): no 3D fox, blur or particles; quick fades, spinners ───────────
-// <html data-motion="still"> or "full" (style.css), kept here to draw so from the start. None on the very
-// first start, till the core says: the system's prefers-reduced-motion meanwhile, and the fox waits.
+// Reduced motion follows the system until the first settings snapshot arrives.
 const SYSTEM_STILL = matchMedia("(prefers-reduced-motion: reduce)");
 try {
   const was = localStorage.getItem("motion");
@@ -379,7 +378,7 @@ function fitBar() {
   bar.classList.remove(...FIT);
   for (const step of FIT) {
     const s = getComputedStyle(bar);
-    const items = [...bar.children].filter((e) => e.getClientRects().length); // not the hidden ones
+    const items = [...bar.children].filter((e) => e.getClientRects().length && getComputedStyle(e).position !== "absolute"); // not the hidden ones
     const need = items.reduce((w, e) => w + e.getBoundingClientRect().width, parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + (items.length - 1) * parseFloat(s.columnGap));
     if (need > bar.getBoundingClientRect().width + 0.5) bar.classList.add(step);
   }
@@ -389,6 +388,7 @@ function fitBar() {
 const barWatch = new ResizeObserver(fitBar);
 barWatch.observe($(".titlebar")); // the window's width
 barWatch.observe($("#update")); // its words hidden or shown (style.css's narrow window), or changed
+navigator.windowControlsOverlay?.addEventListener("geometrychange", fitBar);
 document.fonts.addEventListener("loadingdone", fitBar); // the words' widths
 
 /** What the Update button does now: downloading, installing, failed, ready to go in; else `get`. */
@@ -3866,13 +3866,10 @@ const locationsSheet = () => getComputedStyle($("#sheet-locations")).position ==
 addEventListener("resize", () => openSheet === "locations" && !locationsSheet() && closeSheet());
 
 // Platform-specific window actions.
-{
-  if (fh.platform === "darwin") document.body.classList.add("mac");
-  if (WIN) {
-    $("#update-modal h2").textContent = t`The update is downloaded`;
-    $("#update-modal p").textContent = t`Foxhole closes and its installer opens. Once it's in, Foxhole starts again, connected if it was.`;
-    $("#up-restart").textContent = t`Install`;
-  }
+if (WIN) {
+  $("#update-modal h2").textContent = t`The update is downloaded`;
+  $("#update-modal p").textContent = t`Foxhole closes and its installer opens. Once it's in, Foxhole starts again, connected if it was.`;
+  $("#up-restart").textContent = t`Install`;
 }
 
 let blockedSeen = 0; // the controller's count of times vpn.mozilla.org was found blocked, as far as the window said so

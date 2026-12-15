@@ -1,5 +1,5 @@
 // Foxhole's desktop app: one window and a tray icon over the Controller, which runs the VPN in this (main) process.
-import { app, session, ipcMain, clipboard, dialog, shell, nativeTheme, nativeImage, Notification, powerMonitor } from "electron";
+import { app, session, ipcMain, clipboard, dialog, shell, nativeImage, Notification, powerMonitor } from "electron";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
 import net from "node:net";
 import { homedir } from "node:os";
@@ -178,7 +178,6 @@ app.on("second-instance", (_e, argv) => argv.includes(AUTOSTART_FLAG) || show())
 app.on("activate", show); // macOS: a click on the Dock icon
 
 app.whenReady().then(() => {
-  nativeTheme.themeSource = "dark"; // the window frame and scrollbars on Windows and Linux
   if (autostart?.on()) autostart.set(true); // a moved AppImage or app: at its new path from now on
   void clearDeadMounts(); // Linux: the AppImage mounts a killed Foxhole left dead in /tmp (appimage.js)
   guardFrames(session.defaultSession, `${REPO_URL}/`);
@@ -188,23 +187,23 @@ app.whenReady().then(() => {
     height: 740,
     // small: a tiling window manager (Hyprland, sway, i3) sizes the window regardless of these, and Electron then lays the
     // page out at them and crops it; style.css has a layout for any size down to a phone's
-    minWidth: 360,
-    minHeight: 480,
+    minWidth: 330,
+    minHeight: 360,
     show: false,
     title: "Foxhole",
-    backgroundColor: "#000000",
     autoHideMenuBar: true,
-    titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-    trafficLightPosition: { x: 20, y: 20 },
     icon: here("build/icon.png"),
   }, { preload: here("preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false },
   here("renderer/index.html"), startHidden);
-  win = panel.win;
-  const badge = createBadge(win, here("build/icon.png")); // the app's icon, with a dot while connected
-  badge.update(controller.state());
+  let badge;
+  panel.bind((window) => {
+    win = window;
+    badge = panel.contents ? createBadge(win, here("build/icon.png")) : null;
+    badge?.update(controller.state());
+  });
   // Closing the window leaves Foxhole running in the tray; it quits from there (or Cmd+Q).
   let told = false; // Windows and Linux hide tray icons easily: say once where it went
-  win.on("close", (e) => {
+  panel.on("close", (e) => {
     if (done) return;
     e.preventDefault();
     win.hide();
@@ -218,7 +217,7 @@ app.whenReady().then(() => {
     new Notification({ title: t`Foxhole is still running`, body, icon: here("build/icon.png") }).show();
   });
   // come back to (from Firefox, where the VPN's turned on for the account): whether it has been, looked at now
-  for (const back of ["focus", "show"]) win.on(back, () => controller.backInView());
+  for (const back of ["focus", "show"]) panel.on(back, () => controller.backInView());
   // Firefox VPN blocked here, no relay yet: what Relay is, and its setup (the Locations' "What's Relay?")
   const setupRelay = () => (show(), panel.run('document.getElementById("relay-modal").classList.add("on")'));
   // Fox Knocks Hub picked from the tray signed out, with no bridge: the bridge's setup step by step (the toast's button, app.js)
@@ -305,7 +304,7 @@ app.whenReady().then(() => {
         }
       }
       tray.update(state);
-      badge.update(state);
+      badge?.update(state);
       routeFrames(state.relayOn ? null : (controller.frameVia() ?? null));
       // The password popup or a sign-in, asked for from the tray: they're in the window. Once each: brought up on each
       // state, it came back each second that it was hidden or minimized, and the user couldn't get to another window
@@ -339,12 +338,12 @@ app.whenReady().then(() => {
       closeSignIn(state.auth.stage);
     }, 50);
   });
-  for (const event of ["hide", "minimize"]) win.on(event, () => {
+  for (const event of ["hide", "minimize"]) panel.on(event, () => {
     clock(false);
     logs.listen(false);
     sent = "";
   });
-  for (const event of ["show", "restore"]) win.on(event, () => {
+  for (const event of ["show", "restore"]) panel.on(event, () => {
     sent = "";
     controller.emit("change");
   });
@@ -392,7 +391,7 @@ app.whenReady().then(() => {
   // Windows has neither that nor a quit as it ends a session (no before-quit then): its window's ask holds it the same
   // way, with whole-system mode on, till the NRPT rule's out, which Windows would keep, with no DNS after it starts again
   // till its restore task took the rule out (src/global-win32.ts). 20 s at most, then it's Windows' to end
-  win.on("query-session-end", (e) => {
+  panel.on("query-session-end", (e) => {
     controller.ending();
     if (done || !controller.state().globalOn) return;
     e.preventDefault();

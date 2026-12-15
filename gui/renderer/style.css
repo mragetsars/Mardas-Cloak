@@ -100,15 +100,22 @@ input { user-select: text; }
 
 /* ── Title bar ────────────────────────────────────────────────────────────────────────────── */
 
+/* These are physical offsets, even in a Persian document. Electron updates
+   the safe area as the native caption buttons move or change scale. */
+:root { --caption: max(56px, env(titlebar-area-height, 0px)); }
 .titlebar {
-  flex: none; height: 68px; display: flex; align-items: center; gap: 10px;
-  padding: 0 24px 0 28px; -webkit-app-region: drag;
+  --left: env(titlebar-area-x, 0px);
+  --right: max(0px, calc(100vw - var(--left) - env(titlebar-area-width, calc(100vw - 150px))));
+  flex: none; height: var(--caption); display: flex; align-items: center; gap: 8px;
+  padding: 0 calc(var(--right) + 18px) 0 calc(var(--left) + 24px);
+  -webkit-app-region: drag;
 }
-body.mac .titlebar { padding-left: 96px; }
+body.mac .titlebar { --left: 80px; --right: 0px; }
+.titlebar > .grow { min-width: 52px; }
 .titlebar button, .titlebar .chip { -webkit-app-region: no-drag; }
 /* its items keep their size, unsqueezed: where they don't all fit, the least needed give way whole (app.js fitBar) */
 .titlebar > * { flex-shrink: 0; }
-.titlebar.tight :is(.word, .ver), .titlebar.tighter .chip.data .txt, .titlebar.tightest .brand { display: none; }
+.titlebar.tight :is(.word, .ver), .titlebar.tighter .chip.data .txt, .titlebar.tightest .account .name, .titlebar.tightest .pill.update span { display: none; }
 .titlebar.tighter .chip.data { padding: 0 4px; } /* the ring alone: a button's width */
 /* what's left, in the ring (app.js renderHeader #data-pct): only where the ring stands alone, its words hidden */
 .chip.data .data-dial { position: relative; flex: none; display: grid; place-items: center; }
@@ -528,7 +535,7 @@ input:focus { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px color
    (a click beside them closes them, back to the dialog); under the password's (90). Till they've slid out */
 body[data-logs-over] .scrim { z-index: 85; }
 body[data-logs-over] #sheet-logs { z-index: 86; }
-.sheet { position: fixed; z-index: 50; top: 14px; right: 14px; bottom: 14px; width: min(520px, calc(100% - 28px));
+.sheet { position: fixed; z-index: 50; top: calc(var(--caption) + 8px); right: 14px; bottom: 14px; width: min(520px, calc(100% - 28px));
   display: flex; flex-direction: column; overflow: hidden;
   background: linear-gradient(160deg, rgba(34, 27, 50, 0.86), rgba(16, 13, 26, 0.9));
   box-shadow: -30px 0 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -592,7 +599,7 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 .chip-btn.more { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); background: rgba(255, 255, 255, 0.09); }
 .chip-btn.more .i { width: 15px; height: 15px; }
 /* The app picker: a search over every app, left-aligned, as tall as the window allows */
-.modal .box.picker { width: min(460px, calc(100% - 32px)); height: min(640px, calc(100dvh - 48px)); /* the viewport's: a % would follow the list's length */ padding: 22px 18px 16px; gap: 10px; text-align: left; }
+.modal .box.picker { width: min(460px, calc(100% - 32px)); height: min(640px, calc(100dvh - var(--caption) - 48px)); /* the viewport's: a % would follow the list's length */ padding: 22px 18px 16px; gap: 10px; text-align: left; }
 .picker header { display: flex; align-items: flex-start; gap: 12px; padding: 0 4px; }
 .picker header > div { flex: 1; min-width: 0; }
 .picker header p { margin-top: 2px; font-size: 12.5px; color: var(--ink-3); }
@@ -617,7 +624,7 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 @media (hover: none) { .app-row .go { opacity: 1; } } /* a finger: no hover to show where it goes */
 /* A short window: the list gets the room, not the count and the hint */
 @media (max-height: 480px) {
-  .modal .box.picker { height: calc(100dvh - 12px); padding: 10px 12px 8px; gap: 6px; }
+  .modal .box.picker { height: calc(100dvh - var(--caption) - 12px); padding: 10px 12px 8px; gap: 6px; }
   .picker header { align-items: center; }
   .picker h2 { font-size: 17px; }
   .picker header p, .picker #apps-hint:not([data-tone="error"]) { display: none; }
@@ -791,7 +798,7 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 .modal input:placeholder-shown { font-size: 15px; letter-spacing: normal; }
 .modal .actions { display: flex; gap: 10px; margin-top: 4px; }
 /* Add account on a short window: its ways to sign in scroll, from side to side of the box (Kit's tail is out of them) */
-#add-modal .box { max-height: calc(100dvh - 40px); }
+#add-modal .box { max-height: calc(100dvh - var(--caption) - 40px); }
 #add-modal .box > * { flex: none; }
 #add-modal .box .choices { flex: 0 1 auto; min-height: 0; width: auto; margin: 0 -28px; padding: 0 28px; overflow-y: auto; }
 .modal .howto { width: min(240px, 70%); align-self: center; border-radius: 14px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); }
@@ -923,7 +930,7 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 /* ── Foxhole's news (app.js showPost, drawPosts; news.ts): a post's dialog, and Settings → News ─────────────────────
    A post reads in its own language's direction (its dir, set with it), whichever the window's is. Its words take the
    room the window has: the title and the buttons stay, the words between them scroll. */
-#post-modal .box { width: min(540px, calc(100% - 40px)); max-height: calc(100dvh - 40px); padding-top: 24px; gap: 12px; }
+#post-modal .box { width: min(540px, calc(100% - 40px)); max-height: calc(100dvh - var(--caption) - 40px); padding-top: 24px; gap: 12px; }
 .modal p.kicker { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 11px; font-weight: 700; line-height: 1.2; letter-spacing: 0.12em; text-transform: uppercase; color: #ffb27a; }
 .kicker .i { width: 15px; height: 15px; }
 .kicker #post-date { font-weight: 600; letter-spacing: 0.02em; text-transform: none; color: var(--ink-3); }
@@ -1162,7 +1169,7 @@ svg.brand { width: 18px; height: 18px; flex: none; } /* not the title bar's .bra
 #trust-modal.relay .btn.primary:hover, #relay-modal .btn.primary:not(.cf):hover, #notice-modal.relay .btn.primary:hover { box-shadow: 0 14px 38px -10px #b76bff, inset 0 1px 0 rgba(255, 255, 255, 0.35); }
 /* a relay come from another device */
 /* The usage reports' question (index.html #reports-modal): what's sent, and what never is */
-#reports-modal .box { width: min(450px, calc(100% - 40px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+#reports-modal .box { width: min(450px, calc(100% - 40px)); max-height: calc(100dvh - var(--caption) - 32px); overflow-y: auto; }
 #reports-modal .box > * { flex: none; }
 .what-sent { display: flex; flex-direction: column; gap: 8px; text-align: start; }
 .what-sent > div { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 0 0 1px var(--line); }
@@ -1208,7 +1215,7 @@ body[data-relay] #g-ring stop:last-child { stop-color: #ff6bd6; }
 
 /* A bridge's Worker to update now (app.js renderBridgeUpdate), in Cloudflare's orange; its new code in, in mint */
 .lock-orb.cf { background: linear-gradient(135deg, #ffd9a0, #faae40 40%, #f38020); box-shadow: 0 18px 44px -12px #f38020, inset 0 1px 0 rgba(255, 255, 255, 0.45); }
-#bridgeup-modal .box { width: min(460px, calc(100% - 40px)); max-height: calc(100dvh - 32px); overflow-y: auto; }
+#bridgeup-modal .box { width: min(460px, calc(100% - 40px)); max-height: calc(100dvh - var(--caption) - 32px); overflow-y: auto; }
 #bridgeup-modal .box > * { flex: none; }
 #bridgeup-modal .actions { flex-wrap: wrap; } /* one under the other where a language's words are long */
 #bridgeup-modal .actions .btn { flex: 1 1 auto; padding-inline: 14px; white-space: nowrap; }
@@ -1237,7 +1244,7 @@ body[data-relay] #g-ring stop:last-child { stop-color: #ff6bd6; }
    opacity: 0; visibility: hidden; transition: opacity 0.6s var(--out), visibility 0s 0.6s; }
 .overlay.on { opacity: 1; visibility: visible; transition-delay: 0s; }
 .overlay.on.wait { transition: opacity 0.6s var(--out) 1.2s, visibility 0s 1.2s; }
-.overlay::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 52px; -webkit-app-region: drag; }
+
 .overlay .box { width: min(600px, 100%); max-height: 100%; overflow-y: auto; padding: 38px 40px 34px; text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .overlay.on .box > * { animation: rise 0.9s var(--out) both; }
@@ -1369,7 +1376,7 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
 @media (min-width: 761px) and (max-width: 999px) and (max-height: 999px) {
   #c-loc { display: flex; grid-column: 1 / -1; }
   #c-loc .flag { width: 40px; height: 40px; }
-  .locations { position: fixed; z-index: 50; top: 14px; right: 14px; bottom: 14px; width: min(420px, calc(100% - 28px)); animation: none;
+  .locations { position: fixed; z-index: 50; top: calc(var(--caption) + 8px); right: 14px; bottom: 14px; width: min(420px, calc(100% - 28px)); animation: none;
     background: linear-gradient(160deg, rgba(34, 27, 50, 0.86), rgba(16, 13, 26, 0.9));
     box-shadow: -30px 0 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
     transform: translateX(calc(100% + 40px)) scale(0.98); opacity: 0; visibility: hidden; transition: transform 0.65s var(--out), opacity 0.45s, visibility 0s 0.65s; }
@@ -1397,8 +1404,13 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
     body::after { animation: glassIn linear both; animation-timeline: scroll(root); animation-range: 0 40px; }
   }
   @keyframes glassIn { from { opacity: 0; } }
-  .titlebar { position: sticky; top: 0; z-index: 31; height: 60px; gap: 6px; padding: 0 12px 0 16px; }
-  html { scroll-padding-top: 60px; }
+  /* Keep a whole row for moving even at the 330 DIP minimum. */
+  .titlebar { position: sticky; top: 0; z-index: 31; height: calc(var(--caption) + 48px);
+    justify-content: center; gap: 8px; padding: var(--caption) 8px 0; }
+  .titlebar .grow { display: none; }
+  .titlebar .brand { position: absolute; top: 0; left: calc(var(--left) + 16px);
+    right: calc(var(--right) + 16px); height: var(--caption); }
+  html { scroll-padding-top: calc(var(--caption) + 48px); }
   .brand { gap: 8px; }
   .brand .logo { width: 28px; height: 28px; }
   .brand .word { font-size: 18px; }
@@ -1418,7 +1430,7 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
   /* the Locations: a sheet the Location card opens, not a long list at the bottom */
   #c-loc { display: flex; }
   #c-loc .flag { width: 40px; height: 40px; }
-  .locations { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; height: calc(100% - 12px);
+  .locations { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; height: calc(100% - var(--caption));
     padding: 18px 8px 10px; border-radius: 26px 26px 0 0; animation: none;
     background: linear-gradient(160deg, rgba(34, 27, 50, 0.86), rgba(16, 13, 26, 0.9));
     transform: translateY(calc(100% + 40px)); opacity: 0; visibility: hidden; transition: transform 0.65s var(--out), opacity 0.45s, visibility 0s 0.65s; }
@@ -1427,7 +1439,7 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
   .loc-here { margin-inline-start: auto; }
   .loc-head .close { display: inline-flex; }
   .toast { top: 12px; max-width: calc(100% - 24px); }
-  .sheet, .sheet.wide { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: calc(100% - 12px);
+  .sheet, .sheet.wide { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: calc(100% - var(--caption));
     padding: 0; border-radius: 26px 26px 0 0; transform: translateY(calc(100% + 40px)); }
   .sheet.on { transform: none; } /* after .sheet.wide above, or the Logs (wide) would stay below the screen */
   .sheet > header { gap: 12px; padding: 18px 16px 14px; }
@@ -1556,7 +1568,7 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
 .tv-nets { display: flex; flex-direction: column; gap: 8px; }
 #tvwait-modal .box { width: min(760px, calc(100% - 40px)); }
 /* Foxhole on your phone (app.js drawPhone): laid out as the sign-in's QR code, with the app's download here under its steps */
-#phone-modal .box { width: min(760px, calc(100% - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; }
+#phone-modal .box { width: min(760px, calc(100% - 40px)); max-height: calc(100dvh - var(--caption) - 40px); overflow-y: auto; }
 #phone-body { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 #phone-body > p { margin: 0; }
 #phone-modal .hint { text-align: start; }
@@ -1593,7 +1605,7 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
 }
 
 /* ── Share Foxhole (share.ts): its QR code, what it shares, and importing a link ─────────────────────────────────── */
-#give-modal .box, #take-modal .box { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto; }
+#give-modal .box, #take-modal .box { width: min(440px, calc(100% - 32px)); max-height: calc(100dvh - var(--caption) - 40px); overflow-y: auto; }
 .give-qr { flex: none; align-self: center; width: min(280px, 100%); aspect-ratio: 1; border-radius: 16px; box-shadow: 0 14px 50px -10px rgba(255, 122, 26, 0.45); }
 .give-what { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; text-align: start; }
 .give-what:empty { display: none; }
@@ -1642,6 +1654,23 @@ html[lang="ru"] { --font: Vazirmatn, Golos, Geist, var(--system-font); } /* Vazi
 
 /* Desktop controls use the same neutral surfaces across the main view and sheets. */
 .titlebar { background: var(--bg); }
+.stage { padding-top: 12px; }
+.scrim, .modal, .overlay { top: var(--caption); }
+.modal:not(.on) { visibility: hidden; }
+body:has(.scrim.on, .modal.on, .overlay.on) .brand-btn { interactivity: inert; }
+body:has(.sheet.on, .modal.on, .overlay.on) .stage { interactivity: inert; }
+body:has(.locations.on) .hero { interactivity: inert; }
+.relay-zone, .bridge-zone, .accounts-zone { background: var(--surface); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+.relay-zone .label .i { filter: none; }
+.way-sum { background: var(--panel); border-radius: 8px; }
+.row .here.bridged, #c-loc .bridge-tag { color: var(--fox); }
+
+.overlay { padding-top: 24px; }
+.modal { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
+.modal .box { max-height: calc(100% - 24px); overflow-y: auto; }
+body:has(.scrim.on, .modal.on, .overlay.on) .titlebar > button { visibility: hidden; }
+body:has(.scrim.on, .modal.on, .overlay.on) .brand-btn { pointer-events: none; -webkit-app-region: drag; }
+
 .ver { border-radius: 5px; font: 11px var(--mono); }
 .chip, .icon-btn, .btn, .pill, .mini, input:not([type="checkbox"]) { border-radius: 7px; transition-duration: .15s; }
 .chip:hover, .icon-btn:hover, .btn:hover, .mini:hover { transform: none; }
@@ -1694,10 +1723,54 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px #999, 0 0 0 2px
 @media (max-height: 650px) {
   .connection { gap: 10px; padding-block: 6px 15px; }
   .network-art { height: 100px; }
+  .mode button { padding-inline: 12px; }
 }
 @media (max-width: 760px) {
   .mode-row { gap: 10px; }
   .mode button { padding-inline: 12px; font-size: 13px; }
   .network-art { height: 128px; }
   .connection { gap: 14px; }
+}
+
+/* The frame follows the OS through nativeTheme. Use the same surfaces in the
+   renderer, including when a system theme changes while a sheet is open. */
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: #fff; --panel: #fafafa; --surface: #fff; --hover: #f0f0f0;
+    --ink: #171717; --ink-2: #444; --ink-3: #616161; --ink-4: #6b6b6b;
+    --line: #e2e2e2; --line-2: #c3c3c3;
+    --fox: #bc4b00; --fox-2: #c54b0d; --mint: #13753b; --sky: #0067c7;
+    --violet: #753ab5; --amber: #925300; --rose: #bf2633; --on-ink: #fff;
+  }
+  :focus-visible { outline-color: #0068d6; }
+  .ks, .seg, .wizard .code, .ver { background: var(--hover); }
+  .seg[data-v] .thumb, #loc-sort[data-v] .thumb, input:not([type="checkbox"]), .wizard .code .btn { background: #fff; }
+  input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px #0068d6, 0 0 0 2px #cce4ff; }
+  .gauge .track { stroke: var(--line); }
+  .ks-knob, .switch { background: #909090; }
+  .orb, .btn.primary, .btn.done { background: #171717; color: white; }
+  .orb:hover, .btn.primary:hover { background: #333; }
+  .row:hover, .chip:hover, .icon-btn:hover, .app-row:hover { background: var(--hover); }
+  .row .tier.free, .tier.on { background: #e3f7e9; color: var(--mint); }
+  :is(.row, #c-loc) .flag.fastest { background: #ffebdb; }
+  .via.vpn, .via.allow { color: var(--mint); }
+  .via.block, .ks.blocking, #ks-tip .now.blocking { color: var(--rose); }
+  .via.direct, .bridge-zone .label .i { color: var(--amber); }
+  .tier.relay, .relay-zone .label .i, .accounts-zone .label .i { color: var(--violet); }
+  :root body .overlay.on { background: var(--bg); }
+  :root body .scrim { background: rgb(0 0 0 / 28%); }
+  :root body :is(.sheet, .modal .box, .toast, .popover) {
+    box-shadow: 0 8px 32px rgb(0 0 0 / 12%), 0 0 0 1px var(--line);
+  }
+}
+@media (max-width: 380px) {
+  .mode button { padding: 9px 6px; gap: 5px; }
+  .mode .i { width: 15px; }
+}
+#c-split .v { white-space: normal; overflow-wrap: anywhere; }
+@media (forced-colors: active) {
+  button, .seg .thumb, .switch, .ks-knob { border: 1px solid ButtonText; }
+  :focus-visible { outline: 2px solid Highlight; }
+  .seg [aria-checked="true"], .switch.on, .ks.on .ks-knob { border: 2px solid Highlight; }
 }
