@@ -5,6 +5,7 @@
 // Arrows: ← between Persian words or bold labels, which read right to left; → inside a run of English ones (System
 // Settings → Privacy & Security). Digits stay Latin, as the numbers the app shows are.
 globalThis.FA = {
+  "short fades and a progress indicator.": "فقط محو شدن کوتاه و نشانگر پیشرفت.",
   "TV": "تلویزیون",
   "phone": "گوشی",
   "computer": "کامپیوتر",

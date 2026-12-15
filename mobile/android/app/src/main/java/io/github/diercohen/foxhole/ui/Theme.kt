@@ -74,7 +74,7 @@ import kotlin.math.sin
 @Stable
 class Palette(
   val unentitled: Boolean = false,
-  a1: androidx.compose.runtime.State<Color> = mutableStateOf(Color(0xFF8B5CFF)),
+  a1: androidx.compose.runtime.State<Color> = mutableStateOf(Color(0xFF9059FF)),
   a2: androidx.compose.runtime.State<Color> = mutableStateOf(Color(0xFF45B6FF)),
   onInk: androidx.compose.runtime.State<Color> = mutableStateOf(Color.White),
 ) {
@@ -83,11 +83,11 @@ class Palette(
   private val on = onInk
   val bg = if (unentitled) Color(0xFF0C0507) else Color(0xFF07060C)
   val ink = Color(0xFFF6F3FB)
-  val fox = if (unentitled) Color(0xFFC0182F) else Color(0xFFFF7A1A)
+  val fox = if (unentitled) Color(0xFFC0182F) else Color(0xFFFF7139)
   val fox2 = if (unentitled) Color(0xFF8E1024) else Color(0xFFFF3D6E)
   val mint = if (unentitled) Color(0xFFE0384F) else Color(0xFF2EF2B0)
   val sky = if (unentitled) Color(0xFFA3142A) else Color(0xFF45B6FF)
-  val violet = if (unentitled) Color(0xFF8E1024) else Color(0xFF8B5CFF)
+  val violet = if (unentitled) Color(0xFF8E1024) else Color(0xFF9059FF)
   val amber = if (unentitled) Color(0xFFD9364A) else Color(0xFFFFC247)
   val rose = if (unentitled) Color(0xFFE0384F) else Color(0xFFFF5A76)
 
@@ -164,12 +164,12 @@ fun phasePalette(s: State?): Palette {
   val (a1, a2, on) = when {
     unentitled -> Triple(Color(0xFFC0182F), Color(0xFF7A0F1F), Color.White)
     lost -> Triple(Color(0xFFFFC247), Color(0xFFFF9F1A), Color(0xFF1D1200))
-    ph == Phase.BUSY -> Triple(Color(0xFFFFC247), Color(0xFFFF7A1A), Color(0xFF1D1200))
+    ph == Phase.BUSY -> Triple(Color(0xFFFFC247), Color(0xFFFF7139), Color(0xFF1D1200))
     ph == Phase.ON && relay -> Triple(Color(0xFFB76BFF), Color(0xFFFF6BD6), Color(0xFF1A0326))
     ph == Phase.GLOBAL && relay -> Triple(Color(0xFFD35CFF), Color(0xFF7C5CFF), Color.White)
     ph == Phase.ON -> Triple(Color(0xFF2EF2B0), Color(0xFF45B6FF), Color(0xFF03150F))
     ph == Phase.GLOBAL -> Triple(Color(0xFFFF8A2A), Color(0xFFFF3D6E), Color.White)
-    else -> Triple(Color(0xFF8B5CFF), Color(0xFF45B6FF), Color.White)
+    else -> Triple(Color(0xFF9059FF), Color(0xFF45B6FF), Color.White)
   }
   // with Reduce Motion a little quicker, eased out (style.css's still body)
   val glide = tween<Color>(1400, easing = Out)

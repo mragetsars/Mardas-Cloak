@@ -53,6 +53,21 @@ app.whenReady().then(async () => {
     nativeTheme.themeSource = mode;
     await wait(300);
     assert.equal(await read("getComputedStyle(document.documentElement).colorScheme"), mode);
+    // All segmented controls share the same readable surface, including Persian at index 1.
+    const brand = await read(`(() => {
+      const language = document.getElementById("lang");
+      const thumb = getComputedStyle(language.querySelector(".thumb"));
+      const selected = language.querySelectorAll("button")[Number(language.dataset.v)];
+      // A hidden window can suspend the CSS color transition between themes.
+      for (const effect of selected.getAnimations()) if (effect.transitionProperty === "color") effect.finish();
+      const active = getComputedStyle(selected);
+      const mark = document.querySelector("#fox path");
+      return [mark.getAttribute("fill-rule"), mark.getAttribute("fill"), thumb.backgroundImage,
+        thumb.backgroundColor, active.color, !!document.querySelector('.network-art use[href="#fox"]')];
+    })()`);
+    assert.deepEqual(brand, ["evenodd", "#ff7139", "none",
+      mode === "dark" ? "rgb(42, 28, 69)" : "rgb(239, 231, 255)",
+      mode === "dark" ? "rgb(223, 204, 255)" : "rgb(72, 40, 136)", true]);
     for (const width of [330, 760, 761, 1120]) {
       win.setContentSize(width, 640);
       // A Wayland compositor owns the actual bounds, including on hidden windows.

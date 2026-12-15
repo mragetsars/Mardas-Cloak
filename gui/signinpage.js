@@ -62,7 +62,7 @@
 
   // ── The cover ────────────────────────────────────────────────────────────────────────────────────────────
   const SVG = "http://www.w3.org/2000/svg";
-  const INK = "#f6f3fb", FOX = "#ff7a1a", MINT = "#2ef2b0"; // the window's own (style.css)
+  const INK = "#f6f3fb", FOX = "#ff7139", MINT = "#2ef2b0"; // the window's own (style.css)
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Vazirmatn, sans-serif';
   const OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
   let cover = null; // its parts, while it's there
@@ -100,7 +100,7 @@
       "div",
       "position: absolute; top: 0; right: 0; bottom: 0; left: 0; box-sizing: border-box; padding: 32px 28px; display: flex; flex-direction: column;" +
         " align-items: center; justify-content: center; text-align: center; overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none;" +
-        " background: radial-gradient(120% 80% at 50% 0%, #1c1230 0%, #0d0916 46%, #07060c 100%); color: " + INK + "; font: 16px/1.5 " + FONT + ";",
+        " background: #0a0a0a; color: " + INK + "; font: 16px/1.5 " + FONT + ";",
     );
     panel.setAttribute("role", "status");
     panel.setAttribute("aria-live", "polite");

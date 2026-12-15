@@ -28,12 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// Reduce Motion (Settings; the core's src/motion.ts, as app.js renderMotion): nothing moves about, no 3D fox, no embers
-// or grain. Compose's animations end at once (MotionScale, the screens' recomposer's duration scale: 0 while still), the
-// clock the endless ones are drawn from stands at 0 (rememberClock), and the orb has its power sign, not the fox. But
-// it isn't stiff (style.css's still rules): what comes and goes fades in place, a switch's knob and a choice's thumb go
-// over (keptTo: short, no bounce, at Android's own speed), and what says it's working keeps turning: the comet round
-// the orb while connecting, and the spinners (rememberSpinClock).
+// Reduce Motion keeps the static logo, short fades and essential progress indicators.
+// The screen clock pauses while still. Busy indicators use rememberSpinClock.
 //
 // The core decides (the device, Android's Remove animations, the user's own choice); it's kept here too, to draw so
 // from the start. The device is looked at once, on a thread of its own, the first time the core has none of it; Android's
@@ -140,7 +136,7 @@ object Motion {
       if (surface == EGL14.EGL_NO_SURFACE || !EGL14.eglMakeCurrent(dpy, surface, surface, ctx)) return null
       return GLES20.glGetString(GLES20.GL_RENDERER)?.trim()?.takeIf { it.isNotEmpty() }
     } finally {
-      // not eglTerminate: the display is the fox's too (Fox.kt Egl)
+      // Release only this probe's context and surface. The display is shared.
       EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
       if (surface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(dpy, surface)
       EGL14.eglDestroyContext(dpy, ctx)

@@ -81,7 +81,10 @@ for (const s of Object.values(states)) if (s.shield?.recent) s.shield.recent = s
 
 // The window's files, as they are
 fs.rmSync(out, { recursive: true, force: true });
-fs.cpSync(path.join(here, "renderer"), out, { recursive: true });
+fs.cpSync(path.join(here, "renderer"), out, {
+  recursive: true,
+  filter: (file) => !/^(?:GolosText-latin[.]woff2|fox-curious[.]svg|kit-.*)$/.test(path.basename(file)),
+});
 fs.writeFileSync(
   path.join(out, "site-core.js"),
   `// Made by gui/site-demo.mjs: don't edit, run it again. The window's core, for the website: the stand-in core's states,

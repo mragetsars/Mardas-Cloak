@@ -43,11 +43,20 @@
   --ink-4: #888;
   --line: #292929;
   --line-2: #3d3d3d;
-  --fox: #ff8a3d;
-  --fox-2: #f47627;
+  --brand-tile: #321c64;
+  --brand-orange: #ff7139;
+  --brand-hover: #ff895c;
+  --brand-ink: #1a0e29;
+  --fox: var(--brand-orange);
+  --fox-2: #ff895c;
+  --route: #554078;
+  --selection: #2a1c45;
+  --selection-border: #644997;
+  --selection-ink: #dfccff;
+  --switch-on: #8050db;
   --mint: #62c073;
   --sky: #70b8ff;
-  --violet: #bf97ff;
+  --violet: #c1a0ff;
   --amber: #ffb224;
   --rose: #ff6166;
   --on-ink: #111;
@@ -85,7 +94,7 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 input { user-select: text; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 2px solid color-mix(in oklab, var(--a1) 70%, #fff); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 ::selection { background: color-mix(in oklab, var(--a1) 45%, transparent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
@@ -211,12 +220,12 @@ body.mac .titlebar { --left: 80px; --right: 0px; }
   border-radius: 50%; background: var(--a1); margin-inline-end: 12px; }
 .status p { margin-top: 6px; color: var(--ink-2); font-size: 14px; overflow-wrap: anywhere; }
 .orb { display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 42px;
-  padding: 0 24px; min-width: 194px; border-radius: 8px; border: 1px solid transparent; background: #ededed;
-  font: 560 15px var(--font); color: #0a0a0a; transition: background-color .14s, border-color .14s; }
-.orb:hover { background: #ccc; }
-.orb:active { background: #bbb; }
-body:is([data-phase="global"], [data-phase="on"]) .orb { background: var(--surface); color: var(--ink); border-color: var(--line-2); }
-body:is([data-phase="global"], [data-phase="on"]) .orb:hover { background: var(--hover); border-color: #666; }
+  padding: 0 24px; min-width: 194px; border-radius: 8px; border: 1px solid transparent; background: var(--brand-orange);
+  font: 610 15px var(--font); color: var(--brand-ink); transition: background-color .14s, border-color .14s; }
+.orb:hover { background: var(--brand-hover); }
+.orb:active { background: #f56731; }
+body:is([data-phase="global"], [data-phase="on"]) .orb { background: var(--brand-tile); color: #fff; border-color: #714db6; }
+body:is([data-phase="global"], [data-phase="on"]) .orb:hover { background: #47268b; border-color: var(--violet); }
 .orb:disabled { opacity: .6; cursor: progress; }
 body[data-phase="busy"] .power { display: none; }
 body[data-phase="busy"] .orb::before { content: ""; width: 14px; height: 14px; border: 2px solid #aaa; border-top-color: #111;
@@ -228,16 +237,13 @@ body[data-phase="busy"] .orb::before { content: ""; width: 14px; height: 14px; b
   border: 0; background: none; padding: 10px 22px; border-radius: 999px; font-size: 13.5px; font-weight: 650; color: var(--ink-3); transition: color 0.35s; }
 .seg button:hover { color: var(--ink); }
 .seg .thumb { position: absolute; top: 4px; bottom: 4px; inset-inline-start: 4px; width: calc(50% - 4px); border-radius: 999px;
-  background: linear-gradient(135deg, var(--a1), var(--a2));
-  box-shadow: 0 8px 26px -6px color-mix(in oklab, var(--a1) 75%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  background: var(--selection); box-shadow: 0 0 0 1px var(--selection-border);
   transition: transform .16s ease-out; }
 .seg[data-v="1"] .thumb { transform: translateX(calc(100% * var(--x))); }
-.seg[data-v="0"] button:nth-of-type(1), .seg[data-v="1"] button:nth-of-type(2) { color: var(--on-ink); }
 .seg.disabled { opacity: 0.6; pointer-events: none; }
 .seg.three .thumb { width: calc((100% - 8px) / 3); }
 .seg.three[data-v="2"] .thumb { transform: translateX(calc(200% * var(--x))); }
 .seg.three[data-v="-1"] .thumb { opacity: 0; }
-.seg[data-v="2"] button:nth-of-type(3), .seg.small[data-v="2"] button:nth-of-type(3) { color: #08100d; }
 #net-rule { margin-top: 10px; }
 .mode { margin-top: 0; }
 .mode .i { width: 17px; height: 17px; }
@@ -271,7 +277,7 @@ body[data-phase="busy"] .orb::before { content: ""; width: 14px; height: 14px; b
 #ks-tip { --edge: rgba(46, 242, 176, 0.5); z-index: 60; max-width: min(320px, calc(100vw - 24px)); pointer-events: none;
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9), 0 0 30px -14px rgba(46, 242, 176, 0.7); }
 #ks-tip > .words { padding: 7px 10px 8px; }
-#ks-tip b { margin-bottom: 3px; color: #c8ffe9; }
+#ks-tip b { margin-bottom: 3px; color: var(--mint); }
 #ks-tip .words span { white-space: normal; font-size: 12px; font-weight: 500; line-height: 1.45; color: var(--ink-2); font-variant-numeric: normal; }
 #ks-tip .words .now { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink); }
 #ks-tip .now.blocking { color: #ff8a99; }
@@ -280,12 +286,7 @@ body[data-phase="busy"] .orb::before { content: ""; width: 14px; height: 14px; b
 #ks-tip.above { transform-origin: var(--ax) 100%; }
 #ks-tip.above .popover-arrow { top: auto; bottom: -9px; rotate: 180deg; }
 .ks.disabled { opacity: 0.6; pointer-events: none; }
-[data-phase="off"] .mode .thumb { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-[data-phase="off"] .mode button:nth-of-type(1) { color: var(--ink); }
 .seg.small button { padding: 7px 16px; font-size: 12.5px; }
-.seg.small .thumb { background: linear-gradient(135deg, var(--mint), var(--sky)); box-shadow: 0 6px 18px -6px var(--mint), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
-.seg.small[data-v="1"] .thumb { background: linear-gradient(135deg, var(--amber), var(--fox)); box-shadow: 0 6px 18px -6px var(--fox), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
-.seg.small[data-v="0"] button:nth-of-type(1), .seg.small[data-v="1"] button:nth-of-type(2) { color: #08100d; }
 
 /* ── Cards ────────────────────────────────────────────────────────────────────────────────── */
 
@@ -420,14 +421,13 @@ input:focus { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px color
 /* how the list's sorted (index.html #loc-sort): one thumb colour whichever's picked, as wide as the search */
 #loc-sort { display: grid; margin: 0 4px 6px; }
 #loc-sort button { padding: 6px 8px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#loc-sort[data-v] .thumb { background: linear-gradient(135deg, var(--mint), var(--sky)); box-shadow: 0 6px 18px -6px var(--mint), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
 .list { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 4px 10px;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10px, #000 calc(100% - 18px), transparent); }
 .row { position: relative; width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 14px; align-items: center; gap: 12px;
   margin-bottom: 3px; padding: 9px 12px 9px 10px; border: 0; border-radius: 16px; background: transparent; text-align: start;
   transition: background 0.3s, box-shadow 0.35s, transform 0.4s var(--spring); }
 .row:hover { background: var(--hover); }
-.row.active { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line-2); }
+.row.active { background: color-mix(in srgb, var(--selection) 55%, var(--surface)); box-shadow: inset 0 0 0 1px var(--selection-border); }
 .row.off { opacity: 0.42; }
 /* its server doesn't answer on this network (servercheck.ts): dimmed, still there to try */
 .row.blocked { opacity: 0.5; }
@@ -515,8 +515,8 @@ input:focus { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px color
 .btn:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-1px); }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.55; pointer-events: none; }
-.btn.primary { color: #111; background: var(--ink); box-shadow: none; }
-.btn.primary:hover { background: #ccc; }
+.btn.primary { color: var(--brand-ink); background: var(--brand-orange); box-shadow: none; }
+.btn.primary:hover { background: var(--brand-hover); }
 .btn.done { color: #03150f; background: linear-gradient(135deg, var(--mint), var(--sky)); box-shadow: 0 10px 28px -12px var(--mint); }
 .btn .spin, .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); border-top-color: #fff; animation: spin 0.8s linear infinite; }
 .switch { position: relative; flex: none; width: 50px; height: 30px; border: 0; border-radius: 999px; padding: 0;
@@ -644,15 +644,11 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 .smart .lead { flex: none; display: grid; }
 .smart .lead > * { animation: pop 0.5s var(--spring); }
 .smart [data-tone="warn"] { color: var(--amber); }
-/* the picker under its words, the box's whole width, its options shared out alike; none's thumb a quiet grey, a
-   country's the box's amber */
+/* The picker fills the card below its description. */
 .smart .seg { display: grid; align-self: stretch; margin-top: -4px; }
-#smart[data-v="0"] .thumb { background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-#smart[data-v="0"] button:nth-of-type(1) { color: var(--ink); }
 /* save data with Russia's: greyed, its words still readable */
 .smart .row-line.off .dot { color: var(--ink-3); background: rgba(255, 255, 255, 0.06); }
 .smart .row-line.off b { color: var(--ink-2); }
-#smart[data-v="2"] .thumb { background: linear-gradient(135deg, var(--amber), var(--fox)); box-shadow: 0 6px 18px -6px var(--fox), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
 /* Shield: block lists, laid out as Windscribe's R.O.B.E.R.T. */
 .shield-info { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 16px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2);
   background: rgba(255, 255, 255, 0.035); box-shadow: inset 0 0 0 1px var(--line); }
@@ -751,21 +747,9 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 .choice { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 0; border-radius: 16px; text-align: start; color: var(--ink); font: inherit; cursor: pointer;
   background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px var(--line-2); transition: transform 0.2s, background 0.2s; }
 .choice:hover { background: rgba(255, 255, 255, 0.09); transform: translateY(-1px); }
-.choice.primary { background: linear-gradient(135deg, rgba(255, 122, 26, 0.2), rgba(255, 61, 110, 0.14)); box-shadow: inset 0 0 0 1px rgba(255, 122, 26, 0.45); }
-/* "Sign in to a Mozilla account" (the sign-in screen's and Add account's): the fox of Firefox's Kit card behind it, as
-   there behind the phone: its head over the top edge at the start (img/kit-head.svg, cut where it goes behind, at 127
-   of its 160), its tail out of the start side, turned to come out that way (img/kit-tail.svg, its foot cut at 111 of
-   its 159). Small enough to leave the button's own padding: the head's muzzle stays in its top padding, and the tail
-   sits at the top of the side, where the deepest of it (to 109 of its 248, a fifth to three fifths down) is above the
-   icon. --head: the head's width, --tail: the tail's height */
-.choice.primary { --head: 64px; --tail: 48px; position: relative; margin-top: calc(var(--head) * 127 / 186); }
-.choice.primary::before, .choice.primary::after { content: ""; position: absolute; pointer-events: none; background: center / contain no-repeat; }
-.choice.primary::before { width: var(--head); height: calc(var(--head) * 160 / 186); top: calc(var(--head) * -127 / 186);
-  inset-inline-start: 44px; background-image: url("img/kit-head.svg"); }
-.choice.primary::after { width: calc(var(--tail) * 159 / 248); height: var(--tail); top: -8px; /* its tip over the corner, its deepest above the icon whether the words take one line or two */
-  inset-inline-start: calc(var(--tail) * -48 / 248); background-image: url("img/kit-tail.svg"); transform: scaleX(-1); }
-[dir="rtl"] .choice.primary::before { transform: scaleX(-1); } /* at the right, looking in */
-[dir="rtl"] .choice.primary::after { transform: none; } /* out of the right side, as on the card */
+.choice.primary { background: var(--selection); box-shadow: inset 0 0 0 1px var(--selection-border); }
+.choice.primary:hover { box-shadow: inset 0 0 0 1px var(--violet); }
+.choice.primary > .i { color: var(--violet); }
 .choice > .i { width: 22px; height: 22px; flex: none; color: var(--fox); }
 .choice > span { display: flex; flex-direction: column; gap: 3px; }
 .choice b { font-size: 14.5px; font-weight: 700; }
@@ -773,7 +757,7 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 .tg-card { --a1: #2aabee; --a2: #229ed9; } /* Telegram's blue, whichever the phase */
 .tg-card .ico { border-radius: 50%; background: none; box-shadow: 0 10px 24px -12px var(--a1); } /* the logo is the tile */
 .tg-card .ico .i { width: 40px; height: 40px; }
-.about .logo { width: 40px; height: 40px; filter: drop-shadow(0 6px 16px rgba(255, 122, 26, 0.5)); }
+.about .logo { width: 40px; height: 40px; }
 
 .logs { flex: 1; overflow: auto; padding: 14px 22px 22px; font-family: var(--mono); font-size: 12px; line-height: 1.7; user-select: text; }
 .logs .ln { white-space: pre-wrap; word-break: break-word; color: var(--ink-2); animation: fadeIn 0.4s var(--out); }
@@ -1013,22 +997,10 @@ button.pic:hover { box-shadow: inset 0 0 0 1px var(--line-2), 0 14px 34px -18px 
     linear-gradient(160deg, #4a1d06, #2a1004 52%, #170802);
   box-shadow: inset 0 0 0 1px rgba(250, 174, 64, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 50px -26px rgba(243, 128, 32, 0.55); }
 .bridge-zone .label .i { color: #faae40; filter: drop-shadow(0 0 6px rgba(243, 128, 32, 0.85)); }
-/* Settings' Mozilla accounts: the same card again, as Firefox's own pages have their top part: its dark purple lit from
-   above, and its fox (img/fox-curious.svg, Firefox's "curious" one) beside the buttons, looking up
-   from the card's foot. The buttons go side by side where there's room for them and the fox, else one above the other;
-   the fox gives way down to 120px before they're squeezed */
-.accounts-zone {
-  background:
-    radial-gradient(74% 118% at 50% -18%, rgba(117, 67, 227, 0.55), transparent 72%),
-    #210340;
-  box-shadow: inset 0 0 0 1px rgba(199, 168, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 22px 50px -26px rgba(117, 67, 227, 0.75); }
 .acct-foot { display: flex; align-items: flex-end; gap: 12px; }
 .acct-btns { flex: 1 1 0; display: flex; flex-wrap: wrap; gap: 10px; } /* at least as wide as its widest button */
 .acct-btns .btn { flex: 1 1 auto; }
-.acct-foot::after { content: ""; flex: 0 1 200px; min-width: 120px; aspect-ratio: 43 / 20; margin-bottom: -18px; /* to the card's foot, under the group's padding */
-  background: url("img/fox-curious.svg") bottom / contain no-repeat; pointer-events: none; }
-[dir="rtl"] .acct-foot::after { transform: scaleX(-1); } /* at the start of the line, still looking in */
-.accounts-zone .label .i { color: #c7a8ff; filter: drop-shadow(0 0 6px rgba(148, 104, 255, 0.85)); }
+.accounts-zone .label .i { color: var(--violet); }
 .accounts-zone .acct-row.current { background: rgba(199, 168, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(199, 168, 255, 0.36); }
 .relay-zone + .relay-zone { margin-top: 18px; }
 .sheet.on .relay-zone + .relay-zone { animation-delay: 240ms; }
@@ -1160,13 +1132,9 @@ svg.brand { width: 18px; height: 18px; flex: none; } /* not the title bar's .bra
   .wt-acts { grid-column: 3; grid-row: span 2; align-self: end; }
   .wt-row.add .wt-acct:empty, .wt-row.add .wt-day:empty, .wt-acct:empty { display: none; }
 }
-/* the relay's own buttons, and the data ring counting its requests */
-#trust-modal.relay .btn.primary, #relay-modal .btn.primary:not(.cf), #cert-group .btn.primary, .relay-send .btn.primary, #notice-modal.relay .btn.primary, .relay-zone .btn.primary, #wizard.relay .btn.primary { background: linear-gradient(135deg, #b76bff, #ff6bd6); }
-#wizard.bridge .btn.primary, .bridge-zone .btn.primary, .bridge-send .btn.primary, #blocked-modal .btn.primary, .accounts-zone .btn.primary, .btn.primary.cf { background: linear-gradient(135deg, #f38020, #faae40);
-  box-shadow: 0 12px 30px -12px #f38020, inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-#wizard.bridge .btn.primary:hover, .bridge-zone .btn.primary:hover, .bridge-send .btn.primary:hover, #blocked-modal .btn.primary:hover, .accounts-zone .btn.primary:hover, .btn.primary.cf:hover { box-shadow: 0 14px 38px -10px #f38020, inset 0 1px 0 rgba(255, 255, 255, 0.35); }
-.accounts-zone .btn.primary { color: #15141a; } /* Add account: the bridge's orange button (above), its words in black */
-#trust-modal.relay .btn.primary:hover, #relay-modal .btn.primary:not(.cf):hover, #notice-modal.relay .btn.primary:hover { box-shadow: 0 14px 38px -10px #b76bff, inset 0 1px 0 rgba(255, 255, 255, 0.35); }
+/* Secondary setup actions use the violet surface. */
+:is(.relay-zone, .relay-send, .relay, #relay-modal, #cert-group) .btn.primary { background: var(--brand-tile); color: #fff; border: 1px solid #714db6; }
+:is(.relay-zone, .relay-send, .relay, #relay-modal, #cert-group) .btn.primary:hover { background: #47268b; }
 /* a relay come from another device */
 /* The usage reports' question (index.html #reports-modal): what's sent, and what never is */
 #reports-modal .box { width: min(450px, calc(100% - 40px)); max-height: calc(100dvh - var(--caption) - 32px); overflow-y: auto; }
@@ -1253,17 +1221,14 @@ body[data-relay] #g-ring stop:last-child { stop-color: #ff6bd6; }
 .overlay.on .box > :nth-child(4) { animation-delay: 210ms; }
 .overlay.on .box > :nth-child(5) { animation-delay: 280ms; }
 .overlay.on .box > :nth-child(n + 6) { animation-delay: 350ms; }
-.overlay h2 { font-size: 26px; font-weight: 780; letter-spacing: -0.025em;
-  background: linear-gradient(92deg, #fff 20%, #ffc79e 60%, #ff8b6b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.overlay h2 { font-size: 26px; font-weight: 630; letter-spacing: -.025em; color: var(--ink); }
 .overlay p { font-size: 14px; color: var(--ink-2); line-height: 1.6; max-width: 480px; }
 .overlay p.warn { color: var(--amber); }
 .overlay .fine { margin: 0; }
-.fox-hero { width: 104px; height: 104px; filter: drop-shadow(0 10px 34px rgba(255, 122, 26, 0.6)) drop-shadow(0 0 60px rgba(255, 61, 110, 0.35)); animation: float 4.5s ease-in-out infinite; }
-@keyframes float { 50% { transform: translateY(-9px) rotate(-2deg); } }
+.fox-hero { width: 104px; height: 104px; }
 .fox-spin { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
 .fox-spin .orbit { position: absolute; inset: 0; border-radius: 50%; animation: spin 1.6s linear infinite;
-  background: conic-gradient(from 0turn, transparent 0 0.6turn, rgba(255, 194, 71, 0.6) 0.85turn, #ff8a2a 0.99turn, transparent 1turn);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); filter: drop-shadow(0 0 8px #ff8a2a); }
+  border: 2px solid var(--line); border-top-color: var(--violet); }
 .fox-spin .fox-hero { width: 86px; height: 86px; }
 .ok-line { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 650; color: #9dffd9;
   background: rgba(46, 242, 176, 0.1); box-shadow: inset 0 0 0 1px rgba(46, 242, 176, 0.26), 0 0 24px -10px var(--mint); }
@@ -1296,24 +1261,17 @@ kbd { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius
 .signin-ways {
   background: linear-gradient(135deg, rgba(155, 77, 255, 0.16), rgba(155, 77, 255, 0.06) 45%, rgba(243, 128, 32, 0.16));
   box-shadow: inset 0 0 0 1px rgba(224, 168, 255, 0.2); }
-.signin-ways .btn.primary { background: linear-gradient(135deg, #9b4dff, #f38020); }
-.signin-ways .btn.primary:hover { box-shadow: 0 14px 38px -10px #b76bff, inset 0 1px 0 rgba(255, 255, 255, 0.35); }
 .signin-ways { width: 100%; display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 14px 16px; border-radius: 18px; text-align: start; }
 .signin-ways .words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .signin-ways b { font-size: 14.5px; font-weight: 700; }
 .signin-ways .words span { font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
 @media (max-width: 520px) { .signin-ways { flex-wrap: wrap; } .signin-ways .btn { width: 100%; } }
-/* the Locations, signed out: Fox Knocks Hub, then an invite to sign in for Firefox VPN's, a few of their flags on it;
-   nothing to search or sort, and the paid locations' tip isn't for now. Firefox's Kit looks in over the invite's right
-   edge, near its bottom (img/kit-peek.webp, cut where that edge is; not mirrored in Persian: the middle's the words'),
-   and the line over the button keeps clear of it. --kit: its width */
+/* Signed-out locations */
 .locations.guest :is(.search, #loc-sort, .tip) { display: none; }
-.loc-invite { --kit: 49px; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 4px 10px; padding: 20px 18px 18px; border-radius: 18px; text-align: center;
+.loc-invite { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 8px 4px 10px; padding: 20px 18px 18px; border-radius: 18px; text-align: center;
   background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px var(--line); animation: rise 0.8s var(--out) both; }
 .loc-invite b { font-size: 15px; font-weight: 720; }
-.loc-invite::after { content: ""; position: absolute; right: 0; bottom: 19px; width: var(--kit); aspect-ratio: 363 / 910;
-  background: url("img/kit-peek.webp") center / contain no-repeat; pointer-events: none; }
-.loc-invite p { max-width: min(300px, 100% - 2 * (var(--kit) - 12px)); text-wrap: balance; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.loc-invite p { max-width: 300px; text-wrap: balance; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
 .loc-invite p b { font-size: inherit; font-weight: 650; color: var(--ink-2); }
 .loc-invite .btn { margin-top: 8px; }
 /* few or none of the locations answer on this network, with no bridge kept (app.js blockedHere): one offered, in its orange */
@@ -1468,15 +1426,13 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
 }
 /* a finger: no hover look that stays after a tap */
 @media (hover: none) {
-  :is(.row, .card, .btn, .chip, .icon-btn, .mini, .chip-btn, .via, .orb):hover:not(:active), .orb:hover:not(:active) ~ .fox3d, .card.link:hover .chev { transform: none; }
+  :is(.row, .card, .btn, .chip, .icon-btn, .mini, .chip-btn, .via, .orb):hover:not(:active), .card.link:hover .chev { transform: none; }
   .orb:hover { filter: none; }
 }
 
 /* ── Reduce Motion (Settings; app.js renderMotion, motion.ts): <html data-motion="still"> ───────────────────────────
-   Nothing moves about (each animation at its end at once, nothing slides, zooms, lifts, breathes or pulses), nothing
-   follows the pointer, nothing's blurred, glowing (a filter's pass on the GPU) or drawn in 3D (fox3d.js stops; the
-   power icon's back), no particles or drifting light; the glass, with nothing blurred behind it, solid enough to read.
-   But it isn't stiff: what changes fades (0.2 s, in place: a panel, a dialog, a toast, the status, a hover's colors,
+   Minimize movement and retain essential progress indicators.
+   What changes fades (0.2 s, in place: a panel, a dialog, a toast, the status, a hover's colors,
    the phase's colors a little slower), a switch's knob and a choice's thumb go over (short, no bounce), and what says
    it's working keeps turning: the comet round the orb while connecting, and the spinners. Before the core first says
    (the very first start), as the system asks. */
@@ -1678,22 +1634,20 @@ body:has(.scrim.on, .modal.on, .overlay.on) .brand-btn { pointer-events: none; -
 .chip .k, .card .k { text-transform: none; letter-spacing: normal; font-size: 12px; font-weight: 450; }
 .chip .v, .card .v { margin-top: 2px; }
 #c-net .s, #c-proxy .v:not(.dim), .row .here, #loc-count { font-variant-numeric: tabular-nums; }
-.gauge .bar { stroke: var(--ink); filter: none; }
+.gauge .bar { stroke: var(--violet); filter: none; }
 .avatar, .badge { background: var(--hover); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-2); border-radius: 7px; }
 .mode-row { align-items: center; flex: none; }
 .ks, .seg { border-radius: 9px; background: #101010; box-shadow: inset 0 0 0 1px var(--line); }
 .ks { height: 44px; padding-inline: 12px; font-size: 13px; font-weight: 500; }
-.ks.on .ks-knob, .switch.on { background: #0070f3; box-shadow: none; }
+.ks.on .ks-knob, .switch.on { background: var(--switch-on); box-shadow: none; }
 .ks-knob::after, .switch::after { transition-duration: .16s; }
 .seg button { font-weight: 500; border-radius: 6px; padding: 8px 18px; transition: color .14s; }
-.seg[data-v] .thumb, #loc-sort[data-v] .thumb { border-radius: 6px; background: #292929; box-shadow: 0 0 0 1px var(--line-2); }
+.seg .thumb { border-radius: 6px; }
 .seg[data-v="0"] button:nth-of-type(1), .seg[data-v="1"] button:nth-of-type(2),
-.seg[data-v="2"] button:nth-of-type(3), .seg.small[data-v] button[aria-checked="true"],
-.seg.small[data-v="0"] button:nth-of-type(1), .seg.small[data-v="1"] button:nth-of-type(2),
-.seg.small[data-v="2"] button:nth-of-type(3) { color: var(--ink); }
+.seg[data-v="2"] button:nth-of-type(3) { color: var(--selection-ink); }
 .seg.disabled { cursor: wait; }
 input:not([type="checkbox"]) { background: #101010; box-shadow: inset 0 0 0 1px var(--line-2); }
-input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px #999, 0 0 0 2px #333; }
+input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px var(--violet), 0 0 0 2px var(--selection); }
 .search kbd { position: absolute; inset-inline-end: 10px; top: 50%; translate: 0 -50%; padding: 1px 6px; color: var(--ink-3);
   border-radius: 4px; border: 1px solid var(--line-2); font: 12px var(--mono); pointer-events: none; }
 [dir="rtl"] .search kbd { right: auto; left: 10px; }
@@ -1741,16 +1695,15 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px #999, 0 0 0 2px
     --ink: #171717; --ink-2: #444; --ink-3: #616161; --ink-4: #6b6b6b;
     --line: #e2e2e2; --line-2: #c3c3c3;
     --fox: #bc4b00; --fox-2: #c54b0d; --mint: #13753b; --sky: #0067c7;
-    --violet: #753ab5; --amber: #925300; --rose: #bf2633; --on-ink: #fff;
+    --route: #c5b5e3; --selection: #efe7ff; --selection-ink: #482888;
+    --selection-border: #af91e2; --switch-on: #6932c8;
+    --violet: #6030b6; --amber: #925300; --rose: #bf2633; --on-ink: #fff;
   }
-  :focus-visible { outline-color: #0068d6; }
   .ks, .seg, .wizard .code, .ver { background: var(--hover); }
-  .seg[data-v] .thumb, #loc-sort[data-v] .thumb, input:not([type="checkbox"]), .wizard .code .btn { background: #fff; }
-  input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px #0068d6, 0 0 0 2px #cce4ff; }
+  input:not([type="checkbox"]), .wizard .code .btn { background: #fff; }
   .gauge .track { stroke: var(--line); }
   .ks-knob, .switch { background: #909090; }
-  .orb, .btn.primary, .btn.done { background: #171717; color: white; }
-  .orb:hover, .btn.primary:hover { background: #333; }
+  .btn.done { background: var(--mint); color: white; }
   .row:hover, .chip:hover, .icon-btn:hover, .app-row:hover { background: var(--hover); }
   .row .tier.free, .tier.on { background: #e3f7e9; color: var(--mint); }
   :is(.row, #c-loc) .flag.fastest { background: #ffebdb; }

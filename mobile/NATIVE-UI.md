@@ -65,20 +65,19 @@ through `FoxholeModule.kt` today, straight to the Kotlin client after this.
    - Compose's foundation, with a few components of our own: pill button, switch, segmented control, card, sheet,
      dialog, and an inline pill.
    - Colors and sizes come from `style.css`'s Android look, which already has no blur.
-   - The orb's 3D fox is `fox3d.js` ported to OpenGL ES 2 (`ui/Fox.kt`, on a TextureView of its own): the same model
-     (`gui/fox-model.mjs` makes both's from the logo: here, `res/raw/fox.bin`), shaders and moods, so a change to one
-     goes in the other too. It looks toward a finger as the window's does the pointer.
-   - Reduce Motion (`src/motion.ts`, Settings) is the window's `<html data-motion="still">` (style.css, fox3d.js):
+   - The connection button uses the A3 vector from `assets/brand/foxhole-black.svg`. Run
+     `node gui/app-icons.mjs` followed by `node mobile/scripts/vectors.mjs` from the repository root.
+     A flat violet surface and the connection ring frame the same orange mark as the desktop app.
+   - Reduce Motion (`src/motion.ts`, Settings) is the window's `<html data-motion="still">` (style.css):
      `ui/Motion.kt` gives the screens' recomposer a duration scale of 0, so Compose's animations end at once; the
-     clock the endless ones are drawn from stands at 0; no fox (the power sign), embers, grain, ripples or shocks.
+     clock the endless ones are drawn from stands at 0; the logo remains visible.
      Something new that moves goes on the clock or a Compose animation, and leaves itself out while still, as they do.
      But it isn't stiff, as the window's still rules aren't: what comes and goes (a sheet, a dialog, the toast, a
      popover, the status) fades in place, and a switch's knob and a choice's thumb go over, by `keptTo` /
      `keptFloatAsState` (0.2 s, eased out, at Android's own speed) with `moved()` holding the movement at its end; the
      phase's colors glide in 0.5 s. What says it's working keeps turning on `rememberSpinClock()`, a clock of its own
      only while it's drawn (the comet round the orb while connecting, the spinners): idle, still draws no frame.
-   - The background and the orb's dial, ripples and embers are drawn on a Canvas, with the animations the window shows
-     on Android.
+   - The connection ring uses a Compose Canvas. Its progress indicator runs only while busy.
    - Fonts: TTF builds of Golos Text and Vazirmatn, since Android can't read the window's `.woff2`.
    - A script in `mobile/scripts/` converts `index.html`'s 43 icons and `gui/renderer/flags/`' 34 flags to vector
      drawables. Re-run it when they change.
@@ -201,7 +200,7 @@ How testing changes:
 - **Afterwards, in a commit of its own,** the desktop window drops what only phones and TVs used:
   - `PHONE`, `TV`, `IOS` and `STILL` in `app.js`
   - the `.phone`, `.android` and `.tv` rules in `style.css`
-  - the remote's code, and `fox3d.js`'s phone check
+  - the remote's code
 
   `i18n.test.mjs` then shows the words no one uses anymore.
 

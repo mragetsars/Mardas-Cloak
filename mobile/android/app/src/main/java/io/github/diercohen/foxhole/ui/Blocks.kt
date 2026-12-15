@@ -239,18 +239,10 @@ fun LinkPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
   )
 }
 
-/** The fox, floating (.fox-hero; no glow on Android, as the window there: style.css's filters are off). */
+/** Static A3 mark for sign-in and recovery. */
 @Composable
 fun FoxHero(size: Dp = 104.dp, modifier: Modifier = Modifier) {
-  val clock = LocalClock.current
-  Image(
-    painterResource(R.drawable.fox), null,
-    modifier.size(size).graphicsLayer {
-      val f = cycle(clock.value, 2.25f, alternate = true) { EaseInOut.transform(it) }
-      translationY = -9.dp.toPx() * f
-      rotationZ = -2f * f
-    },
-  )
+  Image(painterResource(R.drawable.fox), null, modifier.size(size))
 }
 
 /** The blocks rise in, one after another (.overlay.on .box > *): 70 ms apart, the sixth and on together. */

@@ -1,6 +1,6 @@
 // The website's window (docs/app/, made by gui/site-demo.mjs) in use, by itself: a pointer that isn't the visitor's goes
 // about it, looks at the Locations, connects in whole-system mode, reads the kill switch's note, goes to Proxy only,
-// disconnects, and starts over. The window answers as it does, from the stand-in core's states (site-core.js): the fox follows the pointer, and what it's
+// disconnects, and starts over. The window answers as it does, from the stand-in core's states (site-core.js): what the pointer is
 // over lights up as on a hover. Visitors can't touch it: the page (docs/index.html) makes it inert.
 // The page says when it's on screen ("play", "pause"), how small it's drawn ("scale"), and the latest release ("version").
 (() => {
@@ -77,7 +77,7 @@
   function play(on) {
     if (on === playing) return;
     playing = on;
-    window.dispatchEvent(new Event(on ? "focus" : "blur")); // the window's own: its backdrop and its fox hold still out of focus
+    window.dispatchEvent(new Event(on ? "focus" : "blur"));
     if (on) resume?.();
   }
 
