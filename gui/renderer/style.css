@@ -226,7 +226,7 @@ body.mac .titlebar { --left: 80px; --right: 0px; }
 .orb:active { background: #f56731; }
 body:is([data-phase="global"], [data-phase="on"]) .orb { background: var(--brand-tile); color: #fff; border-color: #714db6; }
 body:is([data-phase="global"], [data-phase="on"]) .orb:hover { background: #47268b; border-color: var(--violet); }
-.orb:disabled { opacity: .6; cursor: progress; }
+.orb[aria-disabled="true"] { opacity: .6; cursor: progress; }
 body[data-phase="busy"] .power { display: none; }
 body[data-phase="busy"] .orb::before { content: ""; width: 14px; height: 14px; border: 2px solid #aaa; border-top-color: #111;
   border-radius: 50%; animation: spin .8s linear infinite; }
@@ -260,7 +260,7 @@ body[data-phase="busy"] .orb::before { content: ""; width: 14px; height: 14px; b
   box-shadow: inset 0 0 0 1px var(--line-2); transition: background 0.4s, box-shadow 0.4s; }
 .ks-knob::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); transition: transform 0.5s var(--spring); }
-.ks.on .ks-knob { background: linear-gradient(135deg, var(--mint), var(--sky)); box-shadow: 0 0 16px -4px var(--mint); }
+.ks.on .ks-knob { background: var(--switch-on); box-shadow: none; }
 .ks.on .ks-knob::after { transform: translateX(calc(14px * var(--x))); }
 .ks.armed .i { color: var(--mint); }
 .ks.warn .i { color: var(--amber); }
@@ -428,18 +428,17 @@ input:focus { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px color
   transition: background 0.3s, box-shadow 0.35s, transform 0.4s var(--spring); }
 .row:hover { background: var(--hover); }
 .row.active { background: color-mix(in srgb, var(--selection) 55%, var(--surface)); box-shadow: inset 0 0 0 1px var(--selection-border); }
-.row.off { opacity: 0.42; }
-/* its server doesn't answer on this network (servercheck.ts): dimmed, still there to try */
-.row.blocked { opacity: 0.5; }
-.row.blocked:hover { opacity: 0.85; }
-.list .sep { height: 1px; margin: 8px 14px 10px; background: linear-gradient(90deg, transparent, rgba(201, 150, 255, 0.32) 22%, rgba(201, 150, 255, 0.32) 78%, transparent); }
+/* Keep actionable labels readable on both themes. Only the flag recedes. */
+.row:is(.off, .blocked) .flag { opacity: .58; }
+.row:is(.off, .blocked) .nm { color: var(--ink-2); }
+.list .sep { height: 1px; margin: 8px 10px 10px; background: var(--line); }
 
 .flag { position: relative; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; flex: none; background: #1c1628;
   box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14), 0 8px 18px -8px rgba(0, 0, 0, 0.95); transition: box-shadow 0.4s; }
 .flag img { width: 100%; height: 100%; display: block; object-fit: cover; transform: scale(1.04); filter: saturate(1.18) contrast(1.05); transition: transform 0.6s var(--out); }
 /* a small one in a line of text */
-.flag-i { width: 1.2em; height: 1.2em; margin-inline-end: 0.45em; vertical-align: -0.24em; border-radius: 50%; object-fit: cover;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28), 0 2px 8px rgba(0, 0, 0, 0.55); }
+.flag-i { width: 1.2em; height: .9em; margin-inline-end: .45em; vertical-align: -.1em; border-radius: 2px; object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line); }
 /* Relay: its purple, as Settings' Relay and its setup have it */
 .flag.relay { color: #fff; background: linear-gradient(135deg, #d9a0ff, #9b4dff 55%, #ff5ad8); }
 .flag.relay .i { width: 20px; height: 20px; stroke-width: 2.2; }
@@ -461,7 +460,7 @@ input:focus { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px color
 /* after the code: how quickly it answers here, or that it doesn't */
 .row .here { letter-spacing: 0.02em; unicode-bidi: isolate; } /* "NL · 124 ms" in a right-to-left line too */
 .row .here::before { content: "·"; margin: 0 5px; color: var(--ink-4); }
-.here.no { color: #ff8a99; }
+.here.no { color: var(--rose); }
 .here.wait { color: var(--ink-4); }
 /* it answers only through the user's bridge: "· via Bridge" (app.js bridgeTag), in Cloudflare's orange as the bridge's setup, its info mark after it, whose note
    (#bridge-tip) says why on hover; the Location card's line has it too */
@@ -473,16 +472,16 @@ input:focus { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px color
 #bridge-tip { --edge: rgba(243, 128, 32, 0.55); z-index: 60; max-width: min(290px, calc(100vw - 24px)); pointer-events: none;
   box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9), 0 0 30px -14px rgba(243, 128, 32, 0.8); }
 #bridge-tip > .words { padding: 7px 10px 8px; }
-#bridge-tip b { margin-bottom: 3px; color: #ffe2c4; }
+#bridge-tip b { margin-bottom: 3px; color: var(--fox); }
 #bridge-tip .words span { white-space: normal; font-size: 12px; font-weight: 500; line-height: 1.45; color: var(--ink-2); font-variant-numeric: normal; }
 #bridge-tip.above { transform-origin: var(--ax) 100%; }
 #bridge-tip.above .popover-arrow { top: auto; bottom: -9px; rotate: 180deg; }
 /* "Fastest here"'s pick, after its flag; then how quickly it answers, and when that was heard */
 .row .to { letter-spacing: 0.02em; }
-.row .to .flag-i { width: 1.1em; height: 1.1em; margin-inline-end: 0.35em; vertical-align: -0.2em; }
+.row .to .flag-i { margin-inline-end: .35em; }
 /* "Fox Knocks Hub"'s line, once where it comes out is known (app.js hubLine): words, not a code, on one line */
 .row .cd.exit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; }
-#c-loc .s.no { color: #ff8a99; }
+#c-loc .s.no { color: var(--rose); }
 .tiers { display: flex; align-items: center; gap: 4px; }
 .tier { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; }
 .tier.free, .tier.on { color: #79ffcf; background: rgba(46, 242, 176, 0.1); box-shadow: inset 0 0 0 1px rgba(46, 242, 176, 0.24); }
@@ -517,13 +516,13 @@ input:focus { background: rgba(0, 0, 0, 0.34); box-shadow: inset 0 0 0 1px color
 .btn:disabled { opacity: 0.55; pointer-events: none; }
 .btn.primary { color: var(--brand-ink); background: var(--brand-orange); box-shadow: none; }
 .btn.primary:hover { background: var(--brand-hover); }
-.btn.done { color: #03150f; background: linear-gradient(135deg, var(--mint), var(--sky)); box-shadow: 0 10px 28px -12px var(--mint); }
-.btn .spin, .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); border-top-color: #fff; animation: spin 0.8s linear infinite; }
+.btn.done { color: var(--on-ink); background: var(--mint); box-shadow: none; }
+.btn .spin, .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 24%, transparent); border-top-color: currentColor; animation: spin .8s linear infinite; }
 .switch { position: relative; flex: none; width: 50px; height: 30px; border: 0; border-radius: 999px; padding: 0;
   background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 0 1px var(--line-2); transition: background 0.4s, box-shadow 0.4s; }
 .switch::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); transition: transform 0.5s var(--spring); }
-.switch.on { background: linear-gradient(135deg, var(--mint), var(--sky)); box-shadow: 0 0 22px -4px var(--mint); }
+.switch.on { background: var(--switch-on); box-shadow: none; }
 .switch.on::after { transform: translateX(calc(20px * var(--x))); }
 
 /* ── Sheets (right side panels) ───────────────────────────────────────────────────────────── */
@@ -540,7 +539,7 @@ body[data-logs-over] #sheet-logs { z-index: 86; }
   background: linear-gradient(160deg, rgba(34, 27, 50, 0.86), rgba(16, 13, 26, 0.9));
   box-shadow: -30px 0 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   transform: translateX(calc(100% + 40px)) scale(0.98); opacity: 0; visibility: hidden;
-  transition: transform 0.65s var(--out), opacity 0.45s, visibility 0s 0.65s; }
+  transition: transform .18s var(--out), opacity .16s, visibility 0s .18s; }
 .sheet.wide { width: min(760px, calc(100% - 28px)); }
 .sheet.on { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
 .sheet > header { display: flex; align-items: center; gap: 14px; padding: 22px 22px 18px; border-bottom: 1px solid var(--line); }
@@ -635,14 +634,14 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 .rule .m.app .app-ico { margin-inline-end: 8px; vertical-align: -4px; }
 .chip-btn:hover { background: rgba(255, 255, 255, 0.1); color: var(--ink); transform: translateY(-1px); }
 /* Smart: a country's sites direct (none, Iran's or Russia's), and save data with Iran's */
-.smart { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; padding: 14px 16px; border-radius: 18px;
-  background: linear-gradient(135deg, rgba(255, 194, 71, 0.1), rgba(255, 122, 26, 0.06)); box-shadow: inset 0 0 0 1px rgba(255, 194, 71, 0.2), 0 16px 40px -26px var(--amber); }
+.smart { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; padding: 14px 16px;
+  border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .smart .row-line { gap: 14px; }
 .smart .row-line > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--ink-3); }
 .smart b { color: var(--ink); font-size: 13.5px; }
 .smart .dot { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--amber); background: rgba(255, 194, 71, 0.12); }
 .smart .lead { flex: none; display: grid; }
-.smart .lead > * { animation: pop 0.5s var(--spring); }
+.smart .lead > * { width: 32px; height: 24px; border-radius: 5px; box-shadow: 0 0 0 1px var(--line); }
 .smart [data-tone="warn"] { color: var(--amber); }
 /* The picker fills the card below its description. */
 .smart .seg { display: grid; align-self: stretch; margin-top: -4px; }
@@ -653,7 +652,7 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 .shield-info { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 16px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2);
   background: rgba(255, 255, 255, 0.035); box-shadow: inset 0 0 0 1px var(--line); }
 .shield-info .i { flex: none; width: 20px; height: 20px; margin-top: 1px; color: var(--mint); }
-.shield-lists { display: flex; flex-direction: column; border-radius: 18px; background: rgba(255, 255, 255, 0.025); box-shadow: inset 0 0 0 1px var(--line); }
+.shield-lists { display: flex; flex-direction: column; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .shield-row { gap: 14px; padding: 11px 14px; }
 .shield-row + .shield-row { border-top: 1px solid var(--line); }
 .shield-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--ink-3); }
@@ -771,12 +770,12 @@ code { padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.0
 
 .modal { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; }
 #notice-modal, #wifi-modal, #take-modal, #wizard, #tvwait-modal, #reports-modal { z-index: 80; } /* above the sign-in screens (.overlay): an account signed in to again from there, a relay imported or set up before signing in */
-.modal .box { width: min(420px, calc(100% - 40px)); padding: 30px 28px 24px; text-align: center; display: flex; flex-direction: column; gap: 14px;
-  background: linear-gradient(160deg, rgba(38, 30, 56, 0.9), rgba(17, 14, 28, 0.94));
-  opacity: 0; transform: translateY(24px) scale(0.92); transition: transform 0.6s var(--spring), opacity 0.35s; }
+.modal .box { width: min(420px, calc(100% - 40px)); padding: 24px; text-align: center; display: flex; flex-direction: column; gap: 14px;
+  background: var(--panel); border-radius: var(--r-lg); box-shadow: 0 12px 40px rgb(0 0 0 / 24%), 0 0 0 1px var(--line);
+  opacity: 0; transform: translateY(6px); transition: transform .18s var(--out), opacity .14s; }
 .modal.on { pointer-events: auto; }
 .modal.on .box { opacity: 1; transform: none; }
-.modal h2 { font-size: 20px; font-weight: 760; }
+.modal h2 { font-weight: 600; font-size: 19px; line-height: 1.35; }
 .modal p { font-size: 13.5px; color: var(--ink-2); line-height: 1.55; }
 .modal input { text-align: center; font-size: 18px; letter-spacing: 0.2em; height: 48px; }
 .modal input:placeholder-shown { font-size: 15px; letter-spacing: normal; }
@@ -972,11 +971,10 @@ button.pic:hover { box-shadow: inset 0 0 0 1px var(--line-2), 0 14px 34px -18px 
 .post-row .chev { flex: none; color: var(--ink-3); transition: transform 0.4s var(--spring), color 0.3s; }
 .post-row:hover .chev { transform: translateX(calc(3px * var(--x))); color: var(--ink); }
 #manual-modal code { overflow-wrap: anywhere; }
-.lock-orb { width: 66px; height: 66px; margin: 0 auto 2px; border-radius: 22px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, var(--amber), var(--fox) 55%, var(--fox-2));
-  box-shadow: 0 18px 44px -12px var(--fox), inset 0 1px 0 rgba(255, 255, 255, 0.45); animation: glowPulse 2.6s ease-in-out infinite; }
-.lock-orb .i { width: 28px; height: 28px; stroke-width: 2; }
-.lock-orb.relay { background: linear-gradient(135deg, #e6b3ff, #b76bff 55%, #ff6bd6); box-shadow: 0 18px 44px -12px #b76bff, inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.lock-orb { width: 46px; height: 46px; flex: none; margin: 0 auto; border-radius: 12px; display: grid; place-items: center;
+  background: var(--selection); color: var(--selection-ink); }
+.lock-orb .i { width: 22px; height: 22px; stroke-width: 1.75; }
+.lock-orb.relay { color: var(--violet); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 .cert-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; }
 #cert-state.ok { color: #79ffcf; }
 #cert-state.warn { color: var(--amber); }
@@ -1149,13 +1147,13 @@ svg.brand { width: 18px; height: 18px; flex: none; } /* not the title bar's .bra
 .what-sent .no .ico { color: var(--rose); background: color-mix(in srgb, var(--rose) 16%, transparent); }
 #reports-modal .more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; font-size: 12px; color: var(--ink-3); }
 #reports-more { align-self: flex-start; margin: 6px 0 0; font-size: 12px; }
-#notice-modal.relay .lock-orb { background: linear-gradient(135deg, #e6b3ff, #b76bff 55%, #ff6bd6); box-shadow: 0 18px 44px -12px #b76bff, inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+#notice-modal.relay .lock-orb { color: var(--violet); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 #wizard.relay .steps li::before { background: linear-gradient(135deg, #b76bff, #ff6bd6); box-shadow: 0 6px 16px -6px #b76bff; }
 #wizard.bridge .steps li::before { background: linear-gradient(135deg, #f38020, #faae40); box-shadow: 0 6px 16px -6px #f38020; }
 body[data-relay] #g-ring stop:first-child { stop-color: #b76bff; }
 body[data-relay] #g-ring stop:last-child { stop-color: #ff6bd6; }
 /* Connect with no internet: an amber Wi-Fi struck through, the wait beside its spinner, the way past a wrong look */
-#offline-modal .lock-orb { background: linear-gradient(135deg, #ffe08a, var(--amber) 48%, #ff9f1a); box-shadow: 0 18px 44px -12px var(--amber), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+#offline-modal .lock-orb { color: var(--amber); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 #offline-modal .waiting { align-self: center; justify-content: center; margin: 0; text-align: start; }
 #offline-modal .waiting .spin { flex: none; border-top-color: var(--amber); }
 #offline-modal .links { margin-top: 0; }
@@ -1174,21 +1172,21 @@ body[data-relay] #g-ring stop:last-child { stop-color: #ff6bd6; }
 .relay-steps li[data-tone="wait"] .mark::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-4); }
 #relaytest-modal .relay-steps { align-self: stretch; padding: 12px 14px; border-radius: var(--r-md); background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line); }
 #relaytest-modal[data-tone="ok"] .lock-orb { box-shadow: 0 18px 44px -12px var(--mint), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
-#relaytest-modal[data-tone="warn"] .lock-orb { background: linear-gradient(135deg, #ffe08a, var(--amber) 48%, #ff9f1a); }
-#relaytest-modal[data-tone="error"] .lock-orb { background: linear-gradient(135deg, #ff8a9b, var(--rose) 48%, #d9364a); }
+#relaytest-modal[data-tone="warn"] .lock-orb { color: var(--amber); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
+#relaytest-modal[data-tone="error"] .lock-orb { color: var(--rose); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 #relaytest-modal[data-tone="busy"] .lock-orb .i { animation: relay-pulse 1.6s ease-in-out infinite; }
 @keyframes relay-pulse { 50% { opacity: 0.45; transform: scale(0.9); } }
 #relaytest-modal .actions { flex-wrap: wrap; }
 #relaytest-from:empty, #relaytest-text:empty { display: none; }
 
 /* A bridge's Worker to update now (app.js renderBridgeUpdate), in Cloudflare's orange; its new code in, in mint */
-.lock-orb.cf { background: linear-gradient(135deg, #ffd9a0, #faae40 40%, #f38020); box-shadow: 0 18px 44px -12px #f38020, inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.lock-orb.cf { color: var(--fox); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 #bridgeup-modal .box { width: min(460px, calc(100% - 40px)); max-height: calc(100dvh - var(--caption) - 32px); overflow-y: auto; }
 #bridgeup-modal .box > * { flex: none; }
 #bridgeup-modal .actions { flex-wrap: wrap; } /* one under the other where a language's words are long */
 #bridgeup-modal .actions .btn { flex: 1 1 auto; padding-inline: 14px; white-space: nowrap; }
 #bridgeup-note { margin-top: -4px; }
-#bridgeup-modal.done .lock-orb { background: linear-gradient(135deg, #c9ffe9, var(--mint) 55%, #18b98a); box-shadow: 0 18px 44px -12px var(--mint), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+#bridgeup-modal.done .lock-orb { color: var(--mint); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 .bridgeup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .bridgeup-list li { display: flex; align-items: center; gap: 10px; padding: 9px 10px 9px 12px; border-radius: 12px; background: rgba(243, 128, 32, 0.1); box-shadow: inset 0 0 0 1px rgba(243, 128, 32, 0.28); }
 .bridgeup-list .brand { flex: none; width: 18px; height: 18px; }
@@ -1337,7 +1335,7 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
   .locations { position: fixed; z-index: 50; top: calc(var(--caption) + 8px); right: 14px; bottom: 14px; width: min(420px, calc(100% - 28px)); animation: none;
     background: linear-gradient(160deg, rgba(34, 27, 50, 0.86), rgba(16, 13, 26, 0.9));
     box-shadow: -30px 0 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-    transform: translateX(calc(100% + 40px)) scale(0.98); opacity: 0; visibility: hidden; transition: transform 0.65s var(--out), opacity 0.45s, visibility 0s 0.65s; }
+    transform: translateX(calc(100% + 40px)) scale(0.98); opacity: 0; visibility: hidden; transition: transform .18s var(--out), opacity .16s, visibility 0s .18s; }
   .locations.on { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
   [dir="rtl"] .locations { right: auto; left: 14px; transform: translateX(calc(-100% - 40px)) scale(0.98);
     box-shadow: 30px 0 90px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
@@ -1391,7 +1389,7 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
   .locations { position: fixed; z-index: 50; left: 0; right: 0; bottom: 0; height: calc(100% - var(--caption));
     padding: 18px 8px 10px; border-radius: 26px 26px 0 0; animation: none;
     background: linear-gradient(160deg, rgba(34, 27, 50, 0.86), rgba(16, 13, 26, 0.9));
-    transform: translateY(calc(100% + 40px)); opacity: 0; visibility: hidden; transition: transform 0.65s var(--out), opacity 0.45s, visibility 0s 0.65s; }
+    transform: translateY(calc(100% + 40px)); opacity: 0; visibility: hidden; transition: transform .18s var(--out), opacity .16s, visibility 0s .18s; }
   .locations.on { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; }
   .loc-head { align-items: center; gap: 10px; }
   .loc-here { margin-inline-start: auto; }
@@ -1535,10 +1533,10 @@ body[data-signin] :is(#relaytest-modal, #trust-modal, #bridgeup-modal) { z-index
 .phone-hint > .i { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--fox); }
 /* a relay sent from here: in the relay's purple */
 .relay-send .tv-net > .i { color: #d9a0ff; }
-.relay-send .lock-orb { background: linear-gradient(135deg, #e6b3ff, #b76bff 55%, #ff6bd6); box-shadow: 0 18px 44px -12px #b76bff, inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.relay-send .lock-orb { color: var(--violet); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 /* a bridge sent from here, or the way past Mozilla blocked or refusing the country: in Cloudflare's orange */
 .bridge-send .tv-net > .i { color: #faae40; }
-:is(.bridge-send, #blocked-modal) .lock-orb { background: linear-gradient(135deg, #ffd29a, #f38020 55%, #faae40); box-shadow: 0 18px 44px -12px #f38020, inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+:is(.bridge-send, #blocked-modal) .lock-orb { color: var(--fox); background: color-mix(in srgb, currentColor 10%, var(--panel)); }
 #tvsend-relay.on, #relay-on.on { background: linear-gradient(135deg, #b76bff, #ff6bd6); }
 #tvsend-relay-wrap { text-align: start; }
 #tvsend-relay-wrap .label .i { color: #d9a0ff; }
@@ -1639,8 +1637,7 @@ body:has(.scrim.on, .modal.on, .overlay.on) .brand-btn { pointer-events: none; -
 .mode-row { align-items: center; flex: none; }
 .ks, .seg { border-radius: 9px; background: #101010; box-shadow: inset 0 0 0 1px var(--line); }
 .ks { height: 44px; padding-inline: 12px; font-size: 13px; font-weight: 500; }
-.ks.on .ks-knob, .switch.on { background: var(--switch-on); box-shadow: none; }
-.ks-knob::after, .switch::after { transition-duration: .16s; }
+.ks-knob::after, .switch::after { transition-duration: .16s; box-shadow: 0 1px 3px rgb(0 0 0 / 23%); }
 .seg button { font-weight: 500; border-radius: 6px; padding: 8px 18px; transition: color .14s; }
 .seg .thumb { border-radius: 6px; }
 .seg[data-v="0"] button:nth-of-type(1), .seg[data-v="1"] button:nth-of-type(2),
@@ -1654,10 +1651,43 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px var(--violet), 
 .search:focus-within kbd, .search:has(input:not(:placeholder-shown)) kbd { display: none; }
 .loc-head h2, .sheet h2 { font-size: 18px; font-weight: 580; }
 .list { mask-image: none; }
+.list:focus-within { scroll-padding-block: 6px; }
+.list .row:focus-visible { outline-offset: -2px; }
+.list[aria-busy="true"] .row[data-code] { cursor: progress; }
+#search { padding-inline: 40px; }
+#clear-search { display: grid; place-items: center; position: absolute; inset-inline-end: 6px; top: 50%; translate: 0 -50%;
+  width: 30px; height: 30px; padding: 0; border: 0; background: transparent; border-radius: 6px; }
+#clear-search:hover { background: var(--hover); }
+#clear-search .i { position: static; translate: none; color: var(--ink-2); }
+#clear-search[hidden] { display: none; }
+:is(.sheet, .modal, .overlay) button.link:not(.card) { min-height: 26px; border-radius: 6px; color: var(--ink-2); background: var(--surface); }
+:is(.sheet, .modal, .overlay) button.link:not(.card):hover { background: var(--hover); color: var(--ink); }
+#logout-modal .lock-orb { color: var(--rose); background: color-mix(in srgb, var(--rose) 12%, var(--panel)); }
+#logout-ok { color: #fff; background: #b51d2d; }
+#logout-ok:hover { background: #991824; }
+.modal .actions { flex-wrap: wrap; }
+.modal .actions > .btn { max-width: 100%; height: auto; min-height: 42px; white-space: normal; overflow-wrap: anywhere; }
+.tv-code { color: var(--ink); text-shadow: none; }
+.site-row .bar { background: var(--line); }
+.site-row .bar i { background: var(--violet); }
+:root body :is(.modal, .sheet, .overlay) :is(button, summary, a):focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .row { grid-template-columns: 30px minmax(0, 1fr) auto 10px; border-radius: 7px; padding: 10px;
   transition: background-color .12s; content-visibility: auto; contain-intrinsic-block-size: auto 38px; }
-.row .cd { letter-spacing: normal; }
-.row .here { font-family: Vazirmatn, Golos, var(--mono); }
+.row .cd { letter-spacing: normal; overflow-wrap: anywhere; }
+.row .here.ok { white-space: nowrap; }
+.row.fastest > span:nth-child(2) { grid-column: 2 / 4; }
+.row.fastest .tiers { display: none; }
+@media (min-width: 1000px) and (max-width: 1100px), (max-width: 400px) {
+  .row { column-gap: 8px; padding-inline: 7px; }
+  .row .nm { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+  .row .tiers { flex-direction: column; gap: 1px; }
+}
+@media (min-width: 1000px) and (max-width: 1130px) {
+  .mode-row { column-gap: 8px; }
+  .mode-row .mode button { padding-inline: 9px; gap: 6px; }
+  .mode-row .ks { padding-inline: 10px; gap: 7px; }
+}
+.row .here { font-family: Vazirmatn, Golos, var(--mono); letter-spacing: normal; }
 .row .flag { width: 28px; height: 21px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
 .row .flag:is(.fastest, .relay, .hub) { height: 28px; border-radius: 7px; }
 :is(.row, #c-loc) .flag.fastest { color: var(--fox); background: #2d1b0e; }
@@ -1668,7 +1698,11 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px var(--violet), 
 :root body :is(.sheet, .modal .box, .locations, .overlay, .toast, .popover) { background: var(--panel); }
 :root body :is(.overlay, .scrim) { background: rgb(0 0 0 / 80%); }
 :root body .overlay.on { background: #000; }
-:root body :is(.sheet, .modal .box, .locations, .popover, .toast) { transition-duration: .18s; }
+:root body :is(.modal .box, .popover, .toast) { transition-duration: .18s; }
+/* Make an opened sheet focusable in the same frame and a closing one inert. */
+:root[data-motion="still"] :is(.sheet, .locations, .overlay) { transition-property: opacity !important; }
+.sheet:not(.on) { interactivity: inert; }
+.toast:not(.on) { visibility: hidden; }
 .toast { border: 1px solid var(--line-2); border-radius: 9px; }
 .toast, .lock-orb, .fox-hero, .pill.update { box-shadow: none; filter: none; animation: none; }
 .pill.update::before, .pill.update::after { content: none; }
@@ -1702,8 +1736,9 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px var(--violet), 
   .ks, .seg, .wizard .code, .ver { background: var(--hover); }
   input:not([type="checkbox"]), .wizard .code .btn { background: #fff; }
   .gauge .track { stroke: var(--line); }
-  .ks-knob, .switch { background: #909090; }
-  .btn.done { background: var(--mint); color: white; }
+  .ks-knob, .switch { background: #838383; }
+  .btn:not(.primary, .done, .cf, .relay) { background: var(--surface); }
+  .btn:not(.primary, .done, .cf, .relay):hover { background: var(--hover); }
   .row:hover, .chip:hover, .icon-btn:hover, .app-row:hover { background: var(--hover); }
   .row .tier.free, .tier.on { background: #e3f7e9; color: var(--mint); }
   :is(.row, #c-loc) .flag.fastest { background: #ffebdb; }
@@ -1712,7 +1747,7 @@ input:not([type="checkbox"]):focus { box-shadow: inset 0 0 0 1px var(--violet), 
   .via.direct, .bridge-zone .label .i { color: var(--amber); }
   .tier.relay, .relay-zone .label .i, .accounts-zone .label .i { color: var(--violet); }
   :root body .overlay.on { background: var(--bg); }
-  :root body .scrim { background: rgb(0 0 0 / 28%); }
+  :root body :is(.scrim, .modal.backdrop) { background: rgb(0 0 0 / 28%); }
   :root body :is(.sheet, .modal .box, .toast, .popover) {
     box-shadow: 0 8px 32px rgb(0 0 0 / 12%), 0 0 0 1px var(--line);
   }

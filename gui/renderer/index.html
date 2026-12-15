@@ -10,6 +10,7 @@
 <script src="fa.js" defer></script>
 <script src="ru.js" defer></script>
 <script src="app.js" defer></script>
+<script src="layers.js" defer></script>
 </head>
 <body data-phase="off">
 
@@ -193,8 +194,8 @@
   </section>
 
   <aside class="locations glass" id="sheet-locations">
-    <div class="loc-head"><h2>Locations<span class="tier new" data-badge="locations" hidden></span></h2><span class="loc-here"><span id="loc-count"></span><button class="icon-btn" type="button" id="loc-check" title="Check which locations work on this network" aria-label="Check which locations work on this network" hidden><i class="wave" aria-hidden="true"></i><svg class="i"><use href="#i-refresh"/></svg></button></span><button class="icon-btn close" data-close title="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
-    <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="search" dir="auto" placeholder="Search countries" aria-label="Search countries" aria-keyshortcuts="/" spellcheck="false" autocomplete="off"><kbd aria-hidden="true">/</kbd></label>
+    <div class="loc-head"><h2>Locations<span class="tier new" data-badge="locations" hidden></span></h2><span class="loc-here"><span id="loc-count"></span><button class="icon-btn" type="button" id="loc-check" title="Check which locations work on this network" aria-label="Check which locations work on this network" hidden><i class="wave" aria-hidden="true"></i><svg class="i"><use href="#i-refresh"/></svg></button></span><button class="icon-btn close" aria-label="Close" data-close title="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="search" aria-controls="list" dir="auto" placeholder="Search countries" aria-label="Search countries" aria-keyshortcuts="/" spellcheck="false" autocomplete="off"><kbd aria-hidden="true">/</kbd><button id="clear-search" type="button" aria-label="Clear search" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <!-- how they're listed (controller.js setSort): Firefox's way, by name, or the quickest here first -->
     <div class="seg small three" id="loc-sort" role="radiogroup" aria-label="Sort locations" data-v="2"><span class="thumb"></span><button type="button" role="radio" data-sort="free" title="Free locations first, then paid, each by name">Free first</button><button type="button" role="radio" data-sort="name" title="All locations by name">A–Z</button><button type="button" role="radio" data-sort="speed" title="Those that work on this network first, the quickest first">Fastest</button></div>
     <div class="list" id="list"></div>
@@ -206,7 +207,7 @@
 <div class="scrim" id="scrim"></div>
 
 <section class="sheet glass" id="sheet-split" aria-label="Split tunneling">
-  <header><span class="badge"><svg class="i"><use href="#i-split"/></svg></span><div><h2>Split tunneling</h2><p id="split-what">Choose which sites and apps use the VPN and which go direct.</p></div><button class="icon-btn close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <header><span class="badge"><svg class="i"><use href="#i-split"/></svg></span><div><h2>Split tunneling</h2><p id="split-what">Choose which sites and apps use the VPN and which go direct.</p></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="scroll">
     <div class="group">
       <div class="row-line">
@@ -250,7 +251,7 @@
 
 <!-- Shield (blocker.ts): block lists, laid out as Windscribe's R.O.B.E.R.T., YouTube's ads, and the user's own rules -->
 <section class="sheet glass" id="sheet-shield" aria-label="Shield">
-  <header><span class="badge"><svg class="i"><use href="#i-shield"/></svg></span><div><h2>Shield</h2><p>Blocks ads, trackers, malware and more before they load.</p></div><button class="icon-btn close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <header><span class="badge"><svg class="i"><use href="#i-shield"/></svg></span><div><h2>Shield</h2><p>Blocks ads, trackers, malware and more before they load.</p></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="scroll">
     <div class="group">
       <div class="shield-info"><svg class="i"><use href="#i-shield"/></svg><p id="shield-info"></p></div>
@@ -280,7 +281,7 @@
 </section>
 
 <section class="sheet glass" id="sheet-settings" aria-label="Settings">
-  <header><span class="badge"><svg class="i"><use href="#i-sliders"/></svg></span><div><h2>Settings</h2><p>The proxy, sharing it, and your account.</p></div><button class="icon-btn close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <header><span class="badge"><svg class="i"><use href="#i-sliders"/></svg></span><div><h2>Settings</h2><p>The proxy, sharing it, and your account.</p></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="scroll">
     <div class="group" id="lang-group">
       <div class="label"><svg class="i"><use href="#i-globe"/></svg>Language</div>
@@ -422,14 +423,14 @@
 
 <!-- Settings → News: every post there is for this device, the newest first (app.js drawPosts); one opens in its dialog -->
 <section class="sheet glass" id="sheet-news" aria-label="News">
-  <header><span class="badge"><svg class="i"><use href="#i-news"/></svg></span><div><h2>News</h2><p>From Foxhole's developer, the newest first.</p></div><button class="icon-btn close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <header><span class="badge"><svg class="i"><use href="#i-news"/></svg></span><div><h2>News</h2><p>From Foxhole's developer, the newest first.</p></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="scroll">
     <div class="group"><div class="posts" id="posts"></div></div>
   </div>
 </section>
 
 <section class="sheet glass" id="sheet-data" aria-label="Data">
-  <header><span class="badge"><svg class="i"><use href="#i-chart"/></svg></span><div><h2>Data</h2><p>This month's VPN data, and the sites that spend it.</p></div><button class="icon-btn close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <header><span class="badge"><svg class="i"><use href="#i-chart"/></svg></span><div><h2>Data</h2><p>This month's VPN data, and the sites that spend it.</p></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="scroll">
     <div class="group">
       <div class="data-left" id="data-left"></div>
@@ -457,7 +458,7 @@
 </section>
 
 <section class="sheet glass wide" id="sheet-logs" aria-label="Logs">
-  <header><span class="badge"><svg class="i"><use href="#i-terminal"/></svg></span><div><h2>Logs</h2><p id="logs-count">Proxy failures and tun2socks output, live.</p></div><button class="btn" id="copy-logs"><svg class="i"><use href="#i-copy"/></svg>Copy all</button><button class="icon-btn close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <header><span class="badge"><svg class="i"><use href="#i-terminal"/></svg></span><div><h2>Logs</h2><p id="logs-count">Proxy failures and tun2socks output, live.</p></div><button class="btn" id="copy-logs"><svg class="i"><use href="#i-copy"/></svg>Copy all</button><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="logs" id="logs"></div>
 </section>
 
@@ -592,7 +593,7 @@
     <div class="lock-orb"><svg class="i"><use href="#i-up"/></svg></div>
     <h2 id="notes-title"></h2>
     <div class="notes" id="notes-body" tabindex="0"></div>
-    <p class="fine notes-tg" data-t>Foxhole's news on Telegram: <span class="link" data-open="telegram">Fox Knocks</span></p>
+    <p class="fine notes-tg" data-t>Foxhole's news on Telegram: <button type="button" class="link" data-open="telegram">Fox Knocks</button></p>
     <div class="actions">
       <button class="btn" type="button" id="notes-later">Later</button>
       <button class="btn primary" type="button" id="notes-update"></button>
@@ -618,7 +619,7 @@
     <div class="lock-orb"><svg class="i"><use href="#i-user"/></svg></div>
     <h2>Add a Mozilla account</h2>
     <div class="choices" id="add-choices"></div>
-    <span class="link fine" id="add-later">Cancel</span>
+    <button type="button" class="link fine" id="add-later">Cancel</button>
   </div>
 </div>
 
@@ -627,7 +628,7 @@
   <div class="box glass picker">
     <header>
       <div><h2 id="apps-title">Pick an app</h2><p id="apps-count"></p></div>
-      <button class="icon-btn close" id="apps-close" title="Close"><svg class="i"><use href="#i-close"/></svg></button>
+      <button class="icon-btn close" aria-label="Close" id="apps-close" title="Close"><svg class="i"><use href="#i-close"/></svg></button>
     </header>
     <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="apps-search" dir="auto" type="search" placeholder="Search apps" spellcheck="false" autocomplete="off" enterkeyhint="go" aria-controls="apps-list"></label>
     <div class="app-list" id="apps-list" role="listbox" aria-labelledby="apps-title"></div>
@@ -728,7 +729,7 @@
       <button class="btn" type="button" id="offline-cancel">Cancel</button>
       <button class="btn primary" type="button" id="offline-retry"><svg class="i"><use href="#i-refresh"/></svg><span>Try again</span></button>
     </div>
-    <div class="links"><span class="link fine" id="offline-anyway">Connect anyway</span><button class="link fine" type="button" data-logs>See logs</button></div>
+    <div class="links"><button type="button" class="link fine" id="offline-anyway">Connect anyway</button><button class="link fine" type="button" data-logs>See logs</button></div>
   </div>
 </div>
 
@@ -752,7 +753,7 @@
   <div class="box glass wide">
     <h2 id="tvwait-title">Sign in from another device</h2>
     <div id="tvwait-body"></div>
-    <span class="link fine" id="tvwait-close">Cancel</span>
+    <button type="button" class="link fine" id="tvwait-close">Cancel</button>
   </div>
 </div>
 
@@ -762,7 +763,7 @@
   <div class="box glass">
     <h2 id="phone-title">Foxhole on your phone</h2>
     <div id="phone-body"></div>
-    <span class="link fine" id="phone-close">Close</span>
+    <button type="button" class="link fine" id="phone-close">Close</button>
   </div>
 </div>
 
@@ -790,7 +791,7 @@
     </form>
     <button class="btn" type="button" id="tvsend-scan" hidden><svg class="i"><use href="#i-camera"/></svg>Scan the QR code</button>
     <div class="note" id="tvsend-note"></div>
-    <span class="link fine" id="tvsend-close">Close</span>
+    <button type="button" class="link fine" id="tvsend-close">Close</button>
   </div>
 </div>
 
@@ -800,7 +801,7 @@
     <div class="lock-orb"><svg class="i"><use href="#i-share"/></svg></div>
     <h2>Share Foxhole</h2>
     <div id="give-body"></div>
-    <span class="link fine" id="give-close">Close</span>
+    <button type="button" class="link fine" id="give-close">Close</button>
   </div>
 </div>
 
@@ -860,7 +861,7 @@
       <button class="btn" type="button" id="count-pause">Till Foxhole restarts</button>
       <button class="btn primary" type="button" id="count-off">Always</button>
     </div>
-    <span class="link fine" id="count-cancel">Keep it on</span>
+    <button type="button" class="link fine" id="count-cancel">Keep it on</button>
   </div>
 </div>
 
@@ -875,7 +876,7 @@
       <button class="btn" type="button" id="manual-show">Show in folder</button>
       <button class="btn primary" type="button" id="manual-install">Quit & install</button>
     </div>
-    <div class="links"><span class="link fine" id="manual-later">Later</span><button class="link fine" type="button" data-logs>See logs</button></div>
+    <div class="links"><button type="button" class="link fine" id="manual-later">Later</button><button class="link fine" type="button" data-logs>See logs</button></div>
   </div>
 </div>
 

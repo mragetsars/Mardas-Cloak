@@ -36,7 +36,11 @@ app.whenReady().then(async () => {
   const demo = readFileSync(join(dir, "../docs/app/site-core.js"), "utf8");
   const state = JSON.parse(demo.match(/const STATES = (.*);/)[1]).global;
   state.settings.lang = "fa";
-  ipcMain.handle("act", (_, name) => name === "state" ? state : null);
+  const actions = [];
+  ipcMain.handle("act", (_, name) => {
+    actions.push(name);
+    return name === "state" ? state : null;
+  });
   const win32 = process.platform === "win32";
   let win, loaded = false;
   const panel = createPanel({ width: 1120, height: 740, show: false, autoHideMenuBar: true },
@@ -89,6 +93,45 @@ app.whenReady().then(async () => {
       console.log(mode, result.width, "OK");
     }
   }
+  // State changes in place, without a network or an actual VPN connection.
+  await read(`(() => {
+    const row = document.querySelector('#list [data-code="NL"]');
+    row.focus();
+    window.testRow = row;
+    window.testFlag = document.querySelector('#list [data-code="US"] .flag');
+  })()`);
+  const updated = structuredClone(state);
+  updated.countries.find((c) => c.code === "NL").here = { s: "ok", ms: 313 };
+  updated.busy = true;
+  updated.connecting = "NL";
+  panel.contents.send("state", updated);
+  await wait(100);
+  assert.deepEqual(await read(`(() => {
+    const row = document.querySelector('#list [data-code="NL"]');
+    const mode = document.querySelector('#mode [aria-pressed="false"]');
+    mode.click();
+    row.click();
+    document.getElementById("ks").click();
+    return [document.activeElement === row, testRow === row, row.textContent.includes("313"),
+      testFlag === document.querySelector('#list [data-code="US"] .flag'),
+      mode.getAttribute("aria-disabled"), document.getElementById("orb").getAttribute("aria-disabled")];
+  })()`), [true, true, true, true, "true", "false"]);
+  panel.contents.send("state", state);
+  await wait(100);
+  assert.ok(!actions.some((name) => ["connect", "toggleGlobal", "setKillSwitch"].includes(name)));
+  assert.deepEqual(await read(`(() => {
+    const search = document.getElementById("search");
+    search.focus();
+    search.value = "NL";
+    search.dispatchEvent(new Event("input"));
+    search.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const first = document.activeElement.dataset.code;
+    document.getElementById("clear-search").click();
+    const group = document.getElementById("loc-sort");
+    return [first, document.activeElement === search, search.value,
+      [...group.querySelectorAll("button")].filter((b) => b.tabIndex === 0).length];
+  })()`), ["NL", true, "", 1]);
+  console.log("Live list, keyboard search and busy controls OK");
   if (win32) {
     panel.rest();
     await wait(16500);
@@ -97,10 +140,36 @@ app.whenReady().then(async () => {
     loaded = false;
     panel.mount();
   }
-  panel.run('document.getElementById("open-settings").click()');
+  panel.run('document.getElementById("open-settings").focus(); document.getElementById("open-settings").click()');
   while (!loaded) await wait(50);
   await wait(350);
   assert.ok(await read('document.querySelector("#sheet-settings.on")?.getBoundingClientRect().top >= 56'));
-  console.log("Settings opened and native caption area clear");
+  const focused = () => read('document.activeElement.id || document.activeElement.closest(".sheet, .modal")?.id');
+  const key = (key, shiftKey = false) => read(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
+    { key: ${JSON.stringify(key)}, shiftKey: ${shiftKey}, bubbles: true, cancelable: true }))`);
+  assert.equal(await focused(), "sheet-settings");
+  await read('document.getElementById("logout-modal").classList.add("on")');
+  assert.equal(await focused(), "logout-cancel");
+  await key("Tab", true);
+  assert.equal(await focused(), "logout-ok");
+  await key("Tab");
+  assert.equal(await focused(), "logout-cancel");
+  await key("/");
+  assert.equal(await focused(), "logout-cancel");
+  await key("Escape");
+  assert.equal(await focused(), "sheet-settings");
+  await key("Escape");
+  assert.equal(await focused(), "open-settings");
+  console.log("Caption clear, nested modal focus and Escape OK");
+  await read('document.getElementById("c-shield").click()');
+  await wait(220);
+  await read('window.filterButton = document.querySelector("#shield-lists button"); filterButton.focus()');
+  const filtered = structuredClone(state);
+  filtered.shield.lists[0].on = !filtered.shield.lists[0].on;
+  panel.contents.send("state", filtered);
+  await wait(100);
+  assert.deepEqual(await read('([document.activeElement === filterButton, filterButton.getAttribute("aria-checked")])'),
+    [true, String(filtered.shield.lists[0].on)]);
+  console.log("Shield keeps keyboard focus through list updates");
   app.exit(0);
 }).catch(fail);
