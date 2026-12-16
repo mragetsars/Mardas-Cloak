@@ -4,6 +4,8 @@
 // dials have it. A look that isn't online logs what each site answered, its name's lookup through dns.lookup here.
 import assert from "node:assert/strict";
 import net from "node:net";
+import resolver from "node:dns";
+import tls from "node:tls";
 import dnsPromises from "node:dns/promises";
 import { syncBuiltinESMExports } from "node:module";
 
@@ -116,10 +118,45 @@ assert.equal(checks().at(-1).slice(10),
   "each site, where it was found and what it answered");
 assert.equal(await reach(), "offline");
 assert.equal(checks().length, n0 + 1, "the same again: not logged again");
+// No DNS: the actual auth endpoint must finish a verified TLS handshake.
+// Keep all traffic in this test local, including the negative case.
+const realServiceLookup = resolver.lookup, realTLS = tls.connect;
+let service = "refused";
+const attempts = [];
+resolver.lookup = (host, opts, cb) => {
+  assert.equal(host, "vpn.mozilla.org");
+  cb(Object.assign(new Error("no DNS"), { code: "ENOTFOUND" }));
+};
+tls.connect = (opts) => {
+  const socket = new net.Socket();
+  attempts.push({ opts, socket });
+  setImmediate(() => {
+    if (service === "refused") socket.destroy(new Error("certificate rejected"));
+    if (service === "ready") socket.emit("secureConnect");
+  });
+  return socket;
+};
 dns = "down";
 assert.equal(await reach(), "offline");
 assert.equal(checks().length, n0 + 2, "the names not found now: logged");
 assert.match(checks().at(-1), /abroad: www\.cloudflare\.com DNS EAI_AGAIN, www\.microsoft\.com DNS EAI_AGAIN; at home: www\.digikala\.com DNS EAI_AGAIN,/, "with the lookup's code");
+assert.equal(attempts.length, 1);
+assert.deepEqual(attempts[0].opts, { host: "151.101.1.91", port: 443, servername: "vpn.mozilla.org" });
+service = "ready";
+assert.equal(await reach(), "online", "a working Mozilla service with DNS down must not open the offline dialog");
+assert.ok(attempts.at(-1).socket.destroyed, "a successful probe closes its TLS socket");
+const { holdDirect, setDirectFrom, setAllowDirect } = await import("../dist/proxy.js");
+holdDirect();
+assert.equal(await reach(), null);
+setDirectFrom(null);
+setAllowDirect(async () => {});
+assert.equal(await reach(), null);
+setAllowDirect(null);
+assert.equal(attempts.length, 2, "no extra connections during route changes or with a kill switch");
+service = "silent";
+assert.equal(await reach(100), "offline", "a stalled handshake is bounded");
+assert.equal(attempts.length, 3);
+assert.ok(attempts.at(-1).socket.destroyed);
 dns = "found";
 iranUp = true;
 assert.equal(await reach(), "cut");
@@ -136,6 +173,9 @@ dns = "hangs";
 assert.equal(await reach(200), "offline");
 assert.match(checks().at(-1), /abroad: www\.cloudflare\.com no DNS answer in 0\.2 s, www\.microsoft\.com no DNS answer in 0\.2 s;/, "a lookup with no answer: said so, in the look's time");
 
+assert.equal(attempts.length, 3, "no bootstrap dial after ordinary failures or beyond the look's deadline");
+resolver.lookup = realServiceLookup;
+tls.connect = realTLS;
 dnsPromises.lookup = realLookup;
 syncBuiltinESMExports();
 net.connect = realConnect;

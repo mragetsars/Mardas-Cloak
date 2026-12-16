@@ -8,7 +8,7 @@ import type { Duplex } from "node:stream";
 import type { IncomingMessage } from "node:http";
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
-import { lookup } from "node:dns/promises";
+import { endpointIPv4 } from "./bootstrap.js";
 import {
   readFileSync, writeFileSync, rmSync,
   mkdtempSync, mkdirSync, copyFileSync, chmodSync, readdirSync, existsSync,
@@ -34,16 +34,16 @@ import { dialled } from "./serverlist.js";
 /**
  * The IPv4 address `server`'s connection is made to, which global mode pins around the tun: a door's own, its
  * bridge's (bridge.ts: that's what's dialled), else its name's, looked up; where there's no DNS (a kill switch left on
- * blocks it: killswitch.ts), the one it was pinned at last.
+ * blocks it: killswitch.ts), the last pin or the known IPv4 for that specific Firefox VPN server.
  */
 export async function addressOf(server: { hostname: string; at?: string; via?: string; ip?: string }): Promise<string> {
   const at = dialled(server);
-  return isIP(at) ? at : lookup(at, { family: 4 }).then((r) => r.address, (err) => server.ip ?? Promise.reject(err));
+  return isIP(at) ? at : endpointIPv4(at, server.ip);
 }
 
-/** Guardian's IPv4, for a session to pin: looked up, else, where there's no DNS (as addressOf), the one pinned last. */
+/** Guardian's IPv4, for a session to pin: looked up, else, where there's no DNS (as addressOf), its last pin or known service address. */
 export const guardianAddress = (): Promise<string> =>
-  lookup(GUARDIAN_HOST, { family: 4 }).then((r) => r.address, (err) => pinnedGuardian() ?? Promise.reject(err));
+  endpointIPv4(GUARDIAN_HOST, pinnedGuardian());
 
 const exec = promisify(execFile);
 

@@ -2,7 +2,7 @@ import net from "node:net";
 import tls from "node:tls";
 import type { Duplex } from "node:stream";
 import { createHash, timingSafeEqual } from "node:crypto";
-import dns from "node:dns";
+import { endpointAddresses, endpointIPv4 } from "./bootstrap.js";
 import { lookup } from "node:dns/promises";
 import type { Connection } from "./connection.js";
 import { red, verbose } from "./ui.js";
@@ -18,7 +18,7 @@ import { nameOf, DOH_HOST } from "./dns.js";
 import { IP_HOST, TRACE_HOST } from "./netinfo.js";
 import { relayServe, workerServe, workerOpen, fakeName, realIp, setDirectTo, setDirectDial, setAroundTun, type AroundTun } from "./relaymode.js";
 import { udpAssociate, closeUdp } from "./udp.js";
-import { passRefused, useTunnel, tunnelInUse } from "./guardian.js";
+import { dialFirst, GUARDIAN_HOST, passRefused, useTunnel, tunnelInUse } from "./guardian.js";
 import { dialBridge } from "./bridge.js";
 import { dialled, type HubLogin } from "./serverlist.js";
 
@@ -182,11 +182,9 @@ function addressesOf(host: string, family: number, ms: number): Promise<string[]
   if (net.isIP(host)) return Promise.resolve([host]);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("timed out")), ms);
-    dns.lookup(host, { all: true, family }, (err, found) => {
-      clearTimeout(timer);
-      if (err) reject(err);
-      else resolve([...new Set(found.map((a) => a.address))]);
-    });
+    endpointAddresses(host, family)
+      .then((found) => resolve([...new Set(found.map((a) => a.address))]), reject)
+      .finally(() => clearTimeout(timer));
   });
 }
 
@@ -788,7 +786,7 @@ export async function knockServer(server: Upstream, ms = server.via ? BRIDGE_KNO
   if (tunUp()) {
     // around the tun by its address, as global mode pins a server's (global.ts addServer): an IPv4 one; its bridge's, through one
     const at = dialled(server);
-    const ip = server.ip ?? (net.isIP(at) ? at : await lookup(at, { family: 4 }).then((a) => a.address, () => undefined));
+    const ip = server.ip ?? (net.isIP(at) ? at : await endpointIPv4(at).catch(() => undefined));
     if (!ip || signal?.aborted) return null; // no address: as a connect, it can't be reached
     const way = await wayAround(ip).catch(() => null);
     if (!way) return undefined;
@@ -1233,11 +1231,25 @@ let lookLogged: string | null = null;
  */
 export async function reach(ms = 4000): Promise<Reach | null> {
   if (pinDirect || allowDirect || !directOk) return null; // the kill switch's: its sites would be let out for good
+  const deadline = Date.now() + ms;
   const knocks = (hosts: string[]) => hosts.map((host) => knock(host, ms));
   const opens = (ks: Promise<Knock>[]) => Promise.any(ks.map((k) => k.then((x) => (x.ok ? x : Promise.reject())))).catch(() => null);
   const world = knocks(WORLD), home = knocks(homeSites()); // home's meanwhile: asked only if the world doesn't open
   const atHome = opens(home);
-  const r = (await opens(world)) ? "online" : (await atHome) ? "cut" : "offline";
+  let online = !!(await opens(world));
+  // A broken resolver can make every probe fail on a working link. Verify the actual VPN
+  // service over TLS within the same budget before making the user wait for the internet.
+  if (!online && (await Promise.all(world)).every((k) => k.why === "DNS ENOTFOUND" || k.why === "DNS EAI_AGAIN")) {
+    const left = deadline - Date.now();
+    if (left > 0 && !directFrom && !pinDirect && !allowDirect && directOk) {
+      const socket = await dialFirst(GUARDIAN_HOST, 443, undefined, left, 1, { servername: GUARDIAN_HOST }).catch(() => null);
+      if (socket) {
+        socket.destroy();
+        online = true;
+      }
+    }
+  }
+  const r = online ? "online" : (await atHome) ? "cut" : "offline";
   // what the VPN's next dial is told against (dialed): one that works after a look found nothing says the internet's back
   netSaid = r === "online" ? null : r === "cut" ? NET_CUT : NET_OFF;
   if (r === "online") lookLogged = null;

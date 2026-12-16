@@ -1,7 +1,7 @@
 // Client for Mozilla's Guardian service, the backend behind Firefox's built-in
 // VPN. Every call authenticates with an FxA access token (VPN scope) that the
 // auth module provides; see auth.ts.
-import dns from "node:dns";
+import { endpointAddresses } from "./bootstrap.js";
 import { once } from "node:events";
 import https from "node:https";
 import net from "node:net";
@@ -281,8 +281,7 @@ export async function dialFirst(host: string, port: number, signal?: AbortSignal
   signal?.addEventListener("abort", onAbort, { once: true });
   if (signal?.aborted) onAbort();
   try {
-    const lookup = new Promise<dns.LookupAddress[]>((resolve, reject) => dns.lookup(host, { all: true }, (err, a) => (err ? reject(err) : resolve(a))));
-    const found = await Promise.race([lookup, quitted]); // a lookup given up on goes on, its answer unused
+    const found = await Promise.race([endpointAddresses(host), quitted]); // a lookup given up on goes on, its answer unused
     socks = [...new Set(found.map((a) => a.address))].flatMap((address) =>
       Array.from({ length: each }, () => (secure ? tls.connect({ ...secure, host: address, port }) : net.connect({ host: address, port }))),
     );

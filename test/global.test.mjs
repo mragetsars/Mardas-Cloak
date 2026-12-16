@@ -1,5 +1,10 @@
 // Pure-function checks for the global-routing planner. No root, no network.
 import assert from "node:assert";
+import dns from "node:dns";
+import dnsPromises from "node:dns/promises";
+import { syncBuiltinESMExports } from "node:module";
+import { endpointAddresses } from "../dist/bootstrap.js";
+import { guardianAddress } from "../dist/global.js";
 import { parseDefaultRoute, isVpnDev, planSetup, planTeardown, planStaleCleanup, staleCleanupScript, planDirect, planDirectTeardown, conflictingVpn, vpnAppsIn, OtherVpnError, needsRepin, pinCmd, dialHost, addressOf } from "../dist/global.js";
 import { Connection } from "../dist/connection.js";
 
@@ -163,5 +168,41 @@ assert.equal(await addressOf({ hostname: "us.m1.fastly-masque.net", at: "23.235.
 assert.equal(await addressOf({ hostname: "muc139.m1.fastly-masque.net", via: "https://127.0.0.1:8443/abcdefgh" }), "127.0.0.1", "through a bridge: the bridge's, not the server's");
 assert.equal(await addressOf({ hostname: "p.m1.fastly-masque.net", at: "23.235.42.41", via: "https://127.0.0.1/abcdefgh" }), "127.0.0.1", "a door through a bridge: the bridge's too");
 assert.equal(await addressOf({ hostname: "localhost" }), "127.0.0.1", "else its name's, looked up");
+
+// Before tunnel DNS exists, both the VPN socket and its Windows routing pin
+// must use the same address for a location. Never guess for an unknown host.
+const savedLookup = dns.lookup, savedPin = dnsPromises.lookup;
+const service = "muc139.m1.fastly-masque.net";
+const failure = Object.assign(new Error("no DNS"), { code: "ENOTFOUND" });
+let answer = null;
+dns.lookup = (_host, _opts, cb) => answer ? cb(null, [answer]) : cb(failure);
+dnsPromises.lookup = async () => { if (!answer) throw failure; return answer; };
+syncBuiltinESMExports();
+try {
+  assert.equal(await guardianAddress(), "151.101.1.91");
+  for (const host of ["api.accounts.firefox.com", "firefox.settings.services.mozilla.com"]) {
+    assert.deepEqual(await endpointAddresses(host), [{ address: "151.101.1.91", family: 4 }]);
+  }
+  assert.deepEqual(await endpointAddresses(service), [{ address: "23.235.42.8", family: 4 }]);
+  assert.equal(await addressOf({ hostname: service }), "23.235.42.8");
+  assert.equal(await addressOf({ hostname: service, ip: "192.0.2.1" }), "192.0.2.1", "keep previous pin when offline");
+  for (const host of ["example.com", "unknown.m1.fastly-masque.net", "vpn.mozilla.org.example.com", "cloudflare-dns.com"]) {
+    await assert.rejects(endpointAddresses(host), (e) => e === failure);
+    await assert.rejects(addressOf({ hostname: host }), (e) => e === failure);
+  }
+  await assert.rejects(endpointAddresses(service, 6), (e) => e === failure);
+  failure.code = "EAI_AGAIN";
+  assert.equal(await addressOf({ hostname: "ehrd229.m1.fastly-masque.net" }), "23.235.42.17");
+  failure.code = "EACCES";
+  await assert.rejects(endpointAddresses(service), (e) => e === failure);
+  await assert.rejects(guardianAddress(), (e) => e === failure);
+  answer = { address: "192.0.2.2", family: 4 };
+  assert.deepEqual(await endpointAddresses(service), [answer], "live answer takes precedence");
+  assert.equal(await addressOf({ hostname: service, ip: "192.0.2.1" }), answer.address);
+} finally {
+  dns.lookup = savedLookup;
+  dnsPromises.lookup = savedPin;
+  syncBuiltinESMExports();
+}
 
 console.log("ok - global routing planner builds correct ip command sequences");
