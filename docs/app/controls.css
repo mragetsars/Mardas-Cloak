@@ -99,7 +99,6 @@ input:disabled { opacity: .55; }
 .tier.on, .via.vpn, .via.allow { color: var(--mint); background: var(--mint-soft); }
 .tier.none, .via.block { color: var(--rose); background: var(--rose-soft); }
 .via.direct { color: var(--amber); background: var(--amber-soft); }
-.tier.paid { padding-inline: 2px; font-size: 11px; text-decoration: line-through; color: var(--ink-3); background: none; }
 .tier.free { font-size: 11px; color: var(--ink-2); }
 .label .tier.new { margin-inline-start: 4px; }
 .gauge { width: 22px; height: 22px; flex: none; }

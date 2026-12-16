@@ -190,23 +190,33 @@ mark { color: var(--violet); background: var(--violet-soft); }
 .modal:not(.on) .spin, .overlay:not(.on) .spin { animation: none; }
 
 /* Toast, status notes and anchored tips */
+/* Keep messages in flow, clear of the mascot and window controls. */
 .toast {
-  --tone: var(--sky); position: absolute; inset-inline: 16px calc(var(--rail) + 16px); top: 76px; z-index: 5;
-  margin-inline: auto; max-width: min(520px,100% - var(--rail) - 32px); width: max-content;
-  display: none; gap: 10px; align-items: center; flex-wrap: wrap;
-  padding: 12px 16px; background: var(--surface); border-radius: 10px; box-shadow: var(--elevation);
-  font-size: 13px; cursor: pointer;
+  --tone: var(--sky); flex: none; align-self: center; display: none; align-items: center;
+  grid-template-columns: 18px minmax(0,1fr) auto 28px; gap: 8px 10px;
+  width: fit-content; max-width: calc(100% - 2*var(--gutter)); margin-top: 12px;
+  padding: 10px 12px; background: var(--bg); border: 1px solid var(--line-2);
+  border-radius: 10px; box-shadow: var(--small-shadow); font-size: 13px; cursor: pointer;
 }
-.toast.on { display: flex; }
-.toast .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.toast.on { display: grid; }
+.toast > .i { width: 18px; height: 18px; color: var(--tone); }
 #toast-text {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-  overflow: hidden; overflow-wrap: anywhere; flex: 1 1 150px; }
+  overflow: hidden; overflow-wrap: anywhere; line-height: 20px;
+}
+#toast-close { grid-column: -2; grid-row: 1; }
 .toast[data-tone=ok] { --tone: var(--mint); }
 .toast[data-tone=warn] { --tone: var(--amber); }
 .toast[data-tone=error] { --tone: var(--rose); }
-.toast-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }
-.toast-go { padding: 5px 10px; border-radius: var(--radius); color: var(--on-ink); background: var(--contrast); font-size: 13px; }
+.toast-acts { min-width: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.toast-go { max-width: 100%; overflow-wrap: anywhere; padding: 5px 10px; border-radius: var(--radius); color: var(--on-ink); background: var(--contrast); font-size: 13px; font-weight: 500; }
+.toast-go:hover { background: var(--contrast-hover); }
+.toast:has(.toast-acts[hidden]), .toast:has(.relay) { grid-template-columns: 18px minmax(0,1fr) 28px; }
+.toast:has(.relay) .toast-acts { grid-column: 2/-1; grid-row: 2; }
+@container (max-width: 580px) {
+  .toast { grid-template-columns: 18px minmax(0,1fr) 28px; }
+  .toast-acts { grid-column: 2/-1; grid-row: 2; }
+}
 .popover {
   position: fixed; z-index: 55; top: 0; left: 0; display: flex; align-items: center; gap: 6px;
   max-width: min(320px,100vw - 24px); padding: 12px 14px; background: var(--surface);
@@ -234,7 +244,6 @@ mark { color: var(--violet); background: var(--violet-soft); }
   .sheet.on, .sheet.wide.on, .locations.on { transform: none; visibility: visible; pointer-events: auto; opacity: 1; transition-delay: 0s; }
   .sheet > header, .box > header { padding: 14px 16px; gap: 10px; }
   .scroll { padding: 12px; }
-  .toast { top: 64px; }
 }
 @media (max-width: 500px) {
   .sheet header .badge, .picker .badge { display: none; }

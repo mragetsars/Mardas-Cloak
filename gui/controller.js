@@ -1757,7 +1757,9 @@ export class Controller extends EventEmitter {
       this.#followNet();
       log(`connect: connected in ${took()}`);
       this.#reports.connected(relay ? "relay" : wayOfServer(this.#conn.server), Date.now() - since);
-      this.#say("ok", relay ? "connected through your relay" : this.#conn.server?.hub ? "connected through the hub's proxy" : "connected");
+      const viaHub = this.#conn.server?.hub;
+      this.#say("ok", relay ? "connected through your relay" : viaHub ? "connected through the hub's proxy" : "connected",
+        null, { statusOnly: !relay && !viaHub });
       void refreshBlocker(); // a list that didn't come directly comes through the VPN now
       if (relay) void this.#askTrust();
       else this.#refreshUsage();
@@ -1941,7 +1943,7 @@ export class Controller extends EventEmitter {
     this.#lost = null;
     this.#hubKeep.reset();
     this.#followNet();
-    this.#say("info", "disconnected");
+    this.#say("info", "disconnected", null, { statusOnly: true });
     this.#refreshUsage();
     this.#refreshNet();
   }
@@ -2164,7 +2166,7 @@ export class Controller extends EventEmitter {
       if (ip) this.#ksBlocking = false; // a kill switch kept before is this session's now
       if (ip && !this.#android) this.#reports.did("wholeSystem"); // (a phone has no other way)
       if (!ip) this.#reports.trouble("whole_system_failed");
-      if (ip) this.#say("ok", `global ON · exit IP ${ip}`);
+      if (ip) this.#say("ok", `global ON · exit IP ${ip}`, null, { statusOnly: true });
       else drop = await this.#globalNoInternet(session, relay);
     } catch (err) {
       this.#say("error", `global failed: ${err.message}`);
@@ -3403,15 +3405,15 @@ export class Controller extends EventEmitter {
     this.#changed();
   }
 
-  /** The toast's message; `act`, what its button does (#message), if it has one. */
-  #say(tone, text, act = null) {
+  /** Keep state changes available to other clients without repeating the dashboard's live status as a toast. */
+  #say(tone, text, act = null, { statusOnly = false } = {}) {
     // an error or warning is in the Logs too (the toast cuts it at two lines): `line`, the one a tap on the toast opens at
     let line;
     if (tone === "error" || tone === "warn") {
       line = logLines.slice(-20).findLast((l) => l.slice(10) === text); // logged already (proxy.ts warn)
       if (!line) log(text), (line = logLines[logLines.length - 1]);
     }
-    this.#message = { tone, text, line, id: (this.#message?.id ?? 0) + 1, ...(act && { act }) };
+    this.#message = { tone, text, line, id: (this.#message?.id ?? 0) + 1, ...(act && { act }), ...(statusOnly && { statusOnly }) };
     this.#changed();
   }
 

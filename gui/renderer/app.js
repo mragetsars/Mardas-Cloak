@@ -603,14 +603,13 @@ function renderCards() {
       $(`${id} .s`).innerHTML = s;
     };
     const skel = '<span class="skel"></span>';
+    $("#show-network").hidden = !!S.netChecking || !canShowName();
     if (S.netChecking) fill("#c-net", skel, '<span class="skel short"></span>');
     else {
-      // the public IP (the VPN's when connected; not the relay's, Google's, which passes the real one on to sites), then the
-      // LAN's; the whole line on hover, where it's cut
-      const ip = S.relayOn && S.ip ? t`Sites still see your real IP` : S.ip ? `IP ${esc(S.ip)}` : S.ipChecking ? t`checking the IP…` : t`IP unreachable`;
-      const name = showName().replace(/^\s*·\s*/, ""); // first, as the rest of the line may be cut
-      fill("#c-net", esc(tr(S.net) ?? t`offline`), `${name && `${name} · `}${ip} · ${S.lanIp ? `LAN ${esc(S.lanIp)}` : t`no local address`}`, S.net ? "" : "warn");
-      $("#c-net .s").title = $("#c-net .s").textContent;
+      // Keep each address with its label, including when an RTL window wraps the pair.
+      const ip = S.relayOn && S.ip ? t`Sites still see your real IP` : S.ip ? `<bdi dir="ltr">IP ${esc(S.ip)}</bdi>` : S.ipChecking ? t`checking the IP…` : t`IP unreachable`;
+      const lan = S.lanIp ? `<bdi dir="ltr">LAN ${esc(S.lanIp)}</bdi>` : t`no local address`;
+      fill("#c-net", esc(tr(S.net) ?? t`offline`), `<span>${ip}</span><span>${lan}</span>`, S.net ? "" : "warn");
     }
     $("#c-net use").setAttribute("href", S.net?.startsWith("Mobile") ? "#i-phone" : S.net && !S.net.startsWith("Wi-Fi") ? "#i-plug" : "#i-wifi");
     const p = S.proxy;
@@ -620,7 +619,7 @@ function renderCards() {
     $("#tg-proxy").hidden = !p || S.globalOn;
     const split = S.splitSummary;
     // the kill switch on with Whole system refuses what goes around the VPN: direct sites use it (global.ts #direct)
-    fill("#c-split", esc(split ?? t`Off`), split ? (S.globalOn ? t`for the whole system` : t`for the proxy`) : t`everything through the ${S.relayOn ? t`relay` : "VPN"}`, split ? "" : "dim");
+    fill("#c-split", esc(split || t`Off`), split ? (S.globalOn ? t`for the whole system` : t`for the proxy`) : t`everything through the ${S.relayOn ? t`relay` : "VPN"}`, split ? "" : "dim");
     const lists = S.shield.lists.filter((l) => l.on);
     const named = lists.length <= 2 ? lists.map((l) => LISTS_SHOWN[l.id][1]).join(LANG === "fa" ? "، " : ", ") : t`${lists.length} lists`;
     // how many sites it's stopped since Foxhole started, once it has, in its mode's place: both don't fit the card
@@ -640,7 +639,7 @@ function renderBadges() {
     for (const el of document.querySelectorAll("[data-badge]")) {
       const word = BADGE_WORDS[b[el.dataset.badge]];
       el.hidden = !word;
-      if (word) el.textContent = word();
+      if (word) el.textContent = el.title = word();
     }
   });
   badgesOnScreen();
@@ -712,6 +711,7 @@ function patchLocations(list, shown, last, separator) {
       else {
         button.className = fresh.className;
         button.title = fresh.title;
+        if (fresh.hasAttribute("aria-description")) attr(button, "aria-description", fresh.getAttribute("aria-description"));
         button.replaceChildren(...fresh.childNodes);
       }
       rowSource.set(button, source);
@@ -755,7 +755,7 @@ function renderList() {
   // the count by itself: a look changes it several times a second, and the rows drawn again each time would lose a click
   const count = S.guest ? 0 : S.countries.filter((c) => c.code !== RELAY && c.code !== FASTEST).length;
   section("loc-count", [count, S.servers, age], () => locCount(count));
-  section("list", [S.countries, S.active, S.connecting, S.busy, S.restoring, S.selected, S.listError, q, S.auth.stage, blockedHere(), age, !!S.settings?.relay, !!S.settings?.relayOn, S.guest, S.email, S.listBlocked, bridgeKept()], () => {
+  section("list", [by, S.countries, S.active, S.connecting, S.busy, S.restoring, S.selected, S.listError, q, S.auth.stage, blockedHere(), age, !!S.settings?.relay, !!S.settings?.relayOn, S.guest, S.email, S.listBlocked, bridgeKept()], () => {
     const list = $("#list");
     // "Fastest here" first; Relay, where its switch is on (Settings → Relay's Manage), after it and "Fox Knocks Hub", set up
     // or not (then dimmed: a click says what it is): Firefox VPN's own ways first. A line between them and the countries
@@ -874,7 +874,7 @@ const lookDone = (sv) => sv.step === "bridge" ? t`Trying with bridge ${`<span>${
 
 /**
  * The Locations' count, and once their servers are looked at (servercheck.ts), how many answer here; the look's button
- * beside it turns, the Update button's wave running through it, while it runs; a click on it then starts it again from
+ * beside it turns during the check; a click on it then starts it again from
  * the start (checkServersAgain).
  */
 function locCount(count) {
@@ -888,6 +888,7 @@ function locCount(count) {
   const age = sv?.looked && !sv.checking ? ago(sv.at) : "";
   el.title = age ? t`Checked ${age}` : "";
   const btn = $("#loc-check");
+  attr(btn, "aria-busy", String(!!sv?.checking));
   btn.hidden = !count;
   btn.classList.toggle("checking", !!sv?.checking);
 }
@@ -899,18 +900,25 @@ function rowHtml(c) {
   const h = c.here; // whether its servers answer on this network (servercheck.ts), once looked at
   const blocked = h?.s === "blocked" && c.code !== S.active;
   const cls = [c.code === S.active && "active", c.code === S.connecting && "connecting", !c.available && !c.locked && "off", blocked && "blocked"].filter(Boolean).join(" ");
-  const tiers = !c.available && !c.locked ? t`<span class="tier none">no servers</span>`
-    : c.locked ? t`<span class="tier paid">paid</span><span class="tier free">free</span>` : t`<span class="tier free">free</span>`;
+  const missing = !c.available && !c.locked;
+  const tier = c.code === HUB || missing ? "" : c.locked ? t`Listed as paid by Firefox` : t`Free tier`;
   const title = c.code === S.active ? t`Connected`
     : blocked ? t`${esc(c.name)} is blocked on this network · try it anyway`
     : h?.s === "ok" && h.ms ? t`Connect to ${esc(c.name)} · it answers here in ${h.ms} ms`
     : t`Connect to ${esc(c.name)}`;
-  const here = h?.s === "ok" ? (h.ms ? `<span class="here ok">${t`${h.ms} ms`}</span>` : "") + (h.bridge ? bridgeTag() : "") // only through the user's bridge (bridge.ts)
+  const detail = c.code === HUB ? hubLine(c) : "";
+  const via = bridged(c) ? bridgeTag() : "";
+  const metric = missing ? t`<span class="tier none">no servers</span>`
     : blocked ? `<span class="here no">${t`blocked here`}</span>`
-    : h?.s === "checking" ? `<span class="here wait">${t`checking…`}</span>` : "";
-  return `<button class="row ${cls}" data-code="${esc(c.code)}" title="${title}">
-    ${flag(c.code)}<span><div class="nm">${esc(c.name)}</div><div class="cd${c.code === HUB && c.exit ? " exit" : ""}">${(c.code === HUB ? hubLine(c) : esc(c.code)) + here}</div></span>
-    <span class="tiers">${tiers}</span><span class="state-dot" aria-hidden="true">${c.code === S.selected ? icon("check") : ""}</span></button>`;
+    : h?.s === "checking" ? `<span class="here wait">${t`checking…`}</span>`
+    : h?.s === "ok" && h.ms ? `<span class="latency">${t`${h.ms} ms`}</span>` : "";
+  // The provider's catalogue tier is distinct from reachability. Keep it in the tooltip and accessible description.
+  const info = [c.code === HUB ? "" : esc(c.code), tier].filter(Boolean).join(" · ");
+  const free = S.settings?.sort === "free" && !c.locked && !missing && c.code !== HUB;
+  return `<button class="row endpoint ${cls}" data-code="${esc(c.code)}" title="${title}${info ? ` · ${info}` : ""}" aria-description="${info}">
+    ${flag(c.code)}<span class="place"><span class="nm">${esc(c.name)}</span>${detail || via ? `<span class="cd">${detail}${via}</span>` : ""}</span>
+    <span class="state-dot" aria-hidden="true">${c.code === S.selected ? icon("check") : ""}</span>
+    <span class="metrics">${free ? t`<span class="tier free">free</span>` : ""}${metric}</span></button>`;
 }
 
 // ── The Bridge tag: a location that answers here only through the user's bridge (servercheck.ts `bridge`) ──────
@@ -1007,7 +1015,7 @@ function fastestRow(c) {
   const picked = S.selected === FASTEST;
   const cls = ["fastest", picked && S.busy && !S.connecting && "connecting"].filter(Boolean).join(" ");
   const to = c.to && country(c.to);
-  const title = picked && S.active ? t`Connected` : to ? t`Connect to the quickest location here, now ${esc(to.name)}` : t`Connect to the quickest location here`;
+  const title = to ? t`Connect to the quickest location here, now ${esc(to.name)}` : t`Connect to the quickest location here`;
   return `<button class="row ${cls}" data-code="${FASTEST}" title="${title}">
     ${flag(FASTEST)}<span><div class="nm">${esc(c.name)}</div><div class="cd">${fastestLine(c)}</div></span>
     <span class="tiers"></span><span class="state-dot" aria-hidden="true">${c.code === S.selected ? icon("check") : ""}</span></button>`;
@@ -1237,9 +1245,11 @@ function renderToast(ph) {
     const el = $("#toast");
     const m = S.message;
     clearTimeout(toastTimer);
-    if (!m || ph === "busy") return void el.classList.remove("on");
+    if (!m || m.statusOnly || ph === "busy") return void el.classList.remove("on");
+    const symbol = m.tone === "ok" ? "check" : m.tone === "info" ? "info" : "alert";
+    $("#toast > svg use").setAttribute("href", `#i-${symbol}`);
     el.dataset.tone = m.tone;
-    el.title = m.text;
+    $("#toast-text").title = m.text;
     $("#toast-text").textContent = m.text;
     // what it offers (controller.js #message's act): where it works, or the way past a block: a bridge, else the relay
     const go = $("#toast-go");
@@ -1249,8 +1259,12 @@ function renderToast(ph) {
     go.classList.toggle("relay", m.act?.kind === "relay" || m.act?.kind === "setupRelay");
     go.classList.toggle("cf", m.act?.kind === "setupBridge");
     $("#toast-sos").hidden = !go.classList.contains("relay"); // Relay instead of Firefox VPN: for emergencies
-    replay(el, "on");
-    if (m.tone === "ok" || m.tone === "info") toastTimer = setTimeout(() => el.classList.remove("on"), 6000);
+    el.classList.add("on");
+    if (!said && (m.tone === "ok" || m.tone === "info")) toastTimer = setTimeout(function dismiss() {
+      if (!el.classList.contains("on")) return;
+      if (el.matches(":focus-within,:hover")) toastTimer = setTimeout(dismiss, 1500);
+      else el.classList.remove("on");
+    }, 5000);
   });
 }
 
@@ -2512,7 +2526,8 @@ function drawPhone() {
 
 const OS = { darwin: "macOS", win32: "Windows" }[fh.platform] ?? t`The system`;
 /** " · Show the name", where the system hides it (netinfo.ts WIFI_HIDDEN): what it takes is told first (askWifi). */
-const showName = () => (S.net?.endsWith("name hidden") && OS !== "macOS" ? t` · <span class="link" data-wifi>Show the name</span>` : "");
+const canShowName = () => S.net?.endsWith("name hidden") && OS !== "macOS";
+const showName = () => (canShowName() ? t` · <span class="link" data-wifi>Show the name</span>` : "");
 
 /** Why Foxhole would want Location, and what the system then asks: before it asks (the user may say not now). */
 function askWifi() {
@@ -3194,6 +3209,11 @@ document.addEventListener("click", async (e) => {
   if (btn.dataset.netRule !== undefined) return act("setNetRule", S.net, btn.dataset.netRule || null);
   if (btn.dataset.netForget !== undefined) return act("setNetRule", btn.dataset.netForget, null);
   if (btn.id === "logout-ok") $("#logout-modal").classList.remove("on");
+  if (btn.id === "toast-close") {
+    $("#toast").classList.remove("on");
+    $("#orb").focus({ preventScroll: true });
+    return;
+  }
   if (btn.id === "toast-go") {
     $("#toast").classList.remove("on");
     return doAct(S.message?.act);

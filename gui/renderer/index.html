@@ -39,6 +39,7 @@
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
   <symbol id="i-terminal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="m7.5 9.5 3 2.5-3 2.5M13 15h4"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.8"/><path d="M15.5 4.8A2.5 2.5 0 0 0 13.2 3.5H6A2.5 2.5 0 0 0 3.5 6v7.2a2.5 2.5 0 0 0 1.3 2.3"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4h.01"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11.2v5.3"/><path d="M12 7.7h.01"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
@@ -47,7 +48,7 @@
   <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.8"/><path d="m20 20-4.2-4.2"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.8"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><path d="M12 14.5v2"/></symbol>
-  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.4L4 8"/><path d="M4 3.5V8h4.5"/><path d="M4 13a8 8 0 0 0 14.7 4.4L20 16"/><path d="M20 20.5V16h-4.5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 10a9 9 0 0 0-15-4.7L3 8m0 0V3m0 5h5M3 14a9 9 0 0 0 15 4.7l3-2.7m0 0v5m0-5h-5"/></symbol>
   <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v3.5a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 4 17.5v-9A2.5 2.5 0 0 1 6.5 6H10"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.6c0 4.4-3.1 8.2-7.5 9.4-4.4-1.2-7.5-5-7.5-9.4V6z"/><path d="m8.8 12 2.3 2.3 4.3-4.6"/></symbol>
   <!-- the two ways' own logos, in their colors (style.css .brand): Cloudflare's cloud, Google's G -->
@@ -129,7 +130,6 @@
 </div>
 
 <main class="stage">
-  <div class="toast" id="toast" role="status"><i class="dot"></i><span id="toast-text"></span><div class="toast-acts" id="toast-acts" hidden><small class="sos" id="toast-sos" title="For when Firefox VPN can't be used: Relay is slower, your script sees more of what you browse, and heavy use puts your Google account at risk." hidden>Emergency use only</small><button class="toast-go" type="button" id="toast-go"></button></div></div>
   <section class="hero" aria-labelledby="status-title">
     <div class="mode-row">
       <div class="seg mode" id="mode" data-v="0">
@@ -139,7 +139,14 @@
       </div>
       <!-- the kill switch (killswitch.ts): Whole system's, so beside its switch, on the same row (a card would push the
            cards off a laptop's screen); not on a phone, which has Android's own (app.js renderKillSwitch) -->
-      <button class="ks" type="button" role="switch" id="ks" aria-checked="false" aria-describedby="ks-tip" hidden><svg class="i"><use href="#i-lock"/></svg><span class="ks-k">Kill switch</span><span class="ks-info" id="ks-info" aria-hidden="true"><svg class="i"><use href="#i-info"/></svg></span><i class="ks-knob" aria-hidden="true"></i><span class="tier new" data-badge="killswitch" hidden></span></button>
+      <button class="ks" type="button" role="switch" id="ks" aria-checked="false" aria-describedby="ks-tip" hidden><svg class="i"><use href="#i-lock"/></svg><span class="ks-k">Kill switch</span><span class="ks-info" id="ks-info" aria-hidden="true"><svg class="i"><use href="#i-info"/></svg></span><i class="ks-knob" aria-hidden="true"></i><span class="feature-dot" data-badge="killswitch" hidden></span></button>
+    </div>
+
+    <div class="toast" id="toast">
+      <svg class="i" aria-hidden="true"><use href="#i-info"/></svg>
+      <span id="toast-text" role="status" aria-atomic="true"></span>
+      <div class="toast-acts" id="toast-acts" hidden><small class="sos" id="toast-sos" title="For when Firefox VPN can't be used: Relay is slower, your script sees more of what you browse, and heavy use puts your Google account at risk." hidden>Emergency use only</small><button class="toast-go" type="button" id="toast-go"></button></div>
+      <button type="button" class="mini" id="toast-close" aria-label="Close" title="Close"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
 
     <div class="connection">
@@ -172,11 +179,11 @@
 
     <div class="inspector">
       <!-- a narrow window's: the Locations as a sheet, in place of a long list to scroll down to (dashboard.css) -->
-      <button class="card link" id="c-loc"><span id="loc-flag"></span><div class="body"><div class="k">Location<span class="tier new" data-badge="locations" hidden></span></div><div class="v"></div><div class="s">Tap to change</div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
-      <div class="card" id="c-net"><span class="ico"><svg class="i"><use href="#i-wifi"/></svg></span><div class="body"><div class="k">Network</div><div class="v"></div><div class="s"></div></div></div>
+      <button class="card link" id="c-loc"><span id="loc-flag"></span><div class="body"><div class="k">Location<span class="feature-dot" data-badge="locations" hidden></span></div><div class="v"></div><div class="s">Tap to change</div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
+      <div class="card" id="c-net"><span class="ico"><svg class="i"><use href="#i-wifi"/></svg></span><div class="body"><div class="k">Network<button class="link" id="show-network" type="button" data-wifi hidden>Show the name</button></div><div class="v"></div><div class="s"></div></div></div>
       <div class="card" id="c-proxy"><span class="ico"><svg class="i"><use href="#i-plug"/></svg></span><div class="body"><div class="k">Proxy</div><div class="v"></div><div class="s"></div></div><button class="mini" id="tg-proxy" aria-label="Use in Telegram: it asks to use this proxy" title="Use in Telegram: it asks to use this proxy" hidden><svg class="i"><use href="#i-telegram"/></svg></button><button class="mini copy" id="copy-proxy" aria-label="Copy the address" title="Copy the address" hidden><svg class="i"><use href="#i-copy"/></svg></button></div>
-      <button class="card link" id="c-split"><span class="ico"><svg class="i"><use href="#i-split"/></svg></span><div class="body"><div class="k">Split tunneling<span class="tier new" data-badge="split" hidden></span></div><div class="v"></div><div class="s" id="split-card-s">Choose sites and apps that skip the VPN</div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
-      <button class="card link" id="c-shield"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div class="body"><div class="k">Shield<span class="tier new" data-badge="shield" hidden></span></div><div class="v"></div><div class="s"></div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
+      <button class="card link" id="c-split"><span class="ico"><svg class="i"><use href="#i-split"/></svg></span><div class="body"><div class="k">Split tunneling<span class="feature-dot" data-badge="split" hidden></span></div><div class="v"></div><div class="s" id="split-card-s">Choose sites and apps that skip the VPN</div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
+      <button class="card link" id="c-shield"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div class="body"><div class="k">Shield<span class="feature-dot" data-badge="shield" hidden></span></div><div class="v"></div><div class="s"></div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
       <!-- Foxhole on your phone, offered once (app.js renderPhone): from the second day Foxhole's connected, till it's opened or closed.
            Here in a window narrower than 1000 px, whose column scrolls; a wider one's is in the Locations, as there's no room here -->
       <div class="card promo" id="c-phone" hidden><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><div class="k">For your phone</div><div class="v">Foxhole on Android too</div><div class="s">On mobile data and away from home, with this computer off</div></div><button class="btn primary" type="button" id="c-phone-get">Get it</button><button class="mini" type="button" id="c-phone-close" title="Don't show this again" aria-label="Don't show this again"><svg class="i"><use href="#i-close"/></svg></button></div>
@@ -184,7 +191,7 @@
   </section>
 
   <aside class="locations" id="sheet-locations">
-    <div class="loc-head"><h2>Locations<span class="tier new" data-badge="locations" hidden></span></h2><span class="loc-here"><span id="loc-count"></span><button class="icon-btn" type="button" id="loc-check" title="Check which locations work on this network" aria-label="Check which locations work on this network" hidden><i class="wave" aria-hidden="true"></i><svg class="i"><use href="#i-refresh"/></svg></button></span><button class="icon-btn close" aria-label="Close" data-close title="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <div class="loc-head"><h2>Locations<span class="feature-dot" data-badge="locations" hidden></span></h2><span class="loc-here"><span id="loc-count"></span><button class="icon-btn" type="button" id="loc-check" title="Check which locations work on this network" aria-label="Check which locations work on this network" hidden><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg></button></span><button class="icon-btn close" aria-label="Close" data-close title="Close"><svg class="i"><use href="#i-close"/></svg></button></div>
     <div class="search"><svg class="i"><use href="#i-search"/></svg><input id="search" aria-controls="list" dir="auto" placeholder="Search countries" aria-label="Search countries" aria-keyshortcuts="/" spellcheck="false" autocomplete="off"><kbd aria-hidden="true">/</kbd><button id="clear-search" type="button" aria-label="Clear search" hidden><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button></div>
     <!-- how they're listed (controller.js setSort): Firefox's way, by name, or the quickest here first -->
     <div class="sort-tabs" id="loc-sort" role="radiogroup" aria-label="Sort locations" data-v="2"><button type="button" role="radio" data-sort="free" title="Free locations first, then paid, each by name">Free first</button><button type="button" role="radio" data-sort="name" title="All locations by name">A–Z</button><button type="button" role="radio" data-sort="speed" title="Those that work on this network first, the quickest first">Fastest</button></div>

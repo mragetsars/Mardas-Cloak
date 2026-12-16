@@ -1,5 +1,5 @@
-// The tray menu's flags (menus take no SVG): build/flags/<code>.png and <code>@2x.png, round and glossy like the
-// window's, drawn from renderer/flags/*.svg by Electron itself. After changing a flag there: npm run flags
+// Render full 4:3 country flags in the tray menu's square slots. The Hub mark stays square.
+// Run npm run flags after updating renderer/flags/.
 import { app, BrowserWindow } from "electron";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,21 +18,11 @@ app.whenReady().then(async () => {
   for (const [scale, suffix] of [[1, ""], [2, "@2x"]]) {
     const size = 16 * scale;
     const win = new BrowserWindow({ show: false, width: size * codes.length, height: size, transparent: true, frame: false, webPreferences: { offscreen: true } });
+    // Keep each SVG's gradients and clip paths scoped to its own image.
     const html = `<style>
       body { margin: 0; display: flex; background: transparent; }
-      .f { position: relative; width: ${size}px; height: ${size}px; padding: ${scale}px; box-sizing: border-box; }
-      .f > div { position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
-      svg { display: block; width: 100%; height: 100%; filter: saturate(1.18) contrast(1.05); }
-      /* Fox Knocks Hub's: Firefox's logo, its colors as they are, cut round with room around it on its own dark purple, and
-         no glass bead's shine over it (style.css .flag.hub) */
-      .hub > div { padding: 12%; box-sizing: border-box; background: #321a69; }
-      .hub svg { filter: none; clip-path: circle(50%); }
-      .hub > div::after { content: none; }
-      .f > div::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
-        background: radial-gradient(90% 60% at 32% 10%, rgba(255,255,255,.55), rgba(255,255,255,.08) 46%, transparent 62%),
-          radial-gradient(120% 70% at 50% 118%, rgba(0,0,0,.4), transparent 60%);
-        box-shadow: inset 0 0 0 ${scale / 2}px rgba(0,0,0,.35); }
-    </style>${codes.map((c) => `<div class="f ${c}"><div>${readFileSync(src + c + ".svg", "utf8")}</div></div>`).join("")}`;
+      img { flex: none; width: ${size}px; height: ${size}px; object-fit: contain; }
+    </style>${codes.map((c) => `<img src="data:image/svg+xml;base64,${readFileSync(src + c + ".svg").toString("base64")}">`).join("")}`;
     const page = join(mkdtempSync(join(tmpdir(), "flags-")), "flags.html");
     writeFileSync(page, html);
     await win.loadFile(page);

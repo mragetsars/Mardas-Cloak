@@ -104,7 +104,48 @@ app.whenReady().then(async () => {
       return [current.length, current[0]?.dataset.code, live.length, live[0]?.dataset.code,
         key.right < magnifier.left, getComputedStyle(sort, "::after").height];
     })()`), [1, state.selected, 1, state.active, true, "2px"]);
-    console.log(mode, "fox states, sort and RTL search OK");
+    // With real account metadata the old layout cropped the flag, displaced
+    // Refresh and wrapped the Wi-Fi link between the two addresses.
+    const real = structuredClone(state);
+    real.net = "Wi-Fi · name hidden";
+    real.lanIp = "192.168.241.245";
+    real.ip = "203.0.113.123";
+    real.badges = { killswitch: "new", shield: "new", split: "updated" };
+    real.countries.find((c) => c.code === "GB").locked = true;
+    real.message = { id: 401, tone: "info", text: "disconnected", statusOnly: true };
+    panel.contents.send("state", real);
+    await wait(100);
+    assert.deepEqual(await read(`(async () => {
+      const row = document.querySelector('#list [data-code="GB"]');
+      const flag = row.querySelector(".flag img");
+      await flag.decode();
+      const bounds = (s) => document.querySelector(s).getBoundingClientRect();
+      const btn = bounds("#loc-check"), icon = bounds("#loc-check .i");
+      const centered = Math.abs(btn.left + btn.right - icon.left - icon.right) < 1 &&
+        Math.abs(btn.top + btn.bottom - icon.top - icon.bottom) < 1;
+      const title = bounds("#c-net .k"), proxy = bounds("#c-proxy .k");
+      return [flag.naturalWidth * 3 === flag.naturalHeight * 4, getComputedStyle(flag).objectFit,
+        row.querySelectorAll(".tier").length, centered, !!document.querySelector("#toast.on"),
+        Math.abs(title.top - proxy.top) < 1, document.querySelectorAll("#c-net .s bdi").length];
+    })()`), [true, "contain", 0, true, false, true, 2]);
+    for (const [id, text, act] of [[402, "Saved", null], [403, "Location unavailable", { kind: "connect", code: "DE" }]]) {
+      panel.contents.send("state", { ...real, message: { id, tone: act ? "warn" : "ok", text, act } });
+      await wait(80);
+      assert.deepEqual(await read(`(() => {
+        const bounds = (s) => document.querySelector(s).getBoundingClientRect();
+        const note = bounds("#toast.on"), icon = bounds("#toast > .i"), msg = bounds("#toast-text");
+        const close = document.getElementById("toast-close");
+        const fits = note.top >= bounds(".mode-row").bottom && note.bottom <= bounds(".connection-fox").top &&
+          note.left >= bounds(".hero").left && note.right <= bounds(".hero").right;
+        const aligned = Math.abs(icon.top + icon.bottom - msg.top - msg.bottom) < 2;
+        const action = !document.getElementById("toast-acts").hidden;
+        close.click();
+        return [fits, aligned, !document.querySelector("#toast.on"), action];
+      })()`), [true, true, true, !!act]);
+    }
+    panel.contents.send("state", state);
+    await wait(80);
+    console.log(mode, "fox states, sort, flags, refresh, toast and RTL search OK");
     for (const width of [330, 760, 761, 1120]) {
       win.setContentSize(width, 640);
       // A Wayland compositor owns the actual bounds, including on hidden windows.
