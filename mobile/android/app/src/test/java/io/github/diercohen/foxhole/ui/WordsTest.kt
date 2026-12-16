@@ -58,8 +58,10 @@ class WordsTest {
     assertEquals("$nl · for now!", hubLine(s.countries[0].exit, Words.EN))
     assertEquals("No fixed country · last time $nl", hubLine(Exit("NL", "Netherlands", false), Words.EN))
     assertEquals("No fixed country", hubLine(null, Words.EN))
-    // a country with no flag here, which the core couldn't name (Android's Node has no ICU): Java's name, no flag
-    assertEquals("Iceland · for now!", hubLine(Exit("IS", "IS", true), Words.EN))
+    // Iceland now has a flag. Antarctica still tests Java's fallback without a flag.
+    val iceland = "${FLAG_MARK}IS${FLAG_MARK}Iceland"
+    assertEquals("$iceland · for now!", hubLine(Exit("IS", "IS", true), Words.EN))
+    assertEquals("Antarctica · for now!", hubLine(Exit("AQ", "AQ", true), Words.EN))
   }
 
   /** Persian's own words, as prepare.mjs writes them: the core's messages found, by their pattern too. */

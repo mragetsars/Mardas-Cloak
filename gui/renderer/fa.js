@@ -567,7 +567,7 @@ globalThis.FA = {
   "Add": "افزودن",
   "An app's rule covers all its connections; a site covers its subdomains, and the most specific rule wins. Direct sites and apps see your real IP. Changes apply to new connections.": "قانون یک برنامه همهٔ اتصال‌هایش را در بر می‌گیرد؛ قانون یک سایت زیردامنه‌هایش را هم، و دقیق‌ترین قانون برنده است. آنچه مستقیم می‌رود IP واقعی شما را می‌بیند. تغییرها روی اتصال‌های تازه اعمال می‌شوند.",
   "<div class=\"hint\">Turn on to use the VPN from {}, on the same Wi-Fi.</div>": "<div class=\"hint\">روشن کنید تا از {}، روی همین وای‌فای، از VPN استفاده کنید.</div>",
-  "The proxy, sharing it, and your account.": "پراکسی، اشتراک آن، و حساب شما.",
+  "Foxhole Minimal": "فاکس‌هول مینیمال",
   "General": "عمومی",
   "Network and sharing": "شبکه و اشتراک‌گذاری",
   "Connection methods": "روش‌های اتصال",

@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name">فاکس‌هول مینیمال</string>
     <!-- on a phone set to Persian, disguise mode's name in the launcher: its own calculator's -->
     <string name="calculator">ماشین‌حساب</string>
     <!-- Foxhole in Persian (Settings → Language, or a phone set to Persian): the tile, widget and notification -->

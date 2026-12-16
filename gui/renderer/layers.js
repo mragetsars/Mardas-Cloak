@@ -40,8 +40,8 @@
     top = next;
     if (top) {
       if (!top.hasAttribute("role")) top.setAttribute("role", "dialog");
-      const docked = top.matches(".sheet") && document.body.hasAttribute("data-docked");
-      top.setAttribute("aria-modal", String(!docked));
+      const sharedWithHeader = top.matches(".sheet") && document.body.hasAttribute("data-sheet-navigation");
+      top.setAttribute("aria-modal", String(!sharedWithHeader));
       top.tabIndex = -1;
       const title = top.querySelector("h2");
       if (title && !top.hasAttribute("aria-label")) {
@@ -49,7 +49,7 @@
         top.setAttribute("aria-labelledby", title.id);
       }
     }
-    // A docked panel shares the keyboard scope with the rest of the window.
+    // The title bar stays in the keyboard scope of regular panels.
     // Resizing or updating the panel must not steal focus from the dashboard.
     if (!previous && !top) return;
     if (top === previous && top?.getAttribute("aria-modal") === "false") return;
@@ -78,7 +78,7 @@
   });
   const observer = new MutationObserver(sync);
   for (const layer of layers) observer.observe(layer, { attributes: true, attributeFilter: ["class"] });
-  observer.observe(document.body, { attributes: true, attributeFilter: ["data-logs-over", "data-signin", "data-docked"] });
+  observer.observe(document.body, { attributes: true, attributeFilter: ["data-logs-over", "data-signin", "data-sheet-navigation"] });
   observer.observe(document.getElementById("onboard-box"), { childList: true });
   sync();
 })();

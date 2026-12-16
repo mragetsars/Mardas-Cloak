@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.asPaddingValues
@@ -55,6 +57,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -111,18 +114,20 @@ val BAR = Color(0xF507060C)
 data class Screen(val w: Dp, val h: Dp, val tv: Boolean) {
   /**
    * A phone's layout (style.css's @media (max-width: 760px), (max-height: 600px) and (pointer: coarse)): one column
-   * that scrolls, sheets from the bottom. Else a TV's (and a window 761 to 999 px wide): sheets from the side.
+   * that scrolls, with full-width panels below the toolbar. Wider layouts use a panel on the end edge.
    */
   val phone: Boolean get() = w <= 760.dp || (h <= 600.dp && !tv)
 
   /** A short screen's measures (style.css's @media (max-height: 730px)). */
   val short: Boolean get() = h <= 730.dp
+
+  val toolbarHeight: Dp get() = if (phone) 52.dp else 56.dp
 }
 
 val LocalScreen = staticCompositionLocalOf { Screen(412.dp, 915.dp, false) }
 
 /** The sheets (index.html's .sheet, and the Locations, a phone's sheet). */
-enum class SheetId { LOCATIONS, SPLIT, SHIELD, SETTINGS, DATA, LOGS, NEWS }
+enum class SheetId { LOCATIONS, SPLIT, SHIELD, SETTINGS, ACCOUNT, DATA, LOGS, NEWS }
 
 /** The full-screen layers over the home screen that aren't a sheet nor a dialog. */
 enum class Layer {
@@ -306,9 +311,13 @@ class Nav(val tv: Boolean = false) {
     sheet = id
     opened++
     if (Client.state.value?.reports?.on == true) Client.fire("opened", id.name.lowercase()) // counted (reports.ts)
-    if (id == SheetId.SETTINGS) Client.fire("openSettings")
+    if (id == SheetId.SETTINGS || id == SheetId.ACCOUNT) Client.fire("openSettings")
     if (id == SheetId.SPLIT) Client.fire("openSplit")
     if (id == SheetId.LOCATIONS) Client.fire("checkServers") // which of them answer here, if not looked at lately
+  }
+
+  fun toggle(id: SheetId) {
+    if (sheet == id) close() else open(id)
   }
 
   fun close() {
@@ -470,7 +479,7 @@ private fun AskNotify(s: State, nav: Nav) {
 private fun Switched(s: State, nav: Nav) {
   val seen = remember { intArrayOf(s.switched) }
   LaunchedEffect(s.switched) {
-    if (s.switched != seen[0] && nav.sheet == SheetId.SETTINGS) nav.close()
+    if (s.switched != seen[0] && (nav.sheet == SheetId.SETTINGS || nav.sheet == SheetId.ACCOUNT)) nav.close()
     seen[0] = s.switched
   }
 }
@@ -566,78 +575,50 @@ fun Modifier.litEdge(p: Palette, shape: Shape): Modifier = drawWithCache {
 }
 
 /**
- * The sheet open, over a scrim (style.css .sheet, .scrim): from the bottom on a phone, from the end's side on a TV; a tap
- * on the scrim closes it. A TV's remote stays in it while it's open.
+ * Ordinary panels start below the toolbar. Logs opened from a dialog keep
+ * their own layer over that dialog. Both respect the system bars and keyboard.
  */
 @Composable
 private fun Sheets(s: State, nav: Nav, over: Boolean) {
   val screen = LocalScreen.current
   val p = LocalPalette.current
-  // the Logs a dialog's See logs opened are the `over` layer's (over the dialogs), the rest the one under them
   val open = nav.sheet.takeIf { nav.logsOverDrawn == over }
-  // the one closing stays drawn till it's gone
   var last by remember { mutableStateOf<SheetId?>(null) }
   SideEffect { if (open != null) last = open }
-  val showing = open ?: last
-  // with Reduce Motion it doesn't slide: it fades where it stands (moved, keptFloatAsState)
-  val slide by animateFloatAsState(if (open != null) 1f else 0f, tween(650, easing = Out), label = "sheet")
-  val fade by keptFloatAsState(if (open != null) 1f else 0f, tween(450))
-  val scrim by keptFloatAsState(if (open != null) 1f else 0f, tween(500, easing = Out))
-  if (showing == null || (open == null && slide == 0f && fade == 0f && scrim == 0f)) {
-    // the Logs over a dialog slid out: the sheets are under the dialogs again
+  val showing = open ?: last ?: return
+  val shown by animateFloatAsState(if (open != null) 1f else 0f, tween(200, easing = Out), label = "sheet")
+  val fade by keptFloatAsState(if (open != null) 1f else 0f, tween(160))
+  if (open == null && shown == 0f && fade == 0f) {
     if (over && nav.logsOverDrawn && nav.sheet == null) SideEffect { nav.logsOverDrawn = false }
     return
   }
-  Box(
-    Modifier.fillMaxSize().graphicsLayer { alpha = scrim }
-      .background(radial(0.7f, 0.5f, Stop(Color(0x5907060C)), Stop(Color(0x9907060C))))
-      .then(if (open != null) Modifier.pointerInput(Unit) { detectTapGestures { nav.close() } } else Modifier),
-  )
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-  val wide = showing == SheetId.LOGS
-  val trap = Modifier.layer(nav, showing)
-  val bg = linear(160f, Color(0xFF221B32), Color(0xFF100D1A))
-  if (screen.phone) {
-    val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
-    val shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-      Column(
-        Modifier.fillMaxWidth().height(screen.h - top - 12.dp)
-          .graphicsLayer {
-            translationY = (1f - moved(slide)) * (size.height + 40.dp.toPx())
-            alpha = fade
-          }
-          .then(trap)
-          .boxShadow(shape, 0.dp, 90.dp, (-30).dp, Color.Black.copy(alpha = 0.9f), x = (-30).dp)
-          .background(bg, shape)
-          .insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.07f))
-          .insetShadow(shape, 0.dp, 0.dp, 1.dp, Color.White.copy(alpha = 0.06f))
-          .litEdge(p, shape)
-          .pointerInput(Unit) { detectTapGestures { } } // a tap inside isn't the scrim's
-          // above the keyboard too, as the window's page: its scroll keeps the field typed in in view
-          .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
-      ) { Sheet(showing, s, nav) }
-    }
-  } else {
-    val shape = RoundedCornerShape(28.dp)
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(14.dp), contentAlignment = Alignment.CenterEnd) {
-      Column(
-        Modifier.fillMaxHeight().width(minOf(if (wide) 760.dp else if (showing == SheetId.LOCATIONS) 420.dp else 520.dp, screen.w - 28.dp))
-          .graphicsLayer {
-            translationX = (1f - moved(slide)) * (size.width + 40.dp.toPx()) * (if (rtl) -1f else 1f)
-            val k = 0.98f + 0.02f * moved(slide)
-            scaleX = k
-            scaleY = k
-            alpha = fade
-          }
-          .then(trap)
-          .boxShadow(shape, 0.dp, 90.dp, (-30).dp, Color.Black.copy(alpha = 0.9f), x = if (rtl) 30.dp else (-30).dp)
-          .background(bg, shape)
-          .insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.07f))
-          .insetShadow(shape, 0.dp, 0.dp, 1.dp, Color.White.copy(alpha = 0.06f))
-          .litEdge(p, shape)
-          .pointerInput(Unit) { detectTapGestures { } },
-      ) { Sheet(showing, s, nav) }
+  val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+  Box(
+    Modifier.fillMaxSize()
+      .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+      .padding(top = safeTop + (if (over) 0.dp else screen.toolbarHeight)),
+    contentAlignment = Alignment.CenterEnd,
+  ) {
+    Box(
+      Modifier.matchParentSize().graphicsLayer { alpha = fade }
+        .background(Color.Black.copy(alpha = 0.46f))
+        .then(if (open != null) Modifier.pointerInput(Unit) { detectTapGestures { nav.close() } } else Modifier),
+    )
+    val width = minOf(screen.w, if (over) 760.dp else 440.dp)
+    val rail = if (screen.phone) Modifier.fillMaxWidth() else Modifier.width(width)
+    Column(
+      rail.fillMaxHeight()
+        .graphicsLayer {
+          translationX = (1f - moved(shown)) * size.width * (if (rtl) -1f else 1f)
+          alpha = fade
+        }
+        .layer(nav, showing, holdFocus = over)
+        .background(p.bg)
+        .pointerInput(Unit) { detectTapGestures { } }
+        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+    ) {
+      key(showing) { Sheet(showing, s, nav) }
     }
   }
 }
@@ -653,18 +634,18 @@ private fun ColumnScope.Sheet(id: SheetId, s: State, nav: Nav) {
     SheetId.SPLIT -> Split(s, nav)
     SheetId.SHIELD -> Shield(s, nav)
     SheetId.SETTINGS -> Settings(s, nav)
+    SheetId.ACCOUNT -> Account(s, nav)
     SheetId.DATA -> Data(s, nav)
     SheetId.NEWS -> News(s, nav)
   }
 }
 
-/** A sheet's header (style.css .sheet > header): its badge, title and line, what else it has, and its close button. */
+/** A sheet's title, optional actions and close button. */
 @Composable
 fun SheetHead(icon: Int, title: String, sub: String, nav: Nav, extra: @Composable () -> Unit = {}) {
   val p = LocalPalette.current
   val w = LocalWords.current
   val phone = LocalScreen.current.phone
-  val badge = RoundedCornerShape(if (phone) 14.dp else 15.dp)
   Row(
     Modifier.fillMaxWidth()
       .drawBehind { drawLine(p.line, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) }
@@ -672,14 +653,10 @@ fun SheetHead(icon: Int, title: String, sub: String, nav: Nav, extra: @Composabl
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 14.dp),
   ) {
-    Box(
-      Modifier.size(if (phone) 40.dp else 44.dp).boxShadow(badge, 12.dp, 30.dp, (-12).dp, p.a1).background(linear(135f, p.a1, p.a2), badge)
-        .insetShadow(badge, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.35f)),
-      contentAlignment = Alignment.Center,
-    ) { Ico(icon, size = 21.dp, tint = Color.White) }
+    Ico(icon, size = 18.dp, tint = p.ink3)
     Column(Modifier.weight(1f)) {
       Line(title, baseText().css(19f, 760, lineHeight = 1.25f, spacing = if (LocalType.current.rtl) 0f else -0.015f))
-      Line(sub, baseText().css(if (phone) 12f else 12.5f, 400, p.ink3), Modifier.padding(top = 2.dp), maxLines = 3)
+      if (sub.isNotEmpty()) Line(sub, baseText().css(if (phone) 12f else 12.5f, 400, p.ink3), Modifier.padding(top = 2.dp), maxLines = 3)
     }
     extra()
     IconBtn(R.drawable.ic_close, w.t("Close")) { nav.close() }

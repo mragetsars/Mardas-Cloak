@@ -77,6 +77,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -138,7 +139,7 @@ fun FlagText(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modif
   // the flag before its name, the room after it toward the name: on the right in Persian
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val inline = codes.associate { code ->
-    "flag:$code" to InlineTextContent(Placeholder(1.65.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)) {
+    "flag:$code" to InlineTextContent(Placeholder(1.84.em, 1.2.em, PlaceholderVerticalAlign.TextCenter)) {
       Box(Modifier.fillMaxSize(), contentAlignment = if (rtl) androidx.compose.ui.AbsoluteAlignment.CenterRight else androidx.compose.ui.AbsoluteAlignment.CenterLeft) {
         FlagInline(code, with(LocalDensity.current) { (size * 1.2f).toDp() })
       }
@@ -189,6 +190,8 @@ fun Home(s: State, nav: Nav) {
   val brand = remember { mutableStateOf<Rect?>(null) }
   val verOpen = remember { mutableStateOf(false) }
   val verBox = remember { mutableStateOf<Rect?>(null) }
+  val covered = nav.top != null
+  val behindPanel = if (covered) Modifier.focusProperties { canFocus = false }.semantics { invisibleToUser() } else Modifier
   if (screen.phone) {
     // a phone's: one column that scrolls, the title bar on top of it, glass once the page is under it
     var at by remember { mutableStateOf(Offset.Zero) }
@@ -203,16 +206,15 @@ fun Home(s: State, nav: Nav) {
           }
         },
     ) {
-      Column(Modifier.fillMaxSize().scrolls(scroll).windowInsetsPadding(WindowInsets.safeDrawing)) {
-        Spacer(Modifier.height(60.dp))
+      Column(Modifier.fillMaxSize().then(behindPanel).scrolls(scroll).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Spacer(Modifier.height(screen.toolbarHeight))
         Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp)) { Hero(s, nav, orbFocus, toasting) }
       }
-      val d = LocalDensity.current.density
       Column(Modifier.fillMaxWidth()) {
         Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(BAR))
         Box(
           Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .drawBehind { drawRect(BAR, alpha = (scroll.value / (40f * d)).coerceIn(0f, 1f)) },
+            .background(LocalPalette.current.bg),
         ) { TitleBar(s, nav, pill, brand) { verOpen.value = !verOpen.value } }
       }
       UpdateTip(s, nav, pill.value, toasting.value, aside = verOpen.value)
@@ -222,12 +224,11 @@ fun Home(s: State, nav: Nav) {
     // a TV's: the title bar, and under it a column that scrolls
     Column(Modifier.fillMaxSize().then(remote).windowInsetsPadding(WindowInsets.safeDrawing)) {
       TitleBar(s, nav)
-      Column(Modifier.weight(1f).scrolls(scroll).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) { Hero(s, nav, orbFocus) }
+      Column(Modifier.weight(1f).then(behindPanel).scrolls(scroll).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) { Hero(s, nav, orbFocus) }
     }
   }
   val orbOn = (s.phase != Phase.BUSY || s.cancellable) && (s.signedIn || s.guest != null)
   // something over the home screen: a sheet, a dialog, the sign-in screen, Mozilla's page
-  val covered = nav.top != null
   // a TV's remote: on the orb at first (Compose would start on the title bar's first chip), once the window has it
   // (before, a request is lost) and the screen is laid out; back on what opened what was over it as that goes; and on
   // the orb if it's nowhere
@@ -252,8 +253,13 @@ fun Home(s: State, nav: Nav) {
 private fun TitleBar(s: State, nav: Nav, pill: MutableState<Rect?>? = null, brand: MutableState<Rect?>? = null, onBrand: (() -> Unit)? = null) {
   val screen = LocalScreen.current
   val phone = screen.phone
-  val height = if (phone) 60.dp else 68.dp
-  SubcomposeLayout(Modifier.fillMaxWidth().height(height).padding(start = if (phone) 16.dp else 28.dp, end = if (phone) 12.dp else 24.dp)) { c ->
+  val p = LocalPalette.current
+  SubcomposeLayout(
+    Modifier.fillMaxWidth().height(screen.toolbarHeight)
+      .background(p.bg)
+      .drawBehind { drawLine(p.line, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 1.dp.toPx()) }
+      .padding(start = if (phone) 12.dp else 20.dp, end = if (phone) 12.dp else 20.dp),
+  ) { c ->
     val loose = c.copy(minWidth = 0, maxWidth = Constraints.Infinity)
     var level = 0
     while (level < 3) {
@@ -296,8 +302,8 @@ private fun BarItems(
     DataChip(s, phone, words = level < 2, nav)
     AccountChip(s, phone, nav)
     val w = LocalWords.current
-    IconBtn(R.drawable.ic_terminal, w.t("Logs")) { nav.open(SheetId.LOGS) }
-    IconBtn(R.drawable.ic_sliders, w.t("Settings")) { nav.open(SheetId.SETTINGS) }
+    IconBtn(R.drawable.ic_terminal, w.t("Logs"), active = nav.sheet == SheetId.LOGS) { nav.toggle(SheetId.LOGS) }
+    IconBtn(R.drawable.ic_sliders, w.t("Settings"), active = nav.sheet == SheetId.SETTINGS) { nav.toggle(SheetId.SETTINGS) }
   }
 }
 
@@ -326,7 +332,7 @@ private fun Brand(phone: Boolean, word: Boolean, bounds: MutableState<Rect?>? = 
     )
     if (word) {
       CssText(
-        "Foxhole",
+        w.t("Foxhole Minimal"),
         style = TextStyle(brush = linear(90f, Stop(Color.White), Stop(Color(0xFFFFD2B0), 0.55f), Stop(Color(0xFFFF9F6B))))
           .css(if (phone) 18f else 19f, 750, spacing = -0.02f, lineHeight = 1.2f),
       )
@@ -343,9 +349,13 @@ private fun DataChip(s: State, phone: Boolean, words: Boolean, nav: Nav) {
   val r = s.relayStats
   val nf = remember { NumberFormat.getIntegerInstance() }
   val fraction = if (r != null) (1f - r.relayed / 20000f).coerceAtLeast(0f) else if (u == null) 0f else if (u.unlimited) 1f else u.fraction
+  val unlimited = r == null && u?.unlimited == true
   val shown by animateFloatAsState(fraction, tween(1400, easing = Out), label = "ring")
-  Chip(w.t("Data: what's left, and the sites that spend it"), start = if (!words) 4.dp else if (phone) 3.dp else 4.dp, end = if (words) (if (phone) 11.dp else 14.dp) else 4.dp, onClick = { nav.open(SheetId.DATA) }) {
-    Box(contentAlignment = Alignment.Center) {
+  Chip(w.t("Data: what's left, and the sites that spend it"), start = if (!words) 4.dp else if (phone) 3.dp else 4.dp, end = if (words) (if (phone) 11.dp else 14.dp) else 4.dp,
+    active = nav.sheet == SheetId.DATA, onClick = { nav.toggle(SheetId.DATA) },
+  ) {
+    if (unlimited) Ico(R.drawable.ic_unlimited, size = 20.dp, tint = p.a2)
+    else Box(contentAlignment = Alignment.Center) {
       Canvas(Modifier.size(if (phone) 30.dp else 32.dp)) {
         val k = size.width / 36f
         val sw = 3.4f * k
@@ -360,10 +370,8 @@ private fun DataChip(s: State, phone: Boolean, words: Boolean, nav: Nav) {
       if (!words) {
         val part = fraction.coerceIn(0f, 1f)
         val pct = kotlin.math.floor(part * 100).toInt()
-        val inf = r == null && u?.unlimited == true
         val said = when {
           r == null && u == null -> AnnotatedString("—")
-          inf -> AnnotatedString("∞")
           else -> buildAnnotatedString {
             append(if (part > 0f && pct == 0) "<1" else pct.toString())
             withStyle(SpanStyle(fontSize = 6.5.sp, fontWeight = FontWeight(700))) { append("%") }
@@ -372,16 +380,16 @@ private fun DataChip(s: State, phone: Boolean, words: Boolean, nav: Nav) {
         CssText(
           said,
           Modifier.semantics { invisibleToUser() },
-          style = baseText().css(if (inf) 15f else 9f, if (inf) 700 else 800, p.ink, lineHeight = 1f, spacing = if (inf) 0f else -0.04f).merge(TextStyle(fontFeatureSettings = "tnum")),
+          style = baseText().css(9f, 800, p.ink, lineHeight = 1f, spacing = -0.04f).merge(TextStyle(fontFeatureSettings = "tnum")),
           maxLines = 1, softWrap = false,
         )
       }
     }
     if (words) {
       Column {
-        if (!phone) Key(if (r != null) w.t("Relay") else w.t("Data"), color = p.ink3, size = 10f, lineHeight = 1.15f, spacing = 0.14f)
+        if (!phone && !unlimited) Key(if (r != null) w.t("Relay") else w.t("Data"), color = p.ink3, size = 10f, lineHeight = 1.15f, spacing = 0.14f)
         CssText(
-          if (r != null) w.t("{} sent", nf.format(r.relayed)) else if (u == null) "—" else if (u.unlimited) w.t("Unlimited") else w.t("{} left", u.left),
+          if (r != null) w.t("{} sent", nf.format(r.relayed)) else if (u == null) "—" else if (u.unlimited) w.t("Unlimited data") else w.t("{} left", u.left),
           style = baseText().css(13f, 650, lineHeight = 1.15f).merge(TextStyle(fontFeatureSettings = "tnum")),
           maxLines = 1,
         )
@@ -417,7 +425,8 @@ private fun AccountChip(s: State, phone: Boolean, nav: Nav) {
   val guest = s.guest != null
   Chip(
     if (guest) w.t("Sign in") else w.t("Account and settings"), start = if (name) 6.dp else 5.dp, end = if (name) 14.dp else 5.dp,
-    onClick = { if (guest) Client.fire("showSignIn") else nav.open(SheetId.SETTINGS) },
+    active = if (guest) null else nav.sheet == SheetId.ACCOUNT,
+    onClick = { if (guest) Client.fire("showSignIn") else nav.toggle(SheetId.ACCOUNT) },
   ) {
     Avatar(s.email)
     if (name) Line(s.email ?: if (guest) w.t("Sign in") else w.t("Mozilla account"), baseText().css(13f, 600, p.ink2), Modifier.widthIn(max = 150.dp))

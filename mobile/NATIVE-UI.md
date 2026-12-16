@@ -79,8 +79,8 @@ through `FoxholeModule.kt` today, straight to the Kotlin client after this.
      only while it's drawn (the comet round the orb while connecting, the spinners): idle, still draws no frame.
    - The connection ring uses a Compose Canvas. Its progress indicator runs only while busy.
    - Fonts: TTF builds of Golos Text and Vazirmatn, since Android can't read the window's `.woff2`.
-   - A script in `mobile/scripts/` converts `index.html`'s 43 icons and `gui/renderer/flags/`' 34 flags to vector
-     drawables. Re-run it when they change.
+   - `node mobile/scripts/vectors.mjs` generates vector icons and connection faces from the desktop renderer.
+     It renders the country flags as 4:3 PNGs with `rsvg-convert`. Re-run it after changing the shared artwork.
 4. **The platform's own parts.**
    - Edge-to-edge, with room for the system bars and the keyboard.
    - Back closes the top sheet or dialog, as `foxholeBack` does in `phone.js`. With nothing open, the app goes to the

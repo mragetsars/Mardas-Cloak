@@ -43,9 +43,14 @@ app.whenReady().then(async () => {
   const actions = [];
   ipcMain.handle("act", (_, name) => {
     actions.push(name);
-    return name === "state" ? state : null;
+    if (name === "state") return state;
+    if (name === "appIcons") return {
+      iconFixture: "data:image/svg+xml;base64," + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#58aaff"/></svg>').toString("base64"),
+    };
+    return null;
   });
   const win32 = process.platform === "win32";
+  const wayland = app.commandLine.getSwitchValue("ozone-platform") === "wayland";
   let win, loaded = false;
   const panel = createPanel({ width: 1120, height: 740, show: false, autoHideMenuBar: true },
     // Keep this hidden test window painting while it crosses the mobile breakpoint.
@@ -95,7 +100,8 @@ app.whenReady().then(async () => {
         return [visible(".fox-asleep"), visible(".fox-awake"), gray, fills[0], svg.getAnimations({ subtree: true }).length];
       })()`);
       const fur = mode === "dark" ? "rgb(153, 153, 153)" : "rgb(133, 133, 133)";
-      assert.deepEqual(face, [!connected, connected, !connected, connected ? "rgb(255, 113, 57)" : fur, 0], mode + " " + name);
+      assert.equal(await read('getComputedStyle(document.querySelector(".fox-head")).transform'), "none");
+    assert.deepEqual(face, [!connected, connected, !connected, connected ? "rgb(255, 113, 57)" : fur, 0], mode + " " + name);
     }
     // Auto selection and its live endpoint are different concepts.
     assert.deepEqual(await read(`(() => {
@@ -157,9 +163,10 @@ app.whenReady().then(async () => {
     panel.contents.send("state", state);
     await wait(80);
     console.log(mode, "fox states, sort, flags, refresh, toast and RTL search OK");
-    for (const width of [330, 760, 761, 1120]) {
-      win.setContentSize(width, 640);
-      // A Wayland compositor owns the actual bounds, including on hidden windows.
+    const widths = wayland ? [await read("innerWidth")] : [330, 760, 761, 1120];
+    for (const width of widths) {
+      // A hidden Wayland window can miss compositor resize acknowledgements.
+      if (!wayland) win.setContentSize(width, 640);
       for (let i = 0; i < 20 && await read("innerWidth") !== width; i++) await wait(150);
       await wait(150);
       const result = await read(`(() => {
@@ -277,6 +284,57 @@ app.whenReady().then(async () => {
   assert.equal(await focused(), "open-settings");
   assert.ok(await read('document.getElementById("open-settings").ariaExpanded === "false" && !document.body.hasAttribute("data-docked")'));
   console.log("Caption clear, edge panel, nested modal focus and Escape OK");
+  await read(`(() => {
+    const click = id => document.getElementById(id).click();
+    click("open-settings");
+    click("account");
+  })()`);
+  assert.equal(await focused(), "account-heading");
+  assert.deepEqual(await read(`["account", "open-settings"].map(id => document.getElementById(id).ariaExpanded)`), ["true", "false"]);
+  await read('document.getElementById("account").click()');
+  assert.equal(await focused(), "account");
+  await read('document.getElementById("open-logs").click()');
+  assert.equal(await read('document.getElementById("sheet-logs").ariaModal'), "false");
+  assert.equal(await read('document.getElementById("open-logs").ariaExpanded'), "true");
+  await read('document.getElementById("open-logs").click()');
+  assert.equal(await read('document.getElementById("open-logs").ariaExpanded'), "false");
+  // The actual browser hit test catches an inert title bar and a scrim placed over it.
+  if (!wayland) win.setContentSize(540, 640);
+  for (let i = 0; !wayland && i < 20 && await read("innerWidth") > 550; i++) await wait(150);
+  for (const id of ["open-logs", "account", "open-settings", "data-chip"]) {
+    assert.ok(await read(`(async () => {
+      const button = document.getElementById(${JSON.stringify(id)});
+      button.click();
+      await Promise.resolve();
+      const { x, y, width, height } = button.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2)?.closest("button");
+      if (hit === button) hit.click();
+      return hit === button && button.ariaExpanded === "false" && !document.querySelector(".sheet.on");
+    })()`), id + " stays clickable while its sheet is open");
+  }
+  if (!wayland) win.setContentSize(1120, 740);
+  for (let i = 0; i < 20 && await read("innerWidth") < 1000; i++) await wait(150);
+  const iconState = structuredClone(state);
+  iconState.split.icons = 1;
+  iconState.split.rules = [
+    { match: "app:iconFixture", app: "Example photo editor with a long app name", via: "vpn", hits: 0 },
+    { match: "app:missing", app: "Example sync client", via: "direct", hits: 50 },
+  ];
+  panel.contents.send("state", iconState);
+  await wait(180);
+  await read('document.getElementById("c-split").click()');
+  assert.ok(await read(`(() => {
+    for (const a of document.querySelectorAll("#sheet-split").item(0).getAnimations()) a.finish();
+    const rows = [...document.querySelectorAll("#split-rules .m.app")];
+    return rows.length === 2 && rows[0].firstElementChild.matches("img.app-ico") && rows[1].firstElementChild.matches("svg.i") &&
+      rows.every(row => {
+        const icon = row.firstElementChild.getBoundingClientRect();
+        const text = row.lastElementChild.getBoundingClientRect();
+        return icon.width === 18 && icon.height === 18 && icon.left - text.right >= 7 &&
+          Math.abs(icon.y + icon.height / 2 - text.y - text.height / 2) <= 1;
+      });
+  })()`), "App and fallback icons stay aligned and spaced in RTL split rules");
+  console.log("Header toggles, split rule icons and level fox artwork OK");
   await read('document.getElementById("c-shield").click()');
   await wait(220);
   await read('window.filterButton = document.querySelector("#shield-lists button"); filterButton.focus()');

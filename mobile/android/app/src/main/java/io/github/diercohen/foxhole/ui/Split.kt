@@ -578,7 +578,6 @@ private fun Rules(s: State, nav: Nav, what: String) {
   val w = LocalWords.current
   val sp = s.split
   val icons by Client.appIcons.collectAsState()
-  val rtl = LocalType.current.rtl // Persian's words: no capitals, no spaced letters
   val empty = w.t(
     "<div class=\"empty\"><b>No {} yet</b>Everything goes {}.</div>",
     what, if (sp.default == "vpn") w.t("through the VPN") else w.t("direct"),
@@ -586,17 +585,13 @@ private fun Rules(s: State, nav: Nav, what: String) {
   RuleList(sp.rules, { it.match }, empty, nav.splitFirst, "removeRule") { r, mod ->
     RuleRow(mod, way = { Via(if (r.via == "vpn") "VPN" else w.t("Direct"), r.via == "vpn", { Client.fire("toggleRule", r.match) }) }) {
       if (r.app != null) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+          Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           val icon = icons[r.match.removePrefix("app:")]
-          if (icon != null) AppIcon(icon, 18.dp, Modifier.padding(end = 8.dp))
-          else {
-            val tagShape = RoundedCornerShape(6.dp)
-            CssText(
-              if (rtl) w.t("App") else w.t("App").uppercase(),
-              Modifier.padding(end = 7.dp).background(Color.White.copy(alpha = 0.08f), tagShape).padding(horizontal = 6.dp, vertical = 1.dp),
-              style = baseText().css(10f, 700, p.ink3, spacing = if (rtl) 0f else 0.04f), maxLines = 1,
-            )
-          }
+          if (icon != null) AppIcon(icon, 18.dp)
+          else Ico(R.drawable.ic_apps, size = 18.dp, tint = p.ink3)
           CssText(r.app, style = baseText().css(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
       } else RuleSite(r.match)

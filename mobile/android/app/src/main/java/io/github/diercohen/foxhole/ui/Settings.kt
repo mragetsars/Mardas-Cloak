@@ -115,13 +115,14 @@ fun ColumnScope.Settings(s: State, nav: Nav) {
   val w = LocalWords.current
   val tv = LocalTv.current
   val d = nav.settings
-  SheetHead(R.drawable.ic_sliders, w.t("Settings"), w.t("The proxy, sharing it, and your account."), nav)
+  SheetHead(R.drawable.ic_sliders, w.t("Settings"), "", nav)
   // typed values stay until saved; a change from elsewhere (a save) shows here
   LaunchedEffect(s.settings.port) { d.port = s.settings.port.toString() }
   LaunchedEffect(s.settings.username) { d.username = s.settings.username }
   LaunchedEffect(s.settings.password) { d.password = s.settings.password }
   LaunchedEffect(s.disguise) { d.disguiseError = null }
   SheetBody {
+    SettingsSection(w.t("General"))
     val key = nav.opened
     var i = 0
     Group(i++, key) {
@@ -135,12 +136,14 @@ fun ColumnScope.Settings(s: State, nav: Nav) {
       )
     }
     s.motion?.let { m -> Group(i++, key) { ReduceMotion(m) } }
+    SettingsSection(w.t("Network and sharing"))
     if (SHOW_NET && !tv) Group(i++, key) { Net(s) }
     val share = s.settings.share
     Group(i++, key, line = false, bottom = 0.dp) { Share(s) }
     Group(i++, key, line = !share, bottom = if (share) 0.dp else 18.dp) { Port(d) }
     if (share) Group(i++, key) { Login(d) }
     if (!tv) Group(i++, key) { Disguise(s, d) }
+    SettingsSection(w.t("Connection methods"))
     // the Bridge (#bridge-zone), in Cloudflare's orange, then Relay (#relay-zone), in its purple: in short, what's kept
     // and what's left of its day (Ways.kt BridgeSum, RelaySum); all of it in its Manage
     RelayZone(Modifier.groupRise(i++, key), Zone.BRIDGE) {
@@ -150,14 +153,31 @@ fun ColumnScope.Settings(s: State, nav: Nav) {
       Group(0, key, line = false, rise = false) { RelaySum(s, nav) }
     }
     NoteLine(s.settingsNote)
-    Group(i++, key) { Channel() }
-    // Mozilla accounts (#accounts-zone): a section of its own as the Bridge's and Relay's, in Firefox's purple with its fox
-    RelayZone(Modifier.groupRise(i++, key), Zone.ACCOUNTS) {
-      Group(0, key, line = false, rise = false) { Accounts(s, nav, d) }
-    }
+    SettingsSection(w.t("Account"))
+    Group(i++, key) { Accounts(s, nav, d) }
     s.reports?.let { r -> Group(i++, key) { UsageReports(r) } }
+    SettingsSection(w.t("About"))
+    Group(i++, key) { Channel() }
     s.posts?.let { n -> Group(i++, key) { NewsCard(n, nav) } }
     Group(i, key, line = false) { About(s, nav) }
+  }
+}
+
+@Composable
+private fun SettingsSection(title: String) {
+  val p = LocalPalette.current
+  CssText(
+    title, Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
+    style = baseText().css(13f, 600, p.ink3),
+  )
+}
+
+@Composable
+fun ColumnScope.Account(s: State, nav: Nav) {
+  val w = LocalWords.current
+  SheetHead(R.drawable.ic_user, w.t("Account"), "", nav)
+  SheetBody {
+    Group(0, nav.opened, line = false, rise = false) { Accounts(s, nav, nav.settings) }
   }
 }
 
@@ -443,13 +463,11 @@ fun Modifier.shake(count: Int): Modifier {
   return graphicsLayer { translationX = x.value.dp.toPx() }
 }
 
-/** Settings' sections in a card of their own: the Bridge's, Relay's, and Mozilla accounts'. */
-private enum class Zone { BRIDGE, RELAY, ACCOUNTS }
+private enum class Zone { BRIDGE, RELAY }
 
 /**
  * A section of Settings in a card (style.css .relay-zone): Relay's, in its deep purple; the Bridge's (.bridge-zone),
- * in Cloudflare's deep orange; Mozilla accounts' (.accounts-zone), in the dark purple of Firefox's pages. A little
- * wider than the groups, its own group in it.
+ * in Cloudflare's deep orange.
  */
 @Composable
 private fun RelayZone(modifier: Modifier, zone: Zone, top: Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
@@ -469,16 +487,14 @@ private fun RelayZone(modifier: Modifier, zone: Zone, top: Dp = 14.dp, content: 
         color = when (zone) {
           Zone.BRIDGE -> Color(0x8CF38020)
           Zone.RELAY -> Color(0xB39B4DFF)
-          Zone.ACCOUNTS -> Color(0xBF7543E3)
         }
       }
-      .background(when (zone) { Zone.BRIDGE -> BRIDGE_ZONE; Zone.RELAY -> ZONE; Zone.ACCOUNTS -> ACCOUNTS_ZONE }, shape)
+      .background(when (zone) { Zone.BRIDGE -> BRIDGE_ZONE; Zone.RELAY -> ZONE }, shape)
       .insetShadow(
         shape, 0.dp, 0.dp, 1.dp,
         when (zone) {
           Zone.BRIDGE -> Color(0x47FAAE40)
           Zone.RELAY -> Color(0x3DC996FF)
-          Zone.ACCOUNTS -> Color(0x38C7A8FF)
         },
       )
       .insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.1f))
@@ -500,17 +516,6 @@ private val BRIDGE_ZONE = object : androidx.compose.ui.graphics.ShaderBrush() {
       shaders[0],
       android.graphics.PorterDuff.Mode.SRC_OVER,
     )
-  }
-}
-
-/** Mozilla accounts' ground (style.css .accounts-zone): Firefox's dark purple, a violet light from above. */
-private val ACCOUNTS_ZONE = object : androidx.compose.ui.graphics.ShaderBrush() {
-  override fun createShader(size: androidx.compose.ui.geometry.Size): android.graphics.Shader {
-    val shaders = listOf(
-      linear(180f, Color(0xFF210340), Color(0xFF210340)),
-      radial(0.5f, -0.18f, Stop(Color(0x8C7543E3)), Stop(Color.Transparent, 0.72f), rx = 0.74f, ry = 1.18f),
-    ).map { (it as androidx.compose.ui.graphics.ShaderBrush).createShader(size) }
-    return android.graphics.ComposeShader(shaders[0], shaders[1], android.graphics.PorterDuff.Mode.SRC_OVER)
   }
 }
 

@@ -1,4 +1,5 @@
 <resources>
+    <string name="app_name">Foxhole Minimal</string>
     <!-- on a phone set to Russian, disguise mode's name in the launcher: its own calculator's -->
     <string name="calculator">Калькулятор</string>
     <!-- Foxhole in Russian (Settings → Language, or a phone set to Russian): the tile, widget and notification -->

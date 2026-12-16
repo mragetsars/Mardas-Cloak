@@ -319,7 +319,7 @@ private fun wayBox(end: Color, start: Color, ground: Brush) = object : androidx.
  * goes in as the layer comes up (to `first` if it has one), and back to what opened the one over it as that goes.
  */
 @Composable
-fun Modifier.layer(nav: Nav, me: Any, first: FocusRequester? = null): Modifier {
+fun Modifier.layer(nav: Nav, me: Any, first: FocusRequester? = null, holdFocus: Boolean = true): Modifier {
   val tv = LocalTv.current
   val group = remember { FocusRequester() }
   val top = nav.top == me
@@ -328,7 +328,7 @@ fun Modifier.layer(nav: Nav, me: Any, first: FocusRequester? = null): Modifier {
   // got back, as Compose would otherwise start from the first control on the screen, which can be under it
   var has by remember { mutableStateOf(false) }
   LaunchedEffect(tv, top, window, has) {
-    if (!tv || !top || !window || has) return@LaunchedEffect
+    if (!tv || !top || !window || has || !holdFocus) return@LaunchedEffect
     fun take(r: FocusRequester?) = r != null && runCatching { r.requestFocus() }.getOrDefault(false)
     val back = nav.backTo(me)
     // laid out, its controls there to take it: some come a frame or two after (a text's links, once it's laid out)
@@ -339,7 +339,7 @@ fun Modifier.layer(nav: Nav, me: Any, first: FocusRequester? = null): Modifier {
   }
   return focusRequester(group).onFocusChanged { has = it.hasFocus }
     // a remote's held in it; a finger needn't be, and a field's focus has to be let go as the keyboard goes
-    .focusProperties { onExit = { if (tv && nav.top == me) cancelFocusChange() } }.focusGroup()
+    .focusProperties { onExit = { if (tv && holdFocus && nav.top == me) cancelFocusChange() } }.focusGroup()
 }
 
 // ── A sign-in, or a bridge or relay, from another device (app.js tvPanel; relayPanel) ─────────────────────────────────

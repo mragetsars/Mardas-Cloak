@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by mobile/scripts/vectors.mjs from gui/renderer/index.html: change it there, then run the script again. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="138dp"
+    android:viewportWidth="160" android:viewportHeight="138">
+  <group>
+    <path android:pathData="M72 42Q80 41 88 42C94 29 107 14 115 13C126 11 123 45 136 64Q140 71 151 72C157 73 155 78 150 81C159 82 157 88 150 91C155 94 150 98 144 100C120 108 107 123 80 123S40 108 16 100C10 98 5 94 10 91C3 88 1 82 10 81C5 78 3 73 9 72Q20 71 24 64C37 45 34 11 45 13C53 14 66 29 72 42Z" android:fillColor="#FFFF7139" />
+    <path android:pathData="M38 55Q40 21 46 25Q55 31 61 45Q49 48 38 55ZM122 55Q120 21 114 25Q105 31 99 45Q111 48 122 55Z" android:fillColor="#FFCB4829" />
+    <path android:pathData="M10 81C30 81 42 99 64 103H96C118 99 130 81 150 81C159 82 157 88 150 91C155 94 150 98 144 100C120 108 107 123 80 123S40 108 16 100C10 98 5 94 10 91C3 88 1 82 10 81Z" android:fillColor="#FFFFA557" />
+    <path android:pathData="M80 84C90 84 98 94 104 101C112 111 100 124 80 124S48 111 56 101C62 94 70 84 80 84Z" android:fillColor="#FFFFE1B5" />
+    <path android:pathData="M80 93C88 93 91 98 86 103Q80 109 74 103C69 98 72 93 80 93Z" android:fillColor="#FF27133F" />
+    <group>
+      <path android:pathData="M47,74a8,7.5 0 1 0 16,0a8,7.5 0 1 0 -16,0Z" android:fillColor="#FF27133F" />
+      <path android:pathData="M97,74a8,7.5 0 1 0 16,0a8,7.5 0 1 0 -16,0Z" android:fillColor="#FF27133F" />
+      <path android:pathData="M50.3,71.5a2.2,2.2 0 1 0 4.4,0a2.2,2.2 0 1 0 -4.4,0Z" android:fillColor="#FFFFFFFF" />
+      <path android:pathData="M100.3,71.5a2.2,2.2 0 1 0 4.4,0a2.2,2.2 0 1 0 -4.4,0Z" android:fillColor="#FFFFFFFF" />
+    </group>
+  </group>
+</vector>

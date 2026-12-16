@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.aparat.com">
-<title>Foxhole</title>
+<title>Foxhole Minimal</title>
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="controls.css">
@@ -89,7 +89,7 @@
   <div class="brand">
     <!-- the logo and the wordmark, one button: where the version's hidden (a narrow window: style.css), a click on
          either says it (app.js renderVerTip) -->
-    <button class="brand-btn" type="button" id="brand-btn" aria-label="Version" aria-controls="ver-tip" aria-expanded="false" disabled><svg class="logo" aria-hidden="true"><use href="#fox"/></svg><span class="word">Foxhole</span></button>
+    <button class="brand-btn" type="button" id="brand-btn" aria-label="Version" aria-controls="ver-tip" aria-expanded="false" disabled><svg class="logo" aria-hidden="true"><use href="#fox"/></svg><span class="word">Foxhole Minimal</span></button>
     <span class="ver" id="ver"></span>
   </div>
   <div class="grow"></div>
@@ -104,7 +104,7 @@
     </span>
     <div class="txt"><span class="k" id="data-k">Data</span><span class="v" id="data-v">—</span></div>
   </button>
-  <button class="chip account" id="account" title="Account and settings">
+  <button class="chip account" id="account" aria-controls="sheet-settings" aria-expanded="false" title="Account and settings">
     <span class="avatar" id="acct-avatar">?</span><span class="name" id="acct-name"></span>
   </button>
   <button class="icon-btn" id="open-logs" aria-controls="sheet-logs" aria-expanded="false" title="Logs" aria-label="Logs"><svg class="i"><use href="#i-terminal"/></svg></button>
@@ -422,7 +422,7 @@
     </div>
     <div class="group about">
       <svg class="logo" aria-hidden="true"><use href="#fox"/></svg>
-      <div class="grow"><b>Foxhole <span id="about-ver"></span></b><span id="about-update">Firefox's free VPN for your whole system. Unofficial, not affiliated with Mozilla.</span></div>
+      <div class="grow"><b>Foxhole Minimal <span id="about-ver"></span></b><span id="about-update">Firefox's free VPN for your whole system. Unofficial, not affiliated with Mozilla.</span></div>
       <button class="btn" id="open-repo"><svg class="i"><use href="#i-github"/></svg>GitHub</button>
     </div>
   </div>
@@ -464,7 +464,7 @@
   </div>
 </section>
 
-<section class="sheet wide" id="sheet-logs" aria-label="Logs">
+<section class="sheet" id="sheet-logs" aria-label="Logs">
   <header><span class="badge"><svg class="i"><use href="#i-terminal"/></svg></span><div><h2>Logs</h2><p id="logs-count">Proxy failures and tun2socks output, live.</p></div><button class="btn" id="copy-logs"><svg class="i"><use href="#i-copy"/></svg>Copy all</button><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="logs" id="logs"></div>
 </section>

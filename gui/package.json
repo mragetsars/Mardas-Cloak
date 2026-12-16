@@ -2,7 +2,7 @@
   "name": "foxhole-desktop",
   "productName": "Foxhole",
   "desktopName": "foxhole-desktop.desktop",
-  "version": "2.2.7",
+  "version": "2.2.8",
   "description": "Foxhole VPN's desktop app: Firefox's free VPN for your whole system (unofficial)",
   "homepage": "https://github.com/DierCohen/foxhole-vpn#readme",
   "author": "Dier Cohen",
@@ -31,10 +31,10 @@
     "toolsets": { "appimage": "1.0.3" },
     "files": ["start.js", "main.js", "panel.js", "chrome.js", "updates.js", "signinwindow.js", "signinpage.js", "videoframes.js", "controller.js", "tray.js", "badge.js", "updater.js", "phoneapk.js", "autostart.js", "appmenu.js", "takeover.js", "appimage.js", "preload.cjs", "signin.cjs", "renderer/**/*", "!renderer/img/kit-*", "!renderer/img/fox-curious.svg", "!renderer/fonts/GolosText-latin.woff2", "dist/**/*", "build/icon.png", "build/tray/*.png", "build/flags/*.png"],
     "mac": { "icon": "build/icon.icns", "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }], "category": "public.app-category.utilities", "identity": "-", "hardenedRuntime": false,
-      "extendInfo": { "NSCameraUsageDescription": "Foxhole scans another device's QR code with the camera, to sign it in." },
+      "extendInfo": { "CFBundleDisplayName": "Foxhole Minimal", "NSCameraUsageDescription": "Foxhole scans another device's QR code with the camera, to sign it in." },
       "artifactName": "${productName}-${version}-${arch}.${ext}" },
     "win": { "icon": "build/icon.ico", "target": "nsis", "electronLanguages": ["en-US", "fa", "ru"] },
-    "nsis": { "artifactName": "${productName}-${version}-setup.${ext}" },
+    "nsis": { "artifactName": "${productName}-${version}-setup.${ext}", "shortcutName": "Foxhole Minimal", "uninstallDisplayName": "Foxhole Minimal ${version}" },
     "appImage": { "artifactName": "${productName}-${version}.${ext}", "executableArgs": ["--no-sandbox"] },
     "deb": { "artifactName": "foxhole-desktop_${version}_amd64.${ext}" },
     "linux": {
@@ -42,7 +42,7 @@
       "category": "Network",
       "icon": "build/linux-icons",
       "synopsis": "Firefox's free VPN for your whole system (unofficial)",
-      "desktop": { "entry": { "Keywords": "VPN;Proxy;Firefox;Mozilla;" } },
+      "desktop": { "entry": { "Name": "Foxhole Minimal", "Keywords": "VPN;Proxy;Firefox;Mozilla;" } },
       "maintainer": "Dier Cohen <DierCohen@users.noreply.github.com>"
     }
   }

@@ -18,7 +18,7 @@ body[data-inactive] .titlebar > * { opacity: .7; }
 .brand, .brand-btn { display: flex; align-items: center; gap: 8px; }
 .titlebar .brand-btn:disabled { cursor: default; -webkit-app-region: drag; }
 .brand .logo { width: 18px; height: 18px; }
-.word { font-size: 13px; font-weight: 600; letter-spacing: -.025em; }
+.word { white-space: nowrap; font-size: 13px; font-weight: 600; letter-spacing: -.025em; }
 .ver { font: 400 11px/16px var(--mono); color: var(--ink-3); direction: ltr; }
 .chip { height: 26px; padding: 0 7px; font-size: 12px; gap: 7px; }
 .chip .txt { display: flex; gap: 5px; align-items: baseline; }
@@ -87,11 +87,9 @@ body[data-inactive] .titlebar > * { opacity: .7; }
 @media (prefers-color-scheme: light) {
   .connection-fox { --fur: #858585; --ear: #555; --cheek: #ababab; --muzzle: #dedede; color: #1d1d1d; }
 }
-.fox-head { transform-origin: center; transform: rotate(-7deg); }
 .fox-awake { display: none; }
 body:is([data-phase=on],[data-phase=global]):not([data-lost],[data-blocking]) .connection-fox {
   --fur: var(--brand-orange); --ear: #cb4829; --cheek: #ffa557; --muzzle: #ffe1b5; color: #27133f;
-  .fox-head { transform: none; }
   .fox-asleep { display: none; }
   .fox-awake { display: inline; }
 }

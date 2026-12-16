@@ -566,7 +566,7 @@ globalThis.RU = {
   "Add": "Добавить",
   "An app's rule covers all its connections; a site covers its subdomains, and the most specific rule wins. Direct sites and apps see your real IP. Changes apply to new connections.": "Правило приложения охватывает все его соединения, правило сайта — его поддомены, и побеждает самое точное правило. При прямом подключении виден ваш настоящий IP. Изменения действуют для новых соединений.",
   "<div class=\"hint\">Turn on to use the VPN from {}, on the same Wi-Fi.</div>": "<div class=\"hint\">Включите, чтобы использовать VPN на {} в той же сети Wi-Fi.</div>",
-  "The proxy, sharing it, and your account.": "Прокси, общий доступ к нему и ваш аккаунт.",
+  "Foxhole Minimal": "Foxhole Minimal",
   "General": "Общие",
   "Network and sharing": "Сеть и общий доступ",
   "Connection methods": "Способы подключения",

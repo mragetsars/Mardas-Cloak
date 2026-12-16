@@ -34,12 +34,6 @@ class FoxholeActivity : ComponentActivity() {
     setContent(recomposer) { App() }
   }
 
-  // where a finger is, anywhere: the fox looks toward it
-  override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-    io.github.diercohen.foxhole.ui.Gaze.touched(ev)
-    return super.dispatchTouchEvent(ev)
-  }
-
   // a QR code scanned with the camera app: a TV's page opens Foxhole with foxhole://tv?l=…; or a tap on the bridge's
   // notification, with foxhole://bridge (FoxholeService.bridgeOut)
   override fun onNewIntent(intent: Intent) {

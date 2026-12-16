@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -66,6 +67,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
@@ -192,46 +194,24 @@ object Pressed {
   var last: FocusRequester? = null
 }
 
-/** A location's flag, round (style.css .flag): a glass bead, ringed in the phase's color when it's the one connected. */
+/** Country flags keep their complete 4:3 artwork. Special locations use their own symbols. */
 @Composable
 fun Flag(code: String?, size: Dp = 36.dp, active: Boolean = false, modifier: Modifier = Modifier) {
   val p = LocalPalette.current
   val res = code?.let { FLAGS[it.uppercase()] }
-  val ring = if (active) Modifier.boxShadow(CircleShape, 0.dp, 20.dp, (-2).dp, p.a1).boxShadow(CircleShape, 0.dp, 0.dp, 2.dp, p.a1)
-  else Modifier.boxShadow(CircleShape, 0.dp, 0.dp, 1.5.dp, Color.White.copy(alpha = 0.14f))
+  val country = res != null && code != HUB
+  val shape = if (country) RoundedCornerShape(4.dp) else CircleShape
   Box(
-    modifier.size(size).boxShadow(CircleShape, 8.dp, 18.dp, (-8).dp, Color.Black.copy(alpha = 0.95f)).then(ring).clip(CircleShape)
-      .background(
-        when {
-          // Relay: its purple (style.css .flag.relay)
-          code == RELAY -> linear(135f, Stop(Color(0xFFD9A0FF)), Stop(Color(0xFF9B4DFF), 0.55f), Stop(Color(0xFFFF5AD8)))
-          code == FASTEST -> linear(135f, p.mint, p.sky) // the Fastest sort's colors (Locations.kt SortSeg)
-          code == HUB -> androidx.compose.ui.graphics.SolidColor(Color(0xFF321A69)) // Firefox's logo's own dark purple (style.css .flag.hub)
-          res == null -> linear(135f, Color(0xFF2E2545), Color(0xFF171222))
-          else -> androidx.compose.ui.graphics.SolidColor(Color(0xFF1C1628))
-        },
-      ),
+    modifier.size(width = size, height = if (country) size * 0.75f else size)
+      .clip(shape).background(if (code == HUB) Color(0xFF321A69) else p.bg)
+      .insetShadow(shape, 0.dp, 0.dp, 1.dp, if (active) p.a1 else p.line),
     contentAlignment = Alignment.Center,
   ) {
     when {
-      code == RELAY -> Ico(R.drawable.ic_relay, size = size * 0.5f, tint = Color.White)
-      code == FASTEST -> Ico(R.drawable.ic_bolt, size = size * 0.53f, tint = Color(0xFF08100D))
-      res == null -> CssText(code.orEmpty(), style = baseText().css(12f * size.value / 36f, 800, p.ink2, spacing = 0.04f))
-      // "Fox Knocks Hub": Firefox's logo (flag_hub.png) with room around it, cut round, as it is: not zoomed in as a
-      // flag is, and no glass shine over it (style.css .flag.hub)
-      code == HUB -> Image(painterResource(res), null, Modifier.fillMaxSize().padding(size * 0.12f).clip(CircleShape))
-      else -> {
-        Image(painterResource(res), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.04f; scaleY = 1.04f })
-        // light from the top left, shade underneath, a bright rim
-        Box(
-          Modifier.fillMaxSize()
-            .background(radial(0.32f, 0.10f, Stop(Color.White.copy(alpha = 0.62f)), Stop(Color.White.copy(alpha = 0.1f), 0.46f), Stop(Color.Transparent, 0.62f), rx = 0.9f, ry = 0.6f))
-            .background(radial(0.5f, 1.18f, Stop(Color.Black.copy(alpha = 0.5f)), Stop(Color.Transparent, 0.6f), rx = 1.2f, ry = 0.7f))
-            .insetShadow(CircleShape, 0.dp, 0.dp, 1.dp, Color.White.copy(alpha = 0.3f))
-            .insetShadow(CircleShape, 2.dp, 3.dp, 0.dp, Color.White.copy(alpha = 0.3f))
-            .insetShadow(CircleShape, (-3).dp, 6.dp, 0.dp, Color.Black.copy(alpha = 0.4f)),
-        )
-      }
+      code == RELAY -> Ico(R.drawable.ic_relay, size = size * 0.55f, tint = p.a2)
+      code == FASTEST -> Ico(R.drawable.ic_bolt, size = size * 0.55f, tint = p.a2)
+      res == null -> CssText(code.orEmpty(), style = baseText().css(12f * size.value / 36f, 700, p.ink2))
+      else -> Image(painterResource(res), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
   }
 }
@@ -251,10 +231,9 @@ const val HUB = "HUB"
 @Composable
 fun FlagInline(code: String, size: Dp) {
   val res = FLAGS[code.uppercase()] ?: return
-  Image(
-    painterResource(res), null,
-    Modifier.size(size).boxShadow(CircleShape, 2.dp, 8.dp, 0.dp, Color.Black.copy(alpha = 0.55f)).boxShadow(CircleShape, 0.dp, 0.dp, 1.dp, Color.White.copy(alpha = 0.28f)).clip(CircleShape),
-  )
+  val width = if (code == HUB) size else size * (4f / 3f)
+  val shape = if (code == HUB) CircleShape else RoundedCornerShape(2.dp)
+  Image(painterResource(res), null, Modifier.size(width, size).clip(shape), contentScale = ContentScale.Fit)
 }
 
 /** The title bar's square button (style.css .icon-btn; a phone's a little smaller): an icon, its label read out. */
@@ -264,25 +243,31 @@ fun IconBtn(
   label: String,
   size: Dp = if (LocalScreen.current.phone) 38.dp else 40.dp,
   radius: Dp = if (LocalScreen.current.phone) 13.dp else 14.dp,
+  active: Boolean? = null,
   onClick: () -> Unit,
 ) {
   val p = LocalPalette.current
   val shape = RoundedCornerShape(radius)
   Box(
-    Modifier.size(size).tap(radius, label = label, onClick = onClick).background(Color.White.copy(alpha = 0.045f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line),
+    Modifier.size(size).tap(radius, label = label, onClick = onClick).toolbarSelection(active)
+      .background(Color.White.copy(alpha = if (active == true) 0.14f else 0.045f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line),
     contentAlignment = Alignment.Center,
   ) { Ico(res, tint = p.ink2) }
 }
 
+private fun Modifier.toolbarSelection(active: Boolean?) =
+  if (active == null) this else semantics { selected = active }
+
 /** A chip of the title bar (style.css .chip; a phone's a little smaller): what's in it in a row. */
 @Composable
-fun Chip(label: String, start: Dp, end: Dp, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+fun Chip(label: String, start: Dp, end: Dp, active: Boolean? = null, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
   val p = LocalPalette.current
   val phone = LocalScreen.current.phone
   val r = if (phone) 13.dp else 14.dp
   val shape = RoundedCornerShape(r)
   Row(
-    Modifier.height(if (phone) 38.dp else 40.dp).tap(r, label = label, onClick = onClick).background(Color.White.copy(alpha = 0.045f), shape)
+    Modifier.height(if (phone) 38.dp else 40.dp).tap(r, label = label, onClick = onClick).toolbarSelection(active)
+      .background(Color.White.copy(alpha = if (active == true) 0.14f else 0.045f), shape)
       .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line).padding(start = start, end = end),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 10.dp),

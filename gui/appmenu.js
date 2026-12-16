@@ -31,7 +31,7 @@ const str = (s) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/\r/g,
 /** The menu entry for the AppImage `file`, started with `args`. */
 export const menuEntry = (file, args = []) => `[Desktop Entry]
 Type=Application
-Name=Foxhole
+Name=Foxhole Minimal
 Comment=Foxhole VPN's desktop app: Firefox's free VPN for your whole system (unofficial)
 Exec=${[file, ...args].map(execArg).join(" ")}
 TryExec=${str(file)}

@@ -1,14 +1,16 @@
 // The native screens' pictures as Android vector drawables (res/drawable): the window's icons and fox (index.html's
-// sprite, <symbol>s) as ic_<name>.xml and fox.xml, its flags (gui/renderer/flags/*.svg) as flag_<code>.xml, and the
+// sprite, <symbol>s) as ic_<name>.xml and fox.xml, and the
 // foxes of its pictures (gui/renderer/img: Firefox's curious fox and Kit's head and tail) as fox_curious.xml,
 // kit_head.xml and kit_tail.xml; and the fox in one color, for the status bar (ic_notify.xml) and the launcher's themed
-// icons (ic_launcher_monochrome.xml). Run it again after changing them: node scripts/vectors.mjs
+// icons (ic_launcher_monochrome.xml). Country flags use rsvg-convert for SVG features
+// such as linked shapes. Run again after changing the shared assets: node mobile/scripts/vectors.mjs
 //
 // The SVG here is simple, and so is this: shapes (path, rect, circle, ellipse, line, polygon, polyline) become paths;
 // groups and nested <svg>s become <group>s (a nested one clipped to its view box); fills and strokes are inherited as
 // SVG has them, and a <style>'s classes are applied; linear gradients, in their shapes' own box (SVG's default, the
 // fox's) or in the drawing's (userSpaceOnUse, turned by a gradientTransform that keeps their angles), are mapped onto
 // the drawing, their stops' opacity in their colors; a clip-path clips a group around what it's on.
+import { execFileSync } from "node:child_process";
 import { copyFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -274,6 +276,30 @@ for (const s of all(sprite, "symbol")) {
   icons++;
 }
 
+// The Android connection control uses the same face and eye states as the dashboard.
+const faceMarkup = html.match(/<svg class="connection-fox"[\s\S]*?<\/svg>/)?.[0];
+if (!faceMarkup) throw new Error("Missing connection face in the renderer");
+for (const awake of [false, true]) {
+  const face = parse(faceMarkup).kids[0];
+  const colors = {
+    "var(--fur)": awake ? "#ff7139" : "#999",
+    "var(--ear)": awake ? "#cb4829" : "#696969",
+    "var(--cheek)": awake ? "#ffa557" : "#bdbdbd",
+    "var(--muzzle)": awake ? "#ffe1b5" : "#e8e8e8",
+    currentColor: awake ? "#27133f" : "#242424",
+  };
+  function prepareShape(shape) {
+    const fill = shape.attrs.fill;
+    if (colors[fill]) shape.attrs.fill = colors[fill];
+    const hidden = awake ? "fox-asleep" : "fox-awake";
+    shape.kids = shape.kids.filter(child => child.attrs.class !== hidden);
+    shape.kids.forEach(prepareShape);
+  }
+  prepareShape(face);
+  const state = awake ? "awake" : "asleep";
+  writeFileSync(join(out, `connection_${state}.xml`), vector(face, {}, {}, [160, 138], "gui/renderer/index.html"));
+}
+
 // A3 is a single compound path. Use the same transparent eyes at every density.
 {
   const path = all(sprite, "symbol").find((s) => s.attrs.id === "fox").kids[0].attrs.d;
@@ -298,15 +324,17 @@ for (const f of IMGS) {
 // Kit looking in over the edge of the Locations' invite is a picture in the window too: the same one
 copyFileSync(join(root, "gui/renderer/img/kit-peek.webp"), join(out, "../drawable-nodpi/kit_peek.webp"));
 
-// the flags. Fox Knocks Hub's (hub.svg, Firefox's logo) is soft gradients and shadows, more than a vector drawable
-// draws: it's a picture, res/drawable-nodpi/flag_hub.png, that SVG drawn 192 px square. After changing it:
-// rsvg-convert -w 192 -h 192 gui/renderer/flags/hub.svg -o mobile/android/app/src/main/res/drawable-nodpi/flag_hub.png
-const PICTURES = new Set(["hub"]);
+// Keep each country's complete 4:3 SVG inside a 96 × 72 drawable for
+// high-density screens. librsvg supports references and clipping in the flag set.
+const flagOutput = join(out, "../drawable-nodpi");
 const flags = readdirSync(join(root, "gui/renderer/flags")).filter((f) => f.endsWith(".svg"));
 for (const f of flags) {
-  if (PICTURES.has(f.slice(0, -4))) continue;
-  const svg = parse(readFileSync(join(root, "gui/renderer/flags", f), "utf8")).kids[0];
-  writeFileSync(join(out, `flag_${f.slice(0, -4)}.xml`), vector(svg, {}, {}, 60, `gui/renderer/flags/${f}`));
+  const code = f.slice(0, -4);
+  if (code === "hub") continue; // the existing square Firefox artwork
+  execFileSync("rsvg-convert", [
+    "--width", "96", "--height", "72", "--keep-aspect-ratio",
+    "--output", join(flagOutput, `flag_${code}.png`), join(root, "gui/renderer/flags", f),
+  ]);
 }
 // the flags by their location's code, for the screens (ui/Flags.kt)
 const kt = join(mobile, "android/app/src/main/java/io/github/diercohen/foxhole/ui/Flags.kt");

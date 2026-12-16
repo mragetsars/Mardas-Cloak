@@ -323,6 +323,13 @@ function renderHeader() {
     $("#about-ver").textContent = S.version;
     $("#acct-avatar").innerHTML = avatar(S.email);
     $("#acct-name").textContent = S.email || (S.guest ? t`Sign in` : t`Mozilla account`);
+    if (S.guest) {
+      $("#account").removeAttribute("aria-controls");
+      $("#account").removeAttribute("aria-expanded");
+    } else {
+      attr($("#account"), "aria-controls", "sheet-settings");
+      attr($("#account"), "aria-expanded", String(openSheet === "settings" && accountPanel));
+    }
     $("#account").ariaLabel = $("#account").title = S.guest ? t`Sign in` : t`Account and settings`; // signed out, it brings the sign-in screen up
     $("#data-k").textContent = r ? t`Relay` : t`Data`;
     $("#data-v").textContent = r ? t`${r.relayed.toLocaleString()} sent` : !u ? "—" : u.unlimited ? t`Unlimited data` : t`${u.left} left`;
@@ -1471,7 +1478,7 @@ function renderSplit() {
     $("#split-rules").innerHTML = sp.rules.length
       ? sp.rules
           .map((r) => `<div class="rule${before && !before.has(r.match) ? " fresh" : ""}" data-match="${esc(r.match)}">
-            ${r.app !== null ? `<span class="m app" title="${esc(r.match.slice(4))}">${appIcon(r.match.slice(4)) || `<span class="tag">${t`App`}</span>`}${esc(r.app)}</span>` : `<span class="m" title="${esc(r.match)}">${esc(r.match)}</span>`}
+            ${r.app !== null ? `<span class="m app" title="${esc(r.match.slice(4))}">${appIcon(r.match.slice(4)) || icon("apps")}<span class="app-name" dir="auto">${esc(r.app)}</span></span>` : `<span class="m" title="${esc(r.match)}">${esc(r.match)}</span>`}
             <span class="hits">${r.hits ? t`${r.hits} matched` : ""}</span>
             <button class="via ${r.via}" data-toggle title="${t`Switch between VPN and direct`}">${r.via === "vpn" ? "VPN" : t`Direct`}</button>
             <button class="mini" data-remove title="${t`Remove`}">${icon("trash")}</button></div>`)
@@ -2575,13 +2582,19 @@ async function wifiAsk(btn) {
 // ── Sheets ─────────────────────────────────────────────────────────────────────────────────
 
 let openSheet = null;
+let accountPanel = false;
 const sheetTriggers = document.querySelectorAll('[aria-controls^="sheet-"]');
 function syncSheetLayout() {
   const panel = openSheet && document.getElementById("sheet-" + openSheet);
-  const docked = !!panel && !panel.classList.contains("wide") && !locationsSheet();
+  const headerAvailable = !!panel && openSheet !== "locations" && !logsFrom;
+  const docked = headerAvailable && !locationsSheet();
+  document.body.toggleAttribute("data-sheet-navigation", headerAvailable);
   document.body.toggleAttribute("data-docked", docked);
   for (const trigger of sheetTriggers) {
-    trigger.setAttribute("aria-expanded", String(trigger.getAttribute("aria-controls") === panel?.id));
+    if (!trigger.hasAttribute("aria-controls")) continue;
+    const controlsPanel = trigger.getAttribute("aria-controls") === panel?.id;
+    const matchesSettingsEntry = panel?.id !== "sheet-settings" || (trigger.id === "account") === accountPanel;
+    attr(trigger, "aria-expanded", String(controlsPanel && matchesSettingsEntry));
   }
   $("#scrim").classList.toggle("on", !!S?.pw || (!!panel && !docked));
 }
@@ -2599,11 +2612,12 @@ function drawAutostart(on) {
 
 // .locations: a sheet in a narrow window (panels.css), the side panel elsewhere. The Logs `from` a dialog's See logs: over
 // it, which waits under them (the offline dialog's wait goes on), out of the keyboard's way till they close
-function showSheet(name, line, from) {
+function showSheet(name, line, from, { account = false } = {}) {
   for (const el of document.querySelectorAll(".sheet, .locations")) el.classList.toggle("on", el.id === `sheet-${name}`);
   if (openSheet === "logs" && name !== "logs") releaseLogs();
   if (openSheet === "data") clearTimeout(dataTimer);
   openSheet = name;
+  accountPanel = name === "settings" && account;
   if (S?.reports?.on) void act("opened", name); // counted (reports.ts)
   clearTimeout(logsOverTimer);
   logsUnder(false);
@@ -2611,8 +2625,18 @@ function showSheet(name, line, from) {
   document.body.toggleAttribute("data-logs-over", !!logsFrom);
   if (logsFrom) logsUnder(true), $("#sheet-logs [data-close]").focus({ preventScroll: true });
   syncSheetLayout();
-  if (name === "settings") act("openSettings");
-  if (name === "settings") void act("autostart").then(drawAutostart);
+  if (name === "settings") {
+    act("openSettings");
+    void act("autostart").then(drawAutostart);
+    if (accountPanel) {
+      const heading = $("#account-heading");
+      heading.scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+    } else {
+      $("#sheet-settings .scroll").scrollTop = 0;
+      $("#sheet-settings [data-close]").focus({ preventScroll: true });
+    }
+  }
   if (name === "split") act("openSplit");
   if (name === "locations") act("checkServers"); // which of them answer here, if not looked at lately
   if (name === "logs") void readLogs(line);
@@ -2625,6 +2649,7 @@ function closeSheet() {
   if (openSheet === "logs") releaseLogs();
   if (openSheet === "data") clearTimeout(dataTimer);
   openSheet = null;
+  accountPanel = false;
   syncSheetLayout();
   const from = logsFrom;
   if (!from) return;
@@ -3351,16 +3376,12 @@ document.addEventListener("click", async (e) => {
     case "loc-check": return locationsClicked(), act("checkServersAgain"); // the Locations' head: the look under way stopped, and all looked at again from the start
     case "account": {
       if (S.guest) return act("showSignIn");
-      showSheet("settings");
-      const heading = $("#account-heading");
-      heading.scrollIntoView({ block: "start" });
-      heading.focus({ preventScroll: true });
-      return;
+      if (openSheet === "settings" && accountPanel) return closeSheet();
+      return showSheet("settings", undefined, undefined, { account: true });
     }
     case "open-settings":
-      if (openSheet !== "settings") $("#sheet-settings .scroll").scrollTop = 0;
-      return toggleSheet("settings");
-    case "open-logs": return showSheet("logs");
+      return openSheet === "settings" && accountPanel ? showSheet("settings") : toggleSheet("settings");
+    case "open-logs": return toggleSheet("logs");
     case "open-news": return showSheet("news");
     case "post-close": return closePost();
     case "post-go": { // its button: the site it's for, or the place in the window; and the post's been shown

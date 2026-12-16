@@ -51,7 +51,9 @@ fun Orb(
         },
       contentAlignment = Alignment.Center,
     ) {
-      Image(painterResource(R.drawable.fox), null, Modifier.offset(y = -size.d * 0.06f).size(size.d * 0.62f))
+      val awake = !lost && (phase == Phase.ON || phase == Phase.GLOBAL)
+      val face = if (awake) R.drawable.connection_awake else R.drawable.connection_asleep
+      Image(painterResource(face), null, Modifier.offset(y = -size.d * 0.06f).size(size.d * 0.62f))
       val rtl = LocalType.current.rtl
       CssText(
         if (rtl) label else label.uppercase(),

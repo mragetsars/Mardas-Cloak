@@ -190,7 +190,7 @@ app.whenReady().then(() => {
     minWidth: 330,
     minHeight: 360,
     show: false,
-    title: "Foxhole",
+    title: "Foxhole Minimal",
     autoHideMenuBar: true,
     icon: here("build/icon.png"),
   }, { preload: here("preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false },
