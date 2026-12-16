@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as wait } from "node:timers/promises";
 import { createPanel } from "./panel.js";
-import { windowChrome } from "./chrome.js";
+import { captionHeight, windowChrome } from "./chrome.js";
 
 const dir = import.meta.dirname;
 const temp = mkdtempSync(join(tmpdir(), "foxhole-ui-"));
@@ -25,9 +25,12 @@ app.whenReady().then(async () => {
     const mac = windowChrome("darwin", dark);
     assert.equal(mac.titleBarStyle, "hiddenInset");
     assert.equal(mac.titleBarOverlay, undefined);
+    assert.equal(mac.trafficLightPosition.y + 7, captionHeight("darwin") / 2);
+    assert.equal(captionHeight("win32"), 32);
     for (const os of ["win32", "linux"]) {
       const cfg = windowChrome(os, dark);
       assert.equal(cfg.frame, undefined);
+      assert.equal(cfg.titleBarOverlay.height, captionHeight(os));
       assert.equal(cfg.titleBarOverlay.color, cfg.backgroundColor);
       assert.notEqual(cfg.titleBarOverlay.symbolColor, cfg.backgroundColor);
     }
@@ -107,6 +110,7 @@ app.whenReady().then(async () => {
     // With real account metadata the old layout cropped the flag, displaced
     // Refresh and wrapped the Wi-Fi link between the two addresses.
     const real = structuredClone(state);
+    real.usage = { ...real.usage, unlimited: true };
     real.net = "Wi-Fi · name hidden";
     real.lanIp = "192.168.241.245";
     real.ip = "203.0.113.123";
@@ -115,6 +119,13 @@ app.whenReady().then(async () => {
     real.message = { id: 401, tone: "info", text: "disconnected", statusOnly: true };
     panel.contents.send("state", real);
     await wait(100);
+    assert.ok(await read(`(() => {
+      const dial = document.querySelector(".data-dial");
+      const icon = dial.querySelector(".unlimited use").getBoundingClientRect();
+      const chip = dial.parentElement.getBoundingClientRect();
+      return !dial.querySelector(".gauge").getClientRects().length && icon.width >= 16 &&
+        Math.abs(icon.top + icon.bottom - chip.top - chip.bottom) < 1;
+    })()`), "Unlimited uses a centered standalone vector");
     assert.deepEqual(await read(`(async () => {
       const row = document.querySelector('#list [data-code="GB"]');
       const flag = row.querySelector(".flag img");
@@ -164,14 +175,24 @@ app.whenReady().then(async () => {
         const orb = document.querySelector("#orb").getBoundingClientRect();
         const info = document.querySelector(".inspector").getBoundingClientRect();
         const ordered = mode.bottom <= face.top && face.bottom <= orb.top && orb.bottom <= info.top;
-        return { ordered, overflow: hero.scrollWidth - hero.clientWidth, over, width: innerWidth, excess: bar.scrollWidth - bar.clientWidth,
+        const box = bar.getBoundingClientRect();
+        const border = parseFloat(getComputedStyle(bar).borderBottomWidth);
+        const native = area?.height ?? 0;
+        // innerWidth is rounded to a whole DIP. Compare layout rectangles
+        // directly, and check where the snapped device-pixel border starts.
+        const stage = document.querySelector(".stage").getBoundingClientRect();
+        const aligned = box.left === stage.left && box.right === stage.right && box.bottom === stage.top;
+        return { aligned, height: box.height, native, border, ordered, overflow: hero.scrollWidth - hero.clientWidth, over, width: innerWidth, excess: bar.scrollWidth - bar.clientWidth,
           drag: getComputedStyle(bar).webkitAppRegion, button: getComputedStyle(document.getElementById("account")).webkitAppRegion };
       })()`);
       if (app.commandLine.getSwitchValue("ozone-platform") === "x11") assert.equal(result.width, width, "test the requested X11 width");
       assert.ok(result.ordered && !result.overflow && !result.over && !result.excess, JSON.stringify(result));
+      const expected = Math.max(captionHeight(process.platform), result.native);
+      assert.ok(result.aligned && result.border > 0 && result.height === expected + 1 &&
+        result.height - result.border >= expected, JSON.stringify(result));
       assert.equal(result.drag, "drag");
       assert.equal(result.button, "no-drag");
-      console.log(mode, result.width, "OK");
+      console.log(mode, result.width, "caption", result.height, "native", result.native, "OK");
     }
   }
   // State changes in place, without a network or an actual VPN connection.
@@ -224,14 +245,18 @@ app.whenReady().then(async () => {
   panel.run('document.getElementById("open-settings").focus(); document.getElementById("open-settings").click()');
   while (!loaded) await wait(50);
   await wait(350);
-  assert.ok(await read('document.querySelector("#sheet-settings.on")?.getBoundingClientRect().top >= 56'));
+  assert.ok(await read('document.querySelector("#sheet-settings.on")?.getBoundingClientRect().top === document.querySelector(".titlebar").getBoundingClientRect().bottom'));
   assert.ok(await read(`(() => {
     const sheet = document.getElementById("sheet-settings");
     // A hidden BrowserWindow can pause the slide-in on its first frame.
     for (const effect of sheet.getAnimations()) effect.finish();
     const box = sheet.getBoundingClientRect();
     const scroll = sheet.querySelector(".scroll");
-    return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
+    const locations = document.getElementById("sheet-locations");
+    const rail = locations.getBoundingClientRect();
+    return box.left === rail.left && box.right === rail.right && box.bottom === rail.bottom &&
+      getComputedStyle(locations).visibility === "hidden" && sheet.getAttribute("aria-modal") === "false" &&
+      document.getElementById("open-settings").ariaExpanded === "true" && !document.querySelector("#scrim.on") &&
       scroll.scrollWidth <= scroll.clientWidth && getComputedStyle(scroll).overflowY === "auto";
   })()`), "settings fits the frame with an independent scroll area");
   const focused = () => read('document.activeElement.id || document.activeElement.closest(".sheet, .modal")?.id');
@@ -250,7 +275,8 @@ app.whenReady().then(async () => {
   assert.equal(await focused(), "sheet-settings");
   await key("Escape");
   assert.equal(await focused(), "open-settings");
-  console.log("Caption clear, nested modal focus and Escape OK");
+  assert.ok(await read('document.getElementById("open-settings").ariaExpanded === "false" && !document.body.hasAttribute("data-docked")'));
+  console.log("Caption clear, edge panel, nested modal focus and Escape OK");
   await read('document.getElementById("c-shield").click()');
   await wait(220);
   await read('window.filterButton = document.querySelector("#shield-lists button"); filterButton.focus()');

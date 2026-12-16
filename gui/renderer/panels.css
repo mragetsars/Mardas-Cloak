@@ -1,26 +1,34 @@
-/* Sheet navigation. Never paint over the caption, including on short windows. */
-body:has(.scrim.on,.modal.on,.overlay.on) .titlebar > button { visibility: hidden; }
-body:has(.scrim.on,.modal.on,.overlay.on) .brand-btn { pointer-events: none; -webkit-app-region: drag; interactivity: inert; }
-body:has(.sheet.on,.modal.on,.overlay.on) .stage, body:has(.locations.on) .hero { interactivity: inert; }
+/* Regular panels replace Locations in place. Only full-width sheets, logs
+   and dialogs take over the workspace. Native window controls stay operable. */
+body:has(.scrim.on,.modal.on,.overlay.on) .titlebar button {
+  pointer-events: none; -webkit-app-region: drag; interactivity: inert;
+}
+body:has(.scrim.on,.modal.on) .titlebar > button { opacity: .55; }
+body:has(.overlay.on) .titlebar > button { visibility: hidden; }
+body:has(.scrim.on) .hero, body:has(.sheet.on:not([aria-modal=false]),.modal.on,.overlay.on) .stage { interactivity: inert; }
+body[data-docked] .locations { visibility: hidden; interactivity: inert; }
 .scrim, .modal, .overlay { position: fixed; inset: var(--caption) 0 0; }
 .scrim { z-index: 40; pointer-events: none; background: var(--backdrop); opacity: 0; transition: opacity .16s; }
 .scrim.on { opacity: 1; pointer-events: auto; }
 body[data-logs-over] .scrim { z-index: 85; }
 body[data-logs-over] #sheet-logs { z-index: 86; }
 .sheet {
-  position: fixed; inset-block: calc(var(--caption) + 12px) 12px; inset-inline-end: 12px; z-index: 50;
-  width: min(512px,100% - 24px); display: flex; flex-direction: column; overflow: hidden;
-  border-radius: var(--radius-lg); box-shadow: var(--elevation); background: var(--panel);
-  visibility: hidden; opacity: 0; transform: translateX(calc(var(--x)*24px)); pointer-events: none;
-  transition: opacity .14s, transform .18s var(--out), visibility 0s .18s;
+  position: fixed; inset-block: var(--caption) 0; inset-inline-end: 0; z-index: 50;
+  width: var(--rail); display: flex; flex-direction: column; overflow: hidden;
+  border-inline-start: 1px solid var(--line); background: var(--bg); container-type: inline-size;
+  visibility: hidden; transform: translateX(calc(var(--x)*100%)); pointer-events: none;
+  transition: transform .18s var(--out), visibility 0s .18s;
 }
-.sheet.wide { width: min(760px,100% - 24px); }
-.sheet.on { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.sheet.wide { width: min(760px,100%); }
+.sheet.on { transform: none; visibility: visible; pointer-events: auto; transition-delay: 0s; }
 .sheet:not(.on) { interactivity: inert; }
 .sheet > header, .box > header {
   display: flex; gap: 12px; align-items: center; padding: 20px 24px; flex: none;
   border-bottom: 1px solid var(--line); background: var(--bg);
 }
+.sheet > header { padding: 16px var(--rail-pad); align-items: flex-start; }
+.sheet > header h2 { font-size: 18px; line-height: 32px; }
+.sheet > header .badge { display: none; }
 .sheet > header > div, .box > header > div { flex: 1; min-width: 0; }
 .sheet header p, .box header p { margin-top: 2px; color: var(--ink-3); font-size: 13px; line-height: 18px; }
 .badge, .lock-orb {
@@ -29,16 +37,29 @@ body[data-logs-over] #sheet-logs { z-index: 86; }
 }
 .badge .i, .lock-orb .i { width: 19px; height: 19px; }
 .scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 20px; scroll-padding-block: 20px; }
-.sheet .scroll { display: flex; flex-direction: column; gap: 14px; }
+.sheet .scroll { display: flex; flex-direction: column; gap: 0; padding: 0 var(--rail-pad) 16px; }
 .sheet .scroll > * { flex: none; min-width: 0; }
 .group { display: flex; flex-direction: column; gap: 12px; min-width: 0; text-align: start; }
-.sheet .scroll > .group, .sheet .relay-zone .group, .sheet .bridge-zone .group {
-  border-radius: var(--radius-lg); border: 1px solid var(--line); padding: 18px; background: var(--bg);
+.sheet .scroll > :is(.group,.relay-zone) { padding-block: 18px; }
+.sheet .scroll > :is(.group,.relay-zone):not(:last-child) { border-bottom: 1px solid var(--line); }
+.sheet .scroll > .group:has(> .card:only-child) { padding-block: 6px; }
+.sheet .group .card { width: 100%; padding-inline: 8px; border-radius: var(--radius); }
+.sheet .group .seg button { padding-inline: 5px; font-size: 13px; }
+#sheet-settings .scroll > :is(.group,.relay-zone) { padding-block: 15px; gap: 10px; }
+#sheet-settings .label .i { display: none; }
+#sheet-settings .row-line { gap: 12px; }
+#sheet-settings .row-line .switch { align-self: flex-start; }
+#sheet-settings .scroll > h3 {
+  margin-inline: calc(-1 * var(--rail-pad)); padding: 8px var(--rail-pad);
+  background: var(--panel); font-size: 12px; font-weight: 500; line-height: 20px;
+  color: var(--ink-3); letter-spacing: normal; border-bottom: 1px solid var(--line);
 }
-.sheet .scroll > .group:has(> .card:only-child) { padding: 0; overflow: hidden; }
-.sheet .group .card { width: 100%; }
-#sheet-settings .scroll { gap: 12px; }
-#sheet-settings .scroll > .group:not(:has(> .card:only-child)) { padding: 16px 18px; }
+#sheet-settings .scroll > h3:not(:first-child) { margin-top: -1px; border-top: 1px solid var(--line); }
+#sheet-settings .scroll > .group:has(> .card:only-child) { padding-block: 4px; }
+.sheet .scroll > .fine { margin-top: 12px; }
+.sheet .hint:empty { display: none; }
+#sheet-settings .share-box .phone-hint { padding: 0; border: 0; flex-direction: row; align-items: flex-start; }
+#sheet-settings .phone-hint .i { margin-top: 2px; }
 .label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 550; line-height: 20px; }
 .label .i { color: var(--ink-3); }
 .hint, .fine, .note, .choice small, .choice span small { font-size: 13px; line-height: 20px; font-weight: 400; color: var(--ink-3); overflow-wrap: anywhere; }
@@ -59,6 +80,11 @@ body[data-logs-over] #sheet-logs { z-index: 86; }
 .share-box:empty, .accounts:empty { display: none; }
 .share-box:not(:empty) { overflow-wrap: anywhere; }
 #split-default { flex: none; }
+@container (max-width: 500px) {
+  .row-line:has(> #split-default) { flex-direction: column; align-items: stretch; gap: 12px; }
+  .acct-btns .btn { flex: 1 1 auto; }
+  .sheet .group .seg button { font-size: 12px; padding-inline: 4px; }
+}
 #split-add .input-row { flex-wrap: wrap; }
 #split-input { flex: 1 1 100%; }
 #split-add .input-row .btn { flex: 1; }
@@ -111,9 +137,19 @@ details[open] > :not(summary) { margin-top: 12px; }
   border-radius: 8px; color: var(--ink); width: 100%;
 }
 .acct-row b, .choice b, .app-row .nm { display: block; font-size: 14px; font-weight: 550; overflow-wrap: anywhere; }
-.acct-row, .app-row { cursor: pointer; }
+.app-row { cursor: pointer; }
+.acct-row { padding: 0 8px; gap: 6px; }
+.account-line {
+  display: flex; flex: 1; align-items: center; gap: 10px; text-align: start;
+  padding-block: 12px; min-width: 0; border-radius: var(--radius);
+}
+.account-line:disabled { cursor: default; }
+.account-line .avatar.big { width: 32px; height: 32px; font-size: 14px; }
+.account-line .grow { overflow-wrap: anywhere; }
+#account-heading:focus-visible { outline-offset: -2px; }
+#accounts-zone { padding-bottom: 20px; }
 .acct-row.current { background: var(--subtle); cursor: default; }
-.acct-row:not(.current):hover, .choice:hover, .app-row:hover { background: var(--hover); }
+.acct-row:has(.account-line:enabled:hover), .choice:hover, .app-row:hover { background: var(--hover); }
 .acct-row .grow, .choice > div, .choice > span:not(.avatar), .app-row .nm { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .acct-row :is(.what,.usage,small), .app-row .nm small { color: var(--ink-3); font-size: 12px; font-weight: 400; }
 .acct-foot, .acct-btns { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -238,12 +274,13 @@ mark { color: var(--violet); background: var(--violet-soft); }
 @media (max-width: 760px), (max-height: 600px) and (pointer: coarse) {
   .sheet, .sheet.wide, .locations {
     position: fixed; z-index: 50; inset: var(--caption) 0 0; width: 100%; border: none; border-radius: 0;
-    transform: translateY(24px); opacity: 0; visibility: hidden; pointer-events: none;
+    transform: translateX(calc(var(--x)*100%)); opacity: 0; visibility: hidden; pointer-events: none;
     transition: opacity .14s, transform .18s var(--out), visibility 0s .18s;
   }
   .sheet.on, .sheet.wide.on, .locations.on { transform: none; visibility: visible; pointer-events: auto; opacity: 1; transition-delay: 0s; }
   .sheet > header, .box > header { padding: 14px 16px; gap: 10px; }
   .scroll { padding: 12px; }
+  .sheet { --rail-pad: 16px; }
 }
 @media (max-width: 500px) {
   .sheet header .badge, .picker .badge { display: none; }

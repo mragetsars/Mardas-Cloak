@@ -1,5 +1,5 @@
 import { BaseWindow, BrowserWindow, nativeTheme, screen } from "electron";
-import { windowChrome } from "./chrome.js";
+import { captionHeight, windowChrome } from "./chrome.js";
 
 export function createPanel(options, webPreferences, file, hidden) {
   // A BrowserWindow owns both draggable regions and the window-controls overlay.
@@ -37,7 +37,7 @@ export function createPanel(options, webPreferences, file, hidden) {
     // A monitor can be unplugged while the dashboard is asleep.
     if (bounds && !screen.getAllDisplays().some(({ workArea: a }) =>
       bounds.x + bounds.width > a.x + 64 && bounds.x < a.x + a.width - 64 &&
-      bounds.y >= a.y && bounds.y < a.y + a.height - 56)) {
+      bounds.y >= a.y && bounds.y < a.y + a.height - captionHeight(process.platform))) {
       delete bounds.x;
       delete bounds.y;
     }

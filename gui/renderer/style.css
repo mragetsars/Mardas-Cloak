@@ -72,7 +72,6 @@
   --radius: 6px;
   --radius-lg: 12px;
   --out: cubic-bezier(.2,0,0,1);
-  --caption: max(56px, env(titlebar-area-height, 0px));
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -112,7 +111,12 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
+/* Keep the divider outside the OS-owned rectangle, also at fractional DPI. */
+body[data-platform="win32"] { --native-height: 32px; }
 body {
+  --caption: calc(max(var(--native-height, 38px), env(titlebar-area-height, 0px)) + 1px);
+  --rail: clamp(352px, 35vw, 460px);
+  --rail-pad: 20px;
   margin: 0;
   display: flex;
   flex-direction: column;
@@ -153,11 +157,11 @@ code, kbd { background: var(--subtle); border: 1px solid var(--line); padding: 1
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="full"]) *, :root:not([data-motion="full"]) ::before, :root:not([data-motion="full"]) ::after {
-    animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important;
+    animation-duration: 0s !important; transition: none !important; scroll-behavior: auto !important;
   }
 }
 :root[data-motion=still] *, :root[data-motion=still] ::before, :root[data-motion=still] ::after {
-  animation-duration: 0s !important; transition-duration: 0s !important; scroll-behavior: auto !important;
+  animation-duration: 0s !important; transition: none !important; scroll-behavior: auto !important;
 }
 @media (forced-colors: active) {
   button, .seg .thumb, .switch, .ks-knob { border: 1px solid ButtonText; }

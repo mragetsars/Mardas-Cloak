@@ -40,7 +40,8 @@
     top = next;
     if (top) {
       if (!top.hasAttribute("role")) top.setAttribute("role", "dialog");
-      top.setAttribute("aria-modal", "true");
+      const docked = top.matches(".sheet") && document.body.hasAttribute("data-docked");
+      top.setAttribute("aria-modal", String(!docked));
       top.tabIndex = -1;
       const title = top.querySelector("h2");
       if (title && !top.hasAttribute("aria-label")) {
@@ -48,7 +49,10 @@
         top.setAttribute("aria-labelledby", title.id);
       }
     }
+    // A docked panel shares the keyboard scope with the rest of the window.
+    // Resizing or updating the panel must not steal focus from the dashboard.
     if (!previous && !top) return;
+    if (top === previous && top?.getAttribute("aria-modal") === "false") return;
     if (top?.contains(document.activeElement)) return;
     if (!top && document.activeElement !== document.body && !previous?.contains(document.activeElement)) return;
     const saved = last.get(top ?? document.body);
@@ -65,7 +69,7 @@
   }
 
   document.addEventListener("keydown", (e) => {
-    if (!top || e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    if (!top || top.getAttribute("aria-modal") === "false" || e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
     const items = controls(top);
     const at = items.indexOf(document.activeElement);
     if (at >= 0 && (e.shiftKey ? at > 0 : at < items.length - 1)) return;
@@ -74,7 +78,7 @@
   });
   const observer = new MutationObserver(sync);
   for (const layer of layers) observer.observe(layer, { attributes: true, attributeFilter: ["class"] });
-  observer.observe(document.body, { attributes: true, attributeFilter: ["data-logs-over", "data-signin"] });
+  observer.observe(document.body, { attributes: true, attributeFilter: ["data-logs-over", "data-signin", "data-docked"] });
   observer.observe(document.getElementById("onboard-box"), { childList: true });
   sync();
 })();

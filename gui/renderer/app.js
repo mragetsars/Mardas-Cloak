@@ -108,6 +108,7 @@ function translatePage() {
 translatePage();
 const LANG_NAMES = { en: "English", fa: "فارسی", ru: "Русский" };
 document.getElementById("lang").dataset.v = Object.keys(LANG_NAMES).indexOf(LANG);
+for (const b of document.querySelectorAll("#lang button")) b.setAttribute("aria-pressed", String(b.dataset.lang === LANG));
 
 /** Settings → Language: kept here and in settings.json, then the window's drawn anew in it. */
 async function setLang(lang) {
@@ -136,7 +137,10 @@ function syncLang() {
   }
   void act("setLang", LANG);
 }
-document.body.classList.toggle("mac", fh.platform === "darwin");
+document.body.dataset.platform = fh.platform;
+const markInactive = () => document.body.toggleAttribute("data-inactive", !document.hasFocus());
+addEventListener("focus", markInactive);
+addEventListener("blur", markInactive);
 const WIN = fh.platform === "win32"; // an update goes in by its installer, in its window, once Foxhole has closed (updater.js)
 const DEVICE = t`computer`; // this device, in the words that name it ("this {}")
 
@@ -319,19 +323,16 @@ function renderHeader() {
     $("#about-ver").textContent = S.version;
     $("#acct-avatar").innerHTML = avatar(S.email);
     $("#acct-name").textContent = S.email || (S.guest ? t`Sign in` : t`Mozilla account`);
-    $("#account").title = S.guest ? t`Sign in` : t`Account and settings`; // signed out, it brings the sign-in screen up
+    $("#account").ariaLabel = $("#account").title = S.guest ? t`Sign in` : t`Account and settings`; // signed out, it brings the sign-in screen up
     $("#data-k").textContent = r ? t`Relay` : t`Data`;
-    $("#data-v").textContent = r ? t`${r.relayed.toLocaleString()} sent` : !u ? "—" : u.unlimited ? t`Unlimited` : t`${u.left} left`;
+    $("#data-v").textContent = r ? t`${r.relayed.toLocaleString()} sent` : !u ? "—" : u.unlimited ? t`Unlimited data` : t`${u.left} left`;
     $("#data-chip").title = r
       ? t`${r.relayed.toLocaleString()} requests through your relay and ${r.fronted.toLocaleString()} straight to Google since Foxhole started. Google allows about 20,000 relayed a day.`
       : dataLeft(u) + (u?.runsOut ? t` At this rate it runs out around ${u.runsOut}.` : "");
     const part = r ? Math.max(0, 1 - r.relayed / 20000) : !u ? 0 : u.unlimited ? 1 : u.fraction;
     $("#data-ring").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - part));
-    // in the ring, where it stands alone (a narrow window): the percent left, rounded down as the Bridge's and Relay's; ∞ unlimited
-    const pct = Math.floor(Math.min(1, Math.max(0, part)) * 100);
-    const inRing = $("#data-pct");
-    inRing.classList.toggle("inf", !r && !!u?.unlimited);
-    inRing.innerHTML = !r && !u ? "—" : !r && u.unlimited ? "∞" : `${part > 0 && !pct ? "&lt;1" : pct}<small>%</small>`;
+    $("#data-chip").classList.toggle("unmetered", !r && !!u?.unlimited);
+    $("#data-chip").ariaLabel = r ? `${$("#data-k").textContent} · ${$("#data-v").textContent}` : dataLeft(u);
     // The title bar shows download progress, then offers to install or restart.
     const up = S.update;
     const pill = $("#update");
@@ -368,8 +369,7 @@ function renderHeader() {
 }
 
 // The title bar's items keep their size (style.css). Where they don't all fit (a narrow window, longer words),
-// the least needed give way whole, in turn: the wordmark and version, the data's words (the ring stays; its title and
-// the Data sheet have them), the logo (a Mac's narrowest window, its buttons beside it, with an update to get).
+// Keep a drag target and the icon buttons even when their labels collapse.
 const FIT = ["tight", "tighter", "tightest"];
 function fitBar() {
   const bar = $(".titlebar");
@@ -411,7 +411,7 @@ function renderUpdateTip() {
   if (!S) return;
   const tip = $("#update-tip");
   const up = S.update;
-  const covered = $("#scrim").classList.contains("on") || $("#toast").classList.contains("on") || !!document.querySelector(".modal.on, .overlay.on")
+  const covered = !!$(".sheet.on") || $("#scrim").classList.contains("on") || $("#toast").classList.contains("on") || !!document.querySelector(".modal.on, .overlay.on")
     || $("#ver-tip").classList.contains("on"); // the two would meet in a narrow window
   const bare = getComputedStyle($("#update span")).display === "none"; // the button without its words
   const on = tipSettled && !!up && bare && S.auth.stage === "ready" && localStorage.getItem(TIP_CLOSED) !== up.version && !covered;
@@ -482,7 +482,7 @@ document.addEventListener("pointerdown", (e) => verOpen && !e.target.closest("#v
 
 // a sheet, a dialog, the sign-in screen or a toast coming or going: the popovers step aside, or come back
 const tipWatch = new MutationObserver(() => (renderVerTip(), renderUpdateTip()));
-for (const el of [$("#scrim"), $("#toast"), ...document.querySelectorAll(".modal, .overlay")]) tipWatch.observe(el, { attributes: true, attributeFilter: ["class"] });
+for (const el of [$("#scrim"), $("#toast"), ...document.querySelectorAll(".sheet, .modal, .overlay")]) tipWatch.observe(el, { attributes: true, attributeFilter: ["class"] });
 
 // ── Connection status and controls ────────────────────────────────────────────────────────────
 
@@ -1357,6 +1357,7 @@ function drawCheck(c) {
 // ── Data: the month's data left, and the sites that spent the VPN's (controller.js traffic) ───────────
 
 let dataTimer = null;
+let lastDataRows = null;
 let showHidden = false; // the Data sheet's "show hidden sites" switch: off each time it opens
 
 /** Draws the Data sheet, and again every 2 s while it's open: the counts climb as sites load. */
@@ -1368,6 +1369,7 @@ async function drawData() {
   const u = S.usage;
   const on = tf.counting === "on"; // Usage monitor: not on, no list (controller.js traffic)
   $("#data-left").innerHTML = !u ? t`Not known yet <small>till connected</small>` : u.unlimited ? t`Unlimited` : t`${esc(u.left)} left <small>of ${esc(u.max)}${u.reset ? t` · resets ${esc(u.reset)}` : ""}</small>`;
+  $("#data-pace").hidden = !!u?.unlimited;
   $("#data-pace").dataset.tone = u?.runsOut ? "warn" : "";
   $("#data-pace").textContent = u?.runsOut ? (on ? t`At this rate it runs out around ${u.runsOut}: send big sites direct below.` : t`At this rate it runs out around ${u.runsOut}.`) : u?.reset ? t`At this rate it lasts till it resets.` : "";
   $("#data-count").classList.toggle("on", on);
@@ -1376,7 +1378,7 @@ async function drawData() {
   $("#data-sites-group").hidden = $("#data-fine").hidden = !on; // the fine print's of the list
   $("#data-since").textContent = t`since ${tr(tf.since)}`;
   const top = tf.sites[0]?.vpn || 1;
-  $("#data-sites").innerHTML = tf.sites.length
+  const rows = tf.sites.length
     ? tf.sites.map((x) => `<div class="site-row${x.hidden ? " is-hidden" : ""}"><span class="m" title="${esc(x.site)}">${esc(x.site)}</span>
         <span class="bar"><i style="width:${Math.max(3, Math.round((x.vpn / top) * 100))}%"></i></span><span class="n">${esc(x.size)}</span>
         ${x.rule === "direct" ? t`<span class="tag-direct">Direct now</span>`
@@ -1384,6 +1386,16 @@ async function drawData() {
           : `<span class="tag-direct" title="${x.stuck ? t`It doesn't open direct here` : t`It has a rule in Split tunneling`}">${x.stuck ? t`Blocked here` : ""}</span>`}
         <button class="icon-btn" type="button" data-hide="${esc(x.site)}" data-on="${x.hidden ? 1 : 0}" title="${x.hidden ? t`Show it in this list again` : t`Hide it from this list`}"><svg class="i"><use href="#i-${x.hidden ? "eye" : "eye-off"}"/></svg></button></div>`).join("")
     : t`<div class="empty"><b>Nothing through the VPN yet</b>Sites show here as they load.</div>`;
+  // The list refreshes every two seconds. Avoid rebuilding unchanged DOM, and
+  // keep keyboard focus on the same site's action as counts and order change.
+  const list = $("#data-sites");
+  if (rows !== lastDataRows) {
+    const active = list.contains(document.activeElement) && document.activeElement;
+    const attr = active?.dataset?.direct ? "direct" : "hide";
+    const site = active && active.dataset[attr];
+    list.innerHTML = lastDataRows = rows;
+    if (site) (list.querySelector(`[data-${attr}="${CSS.escape(site)}"]`) ?? $("#data-count")).focus();
+  }
   $("#data-direct").textContent = tf.direct ? t`Direct this month: ${tf.direct}, none of it the VPN's data.` : "";
   $("#data-hidden-group").hidden = !on || (!tf.hidden && !showHidden);
   $("#data-hidden-hint").textContent = t`Hidden: ${tf.hidden}`;
@@ -1419,6 +1431,7 @@ function renderSplit() {
     $("#split-input").placeholder = apps ? t`bbc.co.uk, *.ir, 1.2.3.4 or an app: Telegram` : t`bbc.co.uk, *.ir, 1.2.3.4 or 10.0.0.0/8`;
     $("#split-fine").textContent = t`${apps ? t`An app's rule covers all its connections; a site` : t`A site`} covers its subdomains, and the most specific rule wins. Direct ${what} see your real IP. Changes apply to new connections.`;
     $("#split-default").dataset.v = sp.default === "vpn" ? "0" : "1";
+    for (const b of $("#split-default").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.via === sp.default));
     $("#split-default-hint").innerHTML =
       (sp.default === "vpn" ? t`${apps ? t`Sites and apps` : t`Sites`} not listed use the <b>VPN</b>: list the ones to bypass it.` : t`${apps ? t`Sites and apps` : t`Sites`} not listed go <b>direct</b>: list the ones that need the VPN.`) +
       (sp.defaultHits ? t` · ${sp.defaultHits} matched` : "");
@@ -1721,7 +1734,10 @@ function renderNet() {
     const net = S.net, rule = S.netRules[net] ?? "";
     const known = !!net && !/^(Wi-Fi|Wi-Fi · name hidden|Online)$/.test(net); // settings.ts ruleable
     $("#net-rule").dataset.v = String(["", "connect", "pause"].indexOf(rule));
-    $("#net-rule").classList.toggle("disabled", !known);
+    for (const b of $("#net-rule").querySelectorAll("button")) {
+      b.disabled = !known;
+      b.setAttribute("aria-pressed", String(b.dataset.netRule === rule));
+    }
     $("#net-hint").innerHTML = !net ? t`Not on a network.`
       : !known ? t`Foxhole can't see this Wi-Fi's name, so it can't tell it from another.${showName()}`
       : `<b>${esc(tr(net))}</b>: ` + {
@@ -1757,9 +1773,9 @@ function renderSettings() {
          ${tgShare()}
          ${S.fwHint ? t`<div class="hint">If they can't connect, open the port in the firewall:</div>${S.fwHint.map((c) => `<div class="cmd"><span class="mono">${esc(c)}</span><button class="mini" data-copy="${esc(c)}" title="${t`Copy`}">${icon("copy")}</button></div>`).join("")}` : ""}
          ${s.username || s.password ? t`<div class="hint">Devices sign in with the username and password below.</div>` : t`<div class="warn-line">No password: anyone on this network can use it. Set one below.</div>`}`
-      : t`<div class="hint">Turn on to use the VPN from ${t`your phone`}, on the same Wi-Fi.</div>`;
+      : "";
     // the phone app does what sharing can't: away from this Wi-Fi, with this computer off
-    $("#share-box").innerHTML += phoneHint(t`On an Android phone, Foxhole itself works away from this Wi-Fi too: <span class="link" data-phone>get it on your phone</span>.`);
+    if (s.share) $("#share-box").innerHTML += phoneHint(t`On an Android phone, Foxhole itself works away from this Wi-Fi too: <span class="link" data-phone>get it on your phone</span>.`);
     $("#login-form").hidden = !s.share; // the login is asked of other devices only: shown with sharing on
     drawSmartDns();
     $("#give-group").hidden = !SHARE_FOXHOLE;
@@ -1828,7 +1844,7 @@ function renderPassword() {
     const open = !!S.pw;
     const wasOpen = modal.classList.contains("on");
     modal.classList.toggle("on", open);
-    $("#scrim").classList.toggle("on", open || !!openSheet);
+    syncSheetLayout();
     if (!open) return;
     const input = $("#pw-input");
     input.disabled = S.pw.checking;
@@ -1869,18 +1885,21 @@ const left = (u) => (!u ? "" : u.unlimited ? t`Unlimited` : t`${u.left} left`);
 /** Data left, in full: the data chip's and the accounts' rings' tooltip. */
 const dataLeft = (u) => (!u ? t`Data left this month: not known yet` : u.unlimited ? t`Unlimited data` : t`${u.left} of ${u.max} left this month${u.reset ? t` · resets ${u.reset}` : ""}`);
 
-/** An account's data left as a ring, as the top bar's (#data-ring): where it's known. */
-const gauge = (u) => !u ? "" : `<svg class="gauge" viewBox="0 0 36 36" role="img" aria-label="${esc(dataLeft(u))}"><title>${esc(dataLeft(u))}</title><circle class="track" cx="18" cy="18" r="15"/>
-  <circle class="bar" cx="18" cy="18" r="15" transform="rotate(-90 18 18)" style="stroke-dashoffset:${CIRCUMFERENCE * (1 - (u.unlimited ? 1 : u.fraction))}"/></svg>`;
+/** Use the same quota indicators as the title bar. */
+const gauge = (u) => !u ? "" : u.unlimited ? `<svg class="i unlimited" aria-hidden="true"><use href="#i-unlimited"/></svg>`
+  : `<svg class="gauge" viewBox="0 0 36 36" role="img" aria-label="${esc(dataLeft(u))}"><title>${esc(dataLeft(u))}</title><circle class="track" cx="18" cy="18" r="15"/>
+  <circle class="bar" cx="18" cy="18" r="15" transform="rotate(-90 18 18)" style="stroke-dashoffset:${CIRCUMFERENCE * (1 - u.fraction)}"/></svg>`;
 
 /** An account's row: tapped, it's the one in use (data-use); its button signs it out of Foxhole. */
 function accountRow(a, { remove = true } = {}) {
   const what = [a.current ? t`In use` : "", a.error ?? left(a.usage), a.firefox ? t`Firefox's sign-in` : ""].filter(Boolean).join(" · ");
   const title = a.firefox ? t`Stop using Firefox's sign-in (Firefox stays signed in)` : t`Sign out of this account`;
-  return `<div class="account-line acct-row${a.current ? " current" : ""}" data-use="${esc(a.id)}">
-    <span class="avatar big">${avatar(a.email)}</span>
-    <div class="grow"><b>${esc(a.email || (a.firefox ? t`Firefox's account` : t`Mozilla account`))}</b><span>${esc(what)}</span></div>
-    ${gauge(a.usage)}
+  return `<div class="acct-row${a.current ? " current" : ""}">
+    <button class="account-line" type="button" data-use="${esc(a.id)}"${a.current ? ' disabled aria-current="true"' : ""}>
+      <span class="avatar big" aria-hidden="true">${avatar(a.email)}</span>
+      <span class="grow"><b dir="auto">${esc(a.email || (a.firefox ? t`Firefox's account` : t`Mozilla account`))}</b><span class="what">${esc(what)}</span></span>
+      ${gauge(a.usage)}
+    </button>
     ${remove ? `<button class="icon-btn" type="button" data-logout="${esc(a.id)}" title="${title}" aria-label="${title}">${icon("logout")}</button>` : ""}
   </div>`;
 }
@@ -2449,7 +2468,7 @@ function renderPhone() {
   const card = S.phoneApp && !seen && kept("phoneCard") !== "closed" && S.auth.stage === "ready" && connectedDays().length >= PHONE_DAYS;
   for (const c of ["#c-phone", "#l-phone"]) put($(c), "hidden", !card); // the cards' or the Locations', by the window's width (style.css)
   section("phonehint", [!!S.settings.relay, !!S.settings.bridge], () => {
-    $("#phone-hint").textContent = t`The Android app, over the Wi-Fi from here: the phone needs no VPN to get it, and Foxhole here signs it in${waysWith()}.`;
+    $("#phone-hint").textContent = t`Install and sign in to Foxhole for Android over Wi-Fi${waysWith()}.`;
   });
   section("phone", [S.phone, S.net, S.accounts.map((a) => a.send), !!S.settings.relay, !!S.settings.bridge], () => $("#phone-modal").classList.contains("on") && drawPhone());
 }
@@ -2556,6 +2575,17 @@ async function wifiAsk(btn) {
 // ── Sheets ─────────────────────────────────────────────────────────────────────────────────
 
 let openSheet = null;
+const sheetTriggers = document.querySelectorAll('[aria-controls^="sheet-"]');
+function syncSheetLayout() {
+  const panel = openSheet && document.getElementById("sheet-" + openSheet);
+  const docked = !!panel && !panel.classList.contains("wide") && !locationsSheet();
+  document.body.toggleAttribute("data-docked", docked);
+  for (const trigger of sheetTriggers) {
+    trigger.setAttribute("aria-expanded", String(trigger.getAttribute("aria-controls") === panel?.id));
+  }
+  $("#scrim").classList.toggle("on", !!S?.pw || (!!panel && !docked));
+}
+const toggleSheet = (name) => openSheet === name ? closeSheet() : showSheet(name);
 let logsFrom = null; // the dialog's See logs that opened the Logs over it (panels.css body[data-logs-over]): back to it as they close
 let logsOverTimer = 0;
 
@@ -2572,6 +2602,7 @@ function drawAutostart(on) {
 function showSheet(name, line, from) {
   for (const el of document.querySelectorAll(".sheet, .locations")) el.classList.toggle("on", el.id === `sheet-${name}`);
   if (openSheet === "logs" && name !== "logs") releaseLogs();
+  if (openSheet === "data") clearTimeout(dataTimer);
   openSheet = name;
   if (S?.reports?.on) void act("opened", name); // counted (reports.ts)
   clearTimeout(logsOverTimer);
@@ -2579,7 +2610,7 @@ function showSheet(name, line, from) {
   logsFrom = name === "logs" && from ? from : null;
   document.body.toggleAttribute("data-logs-over", !!logsFrom);
   if (logsFrom) logsUnder(true), $("#sheet-logs [data-close]").focus({ preventScroll: true });
-  $("#scrim").classList.add("on");
+  syncSheetLayout();
   if (name === "settings") act("openSettings");
   if (name === "settings") void act("autostart").then(drawAutostart);
   if (name === "split") act("openSplit");
@@ -2592,8 +2623,9 @@ function showSheet(name, line, from) {
 function closeSheet() {
   for (const el of document.querySelectorAll(".sheet, .locations")) el.classList.remove("on");
   if (openSheet === "logs") releaseLogs();
+  if (openSheet === "data") clearTimeout(dataTimer);
   openSheet = null;
-  if (!S?.pw) $("#scrim").classList.remove("on");
+  syncSheetLayout();
   const from = logsFrom;
   if (!from) return;
   // over the dialog till they've slid out (panels.css .sheet), then back under it; the keyboard back on its See logs
@@ -3188,13 +3220,11 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("#ks-info")) return void ksTip(!(ksTipOn && e.pointerType !== "mouse"));
   if (ksTipOn) ksTip(false);
   const btn = e.target.closest("button, .link, #toast");
-  // an account's row (not its button): use it
-  const row = !btn && e.target.closest("[data-use]");
-  if (row && S) {
-    for (const m of ["#low-modal", "#add-modal"]) $(m).classList.remove("on");
-    return act("useAccount", row.dataset.use);
-  }
   if (!btn || !S) return;
+  if (btn.hasAttribute("data-use") && !btn.disabled) {
+    for (const m of ["#low-modal", "#add-modal"]) $(m).classList.remove("on");
+    return act("useAccount", btn.dataset.use);
+  }
   // aria-disabled preserves focus. Suppress keyboard and pointer activation alike.
   if (btn.matches("#orb, #mode button, #ks") && btn.getAttribute("aria-disabled") === "true") return;
   if (btn.id === "clear-search") return clearSearch();
@@ -3304,10 +3334,10 @@ document.addEventListener("click", async (e) => {
     case "c-split": case "c-shield": {
       const card = btn.id.slice(2);
       if (S.badges?.[card]) void act("badgeClicked", card); // its fifth click, and the badge is gone
-      return showSheet(card);
+      return toggleSheet(card);
     }
     case "split-check-btn": return checkTyped();
-    case "data-chip": return showSheet("data");
+    case "data-chip": return toggleSheet("data");
     case "data-show-hidden": return void ((showHidden = !showHidden), drawData());
     // Usage monitor: off asks till when (count-modal), on is at once
     case "data-count": return btn.classList.contains("on") ? $("#count-modal").classList.add("on") : act("setCounting", "on").then(drawData);
@@ -3319,9 +3349,17 @@ document.addEventListener("click", async (e) => {
       if (S.badges?.locations) void act("badgeClicked", "locations"); // its fifth click, and the badge is gone
       return showSheet("locations");
     case "loc-check": return locationsClicked(), act("checkServersAgain"); // the Locations' head: the look under way stopped, and all looked at again from the start
-    case "account": if (S.guest) return act("showSignIn"); // signed out: the sign-in screen, as its "?" asks
-    // falls through
-    case "open-settings": return showSheet("settings");
+    case "account": {
+      if (S.guest) return act("showSignIn");
+      showSheet("settings");
+      const heading = $("#account-heading");
+      heading.scrollIntoView({ block: "start" });
+      heading.focus({ preventScroll: true });
+      return;
+    }
+    case "open-settings":
+      if (openSheet !== "settings") $("#sheet-settings .scroll").scrollTop = 0;
+      return toggleSheet("settings");
     case "open-logs": return showSheet("logs");
     case "open-news": return showSheet("news");
     case "post-close": return closePost();
@@ -4022,7 +4060,11 @@ document.addEventListener("keydown", (e) => {
 /** The Locations are a sheet the Location card opens (a narrow and short window: style.css), not a panel always shown. */
 const locationsSheet = () => getComputedStyle($("#sheet-locations")).position === "fixed";
 // a window widened while they're open as a sheet: they're a panel again, so the scrim over the rest goes
-addEventListener("resize", () => openSheet === "locations" && !locationsSheet() && closeSheet());
+addEventListener("resize", () => {
+  if (!openSheet) return;
+  if (openSheet === "locations" && !locationsSheet()) closeSheet();
+  else syncSheetLayout();
+});
 
 // Platform-specific window actions.
 if (WIN) {
