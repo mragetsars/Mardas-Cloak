@@ -605,14 +605,17 @@ export class Controller extends EventEmitter {
       this.#refreshUsage();
       void this.#checkEntitled();
       this.#changed();
-      const after = this.#afterToken;
-      this.#afterToken = null;
-      // once the connect that asked for the token is over (its proxy closed)
-      if (after) void this.#until(() => !this.#busy).then(() => !this.#shutdown && ((this.#tokenRetry = true), after())).finally(() => (this.#tokenRetry = false));
-      // a connect that brought the sign-in screen up: made now, as it was asked
-      const asked = this.#afterSignIn;
-      this.#afterSignIn = null;
-      if (asked && !after) void this.#until(() => !this.#busy).then(() => !this.#shutdown && asked());
+      // The old connection may still be closing. A newer pick, disconnect or
+      // account change must win while a retry waits for the proxy to be free.
+      const retry = this.#afterToken;
+      const resume = retry ?? this.#afterSignIn;
+      if (resume) void this.#until(() => !this.#busy, gen).then(async () => {
+        if (this.#shutdown || gen !== this.#gen || resume !== (this.#afterToken ?? this.#afterSignIn)) return;
+        this.#afterToken = this.#afterSignIn = null;
+        this.#tokenRetry = !!retry;
+        try { await resume(); }
+        finally { this.#tokenRetry = false; }
+      });
       return;
     }
   }
@@ -806,6 +809,7 @@ export class Controller extends EventEmitter {
   // ── Accounts (accounts.js) ─────────────────────────────────────────────────────────────────
 
   #saveAccounts(next) {
+    if (this.#accounts.current !== next.current) this.#afterToken = null;
     this.#accounts = next;
     try {
       saveAccounts(next);
@@ -1592,7 +1596,7 @@ export class Controller extends EventEmitter {
    */
   async connect(code = this.#selected, how = null) {
     if (this.#shutdown || this.#busy || this.#connectRun) return;
-    this.#afterSignIn = null; // a connect the sign-in screen held: this one instead
+    this.#afterToken = this.#afterSignIn = null; // supersede any queued connection
     // Relay asked for (the blocked prompt's "Use Relay") with its switch off and one saved: it's switched on, its row back
     if (code === RELAY_CODE && !this.#relayWay() && !relayEnabled(this.#settings) && this.#settings.relay && (await this.setRelayOn(true)) !== true) return;
     // Firefox VPN's locations need the account's token: the sign-in screen comes up, and once signed in, this connect's
@@ -1901,6 +1905,7 @@ export class Controller extends EventEmitter {
    * connection there was before (a switch's) carrying on. Resolves once it has stopped.
    */
   async cancelConnect() {
+    this.#afterToken = this.#afterSignIn = null;
     const run = this.#connectRun;
     if (!run) return;
     this.#connectStop?.abort(new Error("cancelled"));

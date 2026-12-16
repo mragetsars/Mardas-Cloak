@@ -252,6 +252,13 @@ through = true;
 
 // ── Mozilla refuses the VPN's token at a connect, a new one too: another's got, and the connect goes by itself ──────
 // (where it said to quit and open Foxhole again); refused on that one too, it's said, not tried again
+refusals = 2;
+await c.connect("DE");
+assert.equal(text(), "getting a new token from Mozilla…");
+await c.disconnect();
+await sleep(1300);
+assert.equal(c.state().active, null, "disconnect cancels a pending retry even if the new token arrives");
+
 refusals = 2; // the token in hand, and the new one Connection asks for at once
 await c.connect("DE");
 assert.equal(text(), "getting a new token from Mozilla…");

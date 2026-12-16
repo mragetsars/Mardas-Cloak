@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import https from "node:https";
+import tls from "node:tls";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,6 +77,7 @@ const front = https.createServer({ key: readFileSync(join(certs, "k.pem")), cert
   let body = "";
   req.on("data", (d) => (body += d));
   req.on("end", () => {
+    if (req.headers.host === "vpn.mozilla.org") return void res.writeHead(401).end();
     if (req.headers.host !== "script.google.com" || req.url !== `/macros/s/${RELAY_ID}/exec`) return void res.writeHead(404).end();
     const p = JSON.parse(body);
     scripted.push(p.u ?? `${p.q?.length} at once`);
@@ -111,7 +113,11 @@ globalThis.fetch = async (url) => {
 };
 
 const { Controller } = await import("./controller.js");
-(await import("./dist/guardian.js")).useDirect((url, init) => fetch(url, init)); // Mozilla, directly: the fetch() stood in for above
+const guardian = await import("./dist/guardian.js");
+guardian.useDirect((url, init) => fetch(url, init));
+// Reject the synthetic pass locally. Its delayed retry must not reopen sign-in
+// after the user disconnects, picks Relay and removes the account.
+guardian.useDial(async () => tls.connect({ host: "127.0.0.1", port: front.address().port }));
 const make = () => new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 const c = make();
 c.retrySignIn(); // no account: how to sign in

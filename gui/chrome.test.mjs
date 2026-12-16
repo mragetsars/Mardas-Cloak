@@ -45,7 +45,8 @@ app.whenReady().then(async () => {
   const win32 = process.platform === "win32";
   let win, loaded = false;
   const panel = createPanel({ width: 1120, height: 740, show: false, autoHideMenuBar: true },
-    { preload: join(dir, "preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false },
+    // Keep this hidden test window painting while it crosses the mobile breakpoint.
+    { preload: join(dir, "preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
     join(dir, "renderer/index.html"), true);
   panel.bind((w) => { win = w; });
   ipcMain.on("dashboard-ready", () => { panel.loaded(); loaded = true; });
@@ -97,7 +98,7 @@ app.whenReady().then(async () => {
     for (const width of [330, 760, 761, 1120]) {
       win.setContentSize(width, 640);
       // A Wayland compositor owns the actual bounds, including on hidden windows.
-      for (let i = 0; i < 10 && await read("innerWidth") !== width; i++) await wait(150);
+      for (let i = 0; i < 20 && await read("innerWidth") !== width; i++) await wait(150);
       await wait(150);
       const result = await read(`(() => {
         const bar = document.querySelector(".titlebar");
@@ -109,6 +110,7 @@ app.whenReady().then(async () => {
         return { over, width: innerWidth, excess: bar.scrollWidth - bar.clientWidth,
           drag: getComputedStyle(bar).webkitAppRegion, button: getComputedStyle(document.getElementById("account")).webkitAppRegion };
       })()`);
+      if (app.commandLine.getSwitchValue("ozone-platform") === "x11") assert.equal(result.width, width, "test the requested X11 width");
       assert.ok(!result.over && !result.excess, JSON.stringify(result));
       assert.equal(result.drag, "drag");
       assert.equal(result.button, "no-drag");
