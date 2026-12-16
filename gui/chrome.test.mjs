@@ -72,8 +72,8 @@ app.whenReady().then(async () => {
         thumb.backgroundColor, active.color, !!document.querySelector('.connection > .connection-fox[aria-hidden="true"]')];
     })()`);
     assert.deepEqual(brand, ["evenodd", "#ff7139", "none",
-      mode === "dark" ? "rgb(42, 28, 69)" : "rgb(239, 231, 255)",
-      mode === "dark" ? "rgb(223, 204, 255)" : "rgb(72, 40, 136)", true]);
+      mode === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)",
+      mode === "dark" ? "rgb(237, 237, 237)" : "rgb(23, 23, 23)", true]);
     // A working proxy or a system tunnel wakes the fox. Busy, blocked and lost
     // sessions stay asleep even if the last upstream is still selected.
     for (const [name, sample, connected] of [
@@ -94,7 +94,17 @@ app.whenReady().then(async () => {
       const fur = mode === "dark" ? "rgb(153, 153, 153)" : "rgb(133, 133, 133)";
       assert.deepEqual(face, [!connected, connected, !connected, connected ? "rgb(255, 113, 57)" : fur, 0], mode + " " + name);
     }
-    console.log(mode, "fox states OK");
+    // Auto selection and its live endpoint are different concepts.
+    assert.deepEqual(await read(`(() => {
+      const current = document.querySelectorAll('#list [aria-current="true"]');
+      const live = document.querySelectorAll("#list .row.active");
+      const key = document.querySelector(".locations kbd").getBoundingClientRect();
+      const magnifier = document.querySelector(".locations .search .i").getBoundingClientRect();
+      const sort = document.querySelector('#loc-sort [aria-checked="true"]');
+      return [current.length, current[0]?.dataset.code, live.length, live[0]?.dataset.code,
+        key.right < magnifier.left, getComputedStyle(sort, "::after").height];
+    })()`), [1, state.selected, 1, state.active, true, "2px"]);
+    console.log(mode, "fox states, sort and RTL search OK");
     for (const width of [330, 760, 761, 1120]) {
       win.setContentSize(width, 640);
       // A Wayland compositor owns the actual bounds, including on hidden windows.
@@ -107,11 +117,17 @@ app.whenReady().then(async () => {
           const b = button.getBoundingClientRect();
           return area && b.width && b.top < area.height && (b.left < area.left || b.right > area.right);
         });
-        return { over, width: innerWidth, excess: bar.scrollWidth - bar.clientWidth,
+        const hero = document.querySelector(".hero");
+        const mode = document.querySelector("#mode").getBoundingClientRect();
+        const face = document.querySelector(".connection-fox").getBoundingClientRect();
+        const orb = document.querySelector("#orb").getBoundingClientRect();
+        const info = document.querySelector(".inspector").getBoundingClientRect();
+        const ordered = mode.bottom <= face.top && face.bottom <= orb.top && orb.bottom <= info.top;
+        return { ordered, overflow: hero.scrollWidth - hero.clientWidth, over, width: innerWidth, excess: bar.scrollWidth - bar.clientWidth,
           drag: getComputedStyle(bar).webkitAppRegion, button: getComputedStyle(document.getElementById("account")).webkitAppRegion };
       })()`);
       if (app.commandLine.getSwitchValue("ozone-platform") === "x11") assert.equal(result.width, width, "test the requested X11 width");
-      assert.ok(!result.over && !result.excess, JSON.stringify(result));
+      assert.ok(result.ordered && !result.overflow && !result.over && !result.excess, JSON.stringify(result));
       assert.equal(result.drag, "drag");
       assert.equal(result.button, "no-drag");
       console.log(mode, result.width, "OK");
@@ -168,6 +184,15 @@ app.whenReady().then(async () => {
   while (!loaded) await wait(50);
   await wait(350);
   assert.ok(await read('document.querySelector("#sheet-settings.on")?.getBoundingClientRect().top >= 56'));
+  assert.ok(await read(`(() => {
+    const sheet = document.getElementById("sheet-settings");
+    // A hidden BrowserWindow can pause the slide-in on its first frame.
+    for (const effect of sheet.getAnimations()) effect.finish();
+    const box = sheet.getBoundingClientRect();
+    const scroll = sheet.querySelector(".scroll");
+    return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
+      scroll.scrollWidth <= scroll.clientWidth && getComputedStyle(scroll).overflowY === "auto";
+  })()`), "settings fits the frame with an independent scroll area");
   const focused = () => read('document.activeElement.id || document.activeElement.closest(".sheet, .modal")?.id');
   const key = (key, shiftKey = false) => read(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
     { key: ${JSON.stringify(key)}, shiftKey: ${shiftKey}, bubbles: true, cancelable: true }))`);

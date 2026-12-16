@@ -176,13 +176,13 @@ for (const bridge of ["function", "object"]) {
   p.say({ words: { done: "Signed in!" }, state: "done" });
   assert.equal(p.cover().title, "Signed in!");
   assert.deepEqual(p.posted, []);
-  // with Reduce Motion nothing moves into place: the check fades in where it is (the spinner still turns)
+  // with Reduce Motion nothing moves into place: the check fades in where it is
   const moves = (page) => JSON.stringify(page.panel().children.flatMap((c) => [c, ...c.children.flatMap((s) => [s, ...s.children])]).flatMap((e) => e.animations.map((a) => a.frames)));
   assert.match(moves(p), /translateY|strokeDashoffset/);
   const calm = pageAt("https://accounts.firefox.com");
   calm.say({ calm: true, state: "done" });
   assert.doesNotMatch(moves(calm), /translateY|strokeDashoffset/);
-  assert.match(moves(calm), /rotate\(360deg\)/);
+  assert.doesNotMatch(moves(calm), /rotate\(360deg\)/);
 }
 
 // put in twice (each page of the sign-in gets it; one may get it again): once

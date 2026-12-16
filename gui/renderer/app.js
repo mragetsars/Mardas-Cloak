@@ -332,10 +332,7 @@ function renderHeader() {
     const inRing = $("#data-pct");
     inRing.classList.toggle("inf", !r && !!u?.unlimited);
     inRing.innerHTML = !r && !u ? "—" : !r && u.unlimited ? "∞" : `${part > 0 && !pct ? "&lt;1" : pct}<small>%</small>`;
-    // The titlebar's Update button: a click downloads the new version (the button fills as it goes), installs it, and
-    // asks to restart. Where Foxhole can't update itself (updater.js) it opens the download page instead.
-    // Pressed, its arrow turns over and drops, as the download goes; till anything's come (its ways tried, Firefox VPN
-    // turning on for it), and while it installs, a wave runs through it, where the fill shows how far it's got after
+    // The title bar shows download progress, then offers to install or restart.
     const up = S.update;
     const pill = $("#update");
     if (up?.phase) updateAsked = false; // the core's under way: its say from here on (its end may come before the act's answer)
@@ -388,7 +385,7 @@ function fitBar() {
 }
 const barWatch = new ResizeObserver(fitBar);
 barWatch.observe($(".titlebar")); // the window's width
-barWatch.observe($("#update")); // its words hidden or shown (style.css's narrow window), or changed
+barWatch.observe($("#update")); // its words hidden or shown (dashboard.css's narrow window), or changed
 navigator.windowControlsOverlay?.addEventListener("geometrychange", fitBar);
 document.fonts.addEventListener("loadingdone", fitBar); // the words' widths
 
@@ -402,8 +399,8 @@ const updateWords = (up, get) => up.phase === "downloading" ? (up.waiting && !up
 
 // ── The Update button's popover ─────────────────────────────────────────────────────────────
 
-// While there's an update and the Update button is only an arrow (its words hidden: style.css's narrow window), a popover
-// under it says so, as Radix's Popover lays one out (style.css .popover). A click on it does what the button does; its × or
+// While there's an update and the Update button is only an arrow (its words hidden: dashboard.css's narrow window), a popover
+// under it says so, as Radix's Popover lays one out (panels.css .popover). A click on it does what the button does; its × or
 // Escape hides it till a newer version. It comes a moment after the window, and steps aside while something's over it or
 // a toast is up, or the brand's popover is open.
 const TIP_CLOSED = "updateTipClosed"; // the version whose popover was closed (localStorage): a newer one's shows again
@@ -451,7 +448,7 @@ function closeTip() {
 
 // ── The brand's popover ────────────────────────────────────────────────────────────────────
 
-// Where the bar hides the version (style.css's narrow window, or fitBar's tight bar), a click on the brand (the logo
+// Where the bar hides the version (dashboard.css's narrow window, or fitBar's tight bar), a click on the brand (the logo
 // or the wordmark: one button) opens a popover under it that says it, laid out as the Update button's (placeTip). A
 // click on it again, or anywhere but the popover, or Escape closes it, as Radix's Popover; so does a sheet, a dialog or
 // the sign-in screen coming up, or the version showing again. Where the version shows, the brand is the bar's, to drag
@@ -487,17 +484,17 @@ document.addEventListener("pointerdown", (e) => verOpen && !e.target.closest("#v
 const tipWatch = new MutationObserver(() => (renderVerTip(), renderUpdateTip()));
 for (const el of [$("#scrim"), $("#toast"), ...document.querySelectorAll(".modal, .overlay")]) tipWatch.observe(el, { attributes: true, attributeFilter: ["class"] });
 
-// ── The orb and what's under it ────────────────────────────────────────────────────────────
+// ── Connection status and controls ────────────────────────────────────────────────────────────
 
 function renderHero(ph) {
   const c = country(S.connecting ?? S.global ?? S.active ?? S.selected);
-  const where = c ? `${flagInline(c.code)}${esc(c.name)}` : ""; // HTML: the subtitle shows the flag
+  const where = c ? `${c.code === FASTEST ? icon("bolt") : flagInline(c.code)}${esc(c.name)}` : "";
   // "Fox Knocks Hub" has no country: where it comes out, once that's known (its row's `exit`), "for now!" while it's
   // what's connected, else where it came out last time
   const exit = c?.code === HUB ? c.exit : null;
   const whereOn = exit?.now ? t`${where}: ${exitPlace(exit)}, for now!` : where;
   const whereOff = exit && !exit.now ? t`${where} · last time ${exitPlace(exit)}` : where;
-  // a narrow window's Location card (style.css): its flag drawn again only when it changes. Connected or connecting
+  // a narrow window's Location card (dashboard.css): its flag drawn again only when it changes. Connected or connecting
   // through "Fastest here" (its pick is the one shown), it says so, as the Locations do
   const quick = country(FASTEST);
   const l = S.selected === FASTEST && quick && c && c.code === quick.to ? quick : c;
@@ -719,7 +716,8 @@ function patchLocations(list, shown, last, separator) {
       }
       rowSource.set(button, source);
     }
-    attr(button, "aria-current", String(country.code === S.active));
+    // Fastest is a selection policy. Only the actual endpoint is connected.
+    attr(button, "aria-current", String(!country.intro && country.code === S.selected));
     if (button.dataset.code) attr(button, "aria-disabled", String(phase() === "busy"));
     place(button);
     if (i === last && separator) {
@@ -912,7 +910,7 @@ function rowHtml(c) {
     : h?.s === "checking" ? `<span class="here wait">${t`checking…`}</span>` : "";
   return `<button class="row ${cls}" data-code="${esc(c.code)}" title="${title}">
     ${flag(c.code)}<span><div class="nm">${esc(c.name)}</div><div class="cd${c.code === HUB && c.exit ? " exit" : ""}">${(c.code === HUB ? hubLine(c) : esc(c.code)) + here}</div></span>
-    <span class="tiers">${tiers}</span><span class="state-dot"><i></i></span></button>`;
+    <span class="tiers">${tiers}</span><span class="state-dot" aria-hidden="true">${c.code === S.selected ? icon("check") : ""}</span></button>`;
 }
 
 // ── The Bridge tag: a location that answers here only through the user's bridge (servercheck.ts `bridge`) ──────
@@ -985,7 +983,7 @@ function relayRow(c) {
   const title = c.code === S.active ? t`Connected` : c.intro ? t`What's Relay? Set it up` : t`Browse through your own relay`;
   return `<button class="row ${cls}" ${c.intro ? 'id="relay-intro"' : `data-code="${esc(c.code)}"`} title="${title}">
     ${flag(c.code)}<span><div class="nm">${esc(c.name)}</div><div class="cd">${c.intro ? t`Not set up yet` : t`via Google · EMERGENCY USE`}</div></span>
-    <span class="tiers">${t`<span class="tier relay">relay</span>`}</span><span class="state-dot"><i></i></span></button>`;
+    <span class="tiers">${t`<span class="tier relay">relay</span>`}</span><span class="state-dot" aria-hidden="true">${c.code === S.selected ? icon("check") : ""}</span></button>`;
 }
 
 /** What Relay is, for emergencies (#relay-modal), with none set up: its setup, and while no bridge is kept, a bridge's first. */
@@ -1004,15 +1002,15 @@ function goSetUp(kind) {
   waysOpen(kind);
 }
 
-/** "Fastest here"'s row: lit while it's what's connected, its line where it goes (fastestLine). */
+/** "Fastest here"'s row: marked while selected, its line where it goes (fastestLine). */
 function fastestRow(c) {
   const picked = S.selected === FASTEST;
-  const cls = ["fastest", picked && S.active && "active", picked && S.busy && S.connecting && "connecting"].filter(Boolean).join(" ");
+  const cls = ["fastest", picked && S.busy && !S.connecting && "connecting"].filter(Boolean).join(" ");
   const to = c.to && country(c.to);
   const title = picked && S.active ? t`Connected` : to ? t`Connect to the quickest location here, now ${esc(to.name)}` : t`Connect to the quickest location here`;
   return `<button class="row ${cls}" data-code="${FASTEST}" title="${title}">
     ${flag(FASTEST)}<span><div class="nm">${esc(c.name)}</div><div class="cd">${fastestLine(c)}</div></span>
-    <span class="tiers"></span><span class="state-dot"><i></i></span></button>`;
+    <span class="tiers"></span><span class="state-dot" aria-hidden="true">${c.code === S.selected ? icon("check") : ""}</span></button>`;
 }
 
 let revealed = null; // the country last brought into view
@@ -1027,7 +1025,7 @@ function reveal() {
   if (!row || $("#list").contains(document.activeElement)) return;
   const box = $("#list").getBoundingClientRect();
   const r = row.getBoundingClientRect();
-  // the list fades out over its top 10 and bottom 18 px (style.css)
+  // Leave room for keyboard focus at the edges of the scroll area.
   if (r.top < box.top + 10 || r.bottom > box.bottom - 18) {
     row.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" });
   }
@@ -2543,7 +2541,7 @@ async function wifiAsk(btn) {
 // ── Sheets ─────────────────────────────────────────────────────────────────────────────────
 
 let openSheet = null;
-let logsFrom = null; // the dialog's See logs that opened the Logs over it (style.css body[data-logs-over]): back to it as they close
+let logsFrom = null; // the dialog's See logs that opened the Logs over it (panels.css body[data-logs-over]): back to it as they close
 let logsOverTimer = 0;
 
 /** Settings' switch, as the system has it: read each time the sheet opens, as it can be changed there too. Null: this copy can't (main.js). */
@@ -2554,7 +2552,7 @@ function drawAutostart(on) {
   $("#autostart-hint").textContent = t`Foxhole opens in the ${fh.platform === "darwin" ? t`menu bar` : t`tray`} and connects to your last location.`;
 }
 
-// .locations: a sheet in a narrow window (style.css), the side panel elsewhere. The Logs `from` a dialog's See logs: over
+// .locations: a sheet in a narrow window (panels.css), the side panel elsewhere. The Logs `from` a dialog's See logs: over
 // it, which waits under them (the offline dialog's wait goes on), out of the keyboard's way till they close
 function showSheet(name, line, from) {
   for (const el of document.querySelectorAll(".sheet, .locations")) el.classList.toggle("on", el.id === `sheet-${name}`);
@@ -2583,7 +2581,7 @@ function closeSheet() {
   if (!S?.pw) $("#scrim").classList.remove("on");
   const from = logsFrom;
   if (!from) return;
-  // over the dialog till they've slid out (style.css .sheet), then back under it; the keyboard back on its See logs
+  // over the dialog till they've slid out (panels.css .sheet), then back under it; the keyboard back on its See logs
   logsUnder(false);
   logsFrom = null;
   logsOverTimer = setTimeout(() => document.body.removeAttribute("data-logs-over"), 700);
@@ -3209,7 +3207,7 @@ document.addEventListener("click", async (e) => {
   if (btn.hasAttribute("data-signin-show")) return closeSheet(), act("showSignIn"); // the Locations' invite: the sign-in screen
   if (btn.id === "toast") {
     btn.classList.remove("on");
-    // cut short (two lines at most, style.css): all of it, in the Logs
+    // cut short (two lines at most, panels.css): all of it, in the Logs
     const span = $("#toast-text");
     if (S.message?.line && span.scrollHeight > span.clientHeight + 1) showSheet("logs", S.message.line);
     return;
@@ -3576,7 +3574,7 @@ function renderWays() {
     const nb = s.bridges?.length ?? 0;
     const nr = s.relays?.length ?? 0;
     const points = (list) => list.map((p) => `<span>${icon("check")}<span>${p}</span></span>`).join("");
-    // its head, in the way's colors (style.css #ways-modal[data-way]): its logo, name, and what it does
+    // its head, showing the selected service: its logo, name, and what it does
     $("#ways-modal header .badge use").setAttribute("href", bridge ? "#i-cloudflare" : "#i-google");
     $("#ways-title").textContent = bridge ? t`Cloudflare Bridge` : t`Google Relay`;
     $("#ways-lead").textContent = bridge

@@ -30,7 +30,7 @@
   const WAIT_MS = 20000; // "One moment…" with no word from Foxhole: Mozilla's page again (Foxhole can't reach Mozilla, say)
   const words = { wait: "One moment…", done: "Signed in", doneText: "Foxhole is finishing up. This page closes by itself." };
   let rtl = false; // the words are Persian
-  let calm = false; // Settings → Reduce Motion: what comes and goes fades in place; the spinner still turns
+  let calm = false; // Settings → Reduce Motion: show progress without rotation
   let state = "none"; // what covers Mozilla's page: none, wait ("One moment…"), done ("Signed in")
   let asked = 0; // the last question to Foxhole that "One moment…" waits on
   let giveUp = 0;
@@ -62,7 +62,11 @@
 
   // ── The cover ────────────────────────────────────────────────────────────────────────────────────────────
   const SVG = "http://www.w3.org/2000/svg";
-  const INK = "#f6f3fb", FOX = "#ff7139", MINT = "#2ef2b0"; // the window's own (style.css)
+  // This isolated WebView cannot load renderer styles or fonts from the app.
+  const light = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: light)").matches;
+  const BG = light ? "#fafafa" : "#0a0a0a", INK = light ? "#171717" : "#ededed";
+  const MUTED = light ? "#525252" : "#b4b4b4", LINE = light ? "#e6e6e6" : "#292929";
+  const ACCENT = light ? "#6e35cc" : "#bf9cff", MINT = light ? "#10763a" : "#62c073";
   const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Vazirmatn, sans-serif';
   const OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
   let cover = null; // its parts, while it's there
@@ -100,33 +104,33 @@
       "div",
       "position: absolute; top: 0; right: 0; bottom: 0; left: 0; box-sizing: border-box; padding: 32px 28px; display: flex; flex-direction: column;" +
         " align-items: center; justify-content: center; text-align: center; overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none;" +
-        " background: #0a0a0a; color: " + INK + "; font: 16px/1.5 " + FONT + ";",
+        " background: " + BG + "; color: " + INK + "; font: 16px/1.5 " + FONT + ";",
     );
     panel.setAttribute("role", "status");
     panel.setAttribute("aria-live", "polite");
     // the ring: a track, the arc that turns round it while Foxhole works, and the check once it's signed in
-    const ring = el("div", "position: relative; width: 88px; height: 88px; flex: none;");
-    const still = svg("svg", { width: 88, height: 88, viewBox: "0 0 88 88", "aria-hidden": "true" });
+    const ring = el("div", "position: relative; width: 64px; height: 64px; flex: none;");
+    const still = svg("svg", { width: 64, height: 64, viewBox: "0 0 88 88", "aria-hidden": "true" });
     still.style.cssText = "position: absolute; top: 0; left: 0; display: block;";
     const track = svg("circle", { cx: 44, cy: 44, r: 38, fill: "none", "stroke-width": 4 });
     const check = svg("path", { d: "M29 45.5l10.5 10.5L60 34", fill: "none", stroke: MINT, "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round" });
     still.appendChild(track);
     still.appendChild(check);
-    const turning = svg("svg", { width: 88, height: 88, viewBox: "0 0 88 88", "aria-hidden": "true" });
+    const turning = svg("svg", { width: 64, height: 64, viewBox: "0 0 88 88", "aria-hidden": "true" });
     turning.style.cssText = "position: absolute; top: 0; left: 0; display: block;";
     const arc = svg("circle", { cx: 44, cy: 44, r: 38, fill: "none", "stroke-width": 4, "stroke-linecap": "round", "stroke-dasharray": "58 181" });
     turning.appendChild(arc);
     ring.appendChild(still);
     ring.appendChild(turning);
-    const title = el("div", "margin: 26px 0 0; max-width: 420px; font-size: 24px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance;");
+    const title = el("div", "margin: 20px 0 0; max-width: 420px; font-size: 20px; line-height: 28px; font-weight: 600; text-wrap: balance;");
     title.setAttribute("role", "heading");
     title.setAttribute("aria-level", "1");
-    const text = el("div", "margin: 10px 0 0; max-width: 360px; font-size: 15.5px; line-height: 1.55; color: rgba(246, 243, 251, 0.7); text-wrap: balance;");
+    const text = el("div", "margin: 10px 0 0; max-width: 360px; font-size: 14px; line-height: 22px; color: " + MUTED + "; text-wrap: balance;");
     panel.appendChild(ring);
     panel.appendChild(title);
     panel.appendChild(text);
     root.appendChild(panel);
-    animate(turning, [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 1000, iterations: Infinity, easing: "linear" });
+    if (!calm) animate(turning, [{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration: 1000, iterations: Infinity, easing: "linear" });
     animate(panel, [{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: "ease-out" }); // quick: Mozilla's alert may be a moment away
     return { host, panel, track, check, arc, title, text, was: "", scroll: "" };
   }
@@ -164,8 +168,9 @@
     c.title.textContent = done ? words.done : words.wait;
     c.text.textContent = words.doneText; // its room is kept while waiting: the ring stays where it is as the words come
     c.text.style.visibility = done ? "visible" : "hidden";
-    c.track.setAttribute("stroke", done ? "rgba(46, 242, 176, 0.22)" : "rgba(255, 255, 255, 0.1)");
-    c.arc.setAttribute("stroke", done ? MINT : FOX);
+    c.track.setAttribute("stroke", done ? MINT : LINE);
+    c.arc.setAttribute("stroke", done ? MINT : ACCENT);
+    c.arc.style.opacity = done ? "0" : "1";
     c.check.style.opacity = done ? "1" : "0";
     if (done && c.was !== "done") {
       // the check: drawn, and the words up into place; with Reduce Motion, it fades in where it is
