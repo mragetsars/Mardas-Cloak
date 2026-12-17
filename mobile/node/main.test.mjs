@@ -96,6 +96,7 @@ export class Controller extends EventEmitter {
     await session.stop();
     this.#busy = false; this.#changed();
   }
+  activeLatency() { return this.#active ? 64 : null; }
   state() {
     return { globalError: this.#globalError, auth: this.#auth, signed: this.#signed, active: this.#active, global: this.#global ? this.#active : null, globalOn: !!this.#global, busy: this.#busy, connecting: this.#connecting,
       relayOn: false, proxy: this.#active ? { addr: "127.0.0.1:1080" } : null, countries: [{ code: "DE", name: "Germany" }, { code: "US", name: "United States" },
@@ -109,6 +110,7 @@ const app = core.stdio[3];
 const out = (m) => app.write(`${JSON.stringify(m)}\n`);
 const notes = []; // what the notification said, in order: its title (" [Resume]" when paused), or "off"
 const texts = []; // and its text
+const telemetry = []; // connected-only latency and tunnel speed visibility
 const switches = []; // and its Switch to…'s location and words, or null for none
 const vpn = []; // Android's VPN asked up and down
 const allowed = []; // Android's question asked (vpnAllow), each before a start
@@ -129,7 +131,12 @@ app.on("data", (chunk) => {
     if (m.t === "signIn") pages.push(m.open !== false);
     if (m.t === "signInPage") covers.push(m.state === "none" ? `none ${m.n}` : m.state);
     if (m.t !== "ask") continue;
-    if (m.cmd === "keepAlive") notes.push(m.args.off ? "off" : `${m.args.title}${m.args.paused ? " [Resume]" : ""}`), texts.push(m.args.text ?? ""), switches.push(m.args.switchTo ? `${m.args.switchTo}: ${m.args.switchLabel}` : null);
+    if (m.cmd === "keepAlive") {
+      notes.push(m.args.off ? "off" : `${m.args.title}${m.args.paused ? " [Resume]" : ""}`);
+      texts.push(m.args.text ?? "");
+      switches.push(m.args.switchTo ? `${m.args.switchTo}: ${m.args.switchLabel}` : null);
+      telemetry.push([m.args.live === true, m.args.pingMs ?? null]);
+    }
     if (m.cmd === "vpnStart" || m.cmd === "vpnStop") vpn.push(m.cmd);
     if (m.cmd === "vpnAllow") allowed.push(vpn.length);
     if (m.cmd === "vpnStart" && vpnHangs) continue;
@@ -144,6 +151,7 @@ const act = (name, ...args) => new Promise((resolve) => (replies.set(++seq, reso
 const settle = () => new Promise((r) => setTimeout(r, 500)); // the notification follows the state within 50 ms
 
 try {
+  out({ t: "ui", on: true }); // a visible Activity reports its first resume
   // connecting, the power button is its Cancel (controller.js cancelConnect): it stops, and nothing's connected
   const hanging = act("connect", "JP");
   await settle();
@@ -158,7 +166,8 @@ try {
   await settle();
   assert.deepEqual(vpn, ["vpnStart"]);
   assert.equal((await act("state")).globalOn, true);
-  assert.deepEqual(notes, ["Whole system · Germany"]);
+  assert.equal(notes.at(-1), "Whole system · Germany");
+  assert.deepEqual(telemetry.at(-1), [true, 64]);
   // and there's no mode to pick (the screens have no switch)
   assert.deepEqual(await act("toggleGlobal"), { error: "no such action: toggleGlobal" });
   assert.equal((await act("state")).globalOn, true);
@@ -170,6 +179,7 @@ try {
   assert.deepEqual(vpn, ["vpnStart", "vpnStop"]);
   assert.ok(!notes.slice(from).includes("off"), `the notification went away: ${notes.slice(from)}`);
   assert.equal(notes.at(-1), "Paused · Germany [Resume]");
+  assert.deepEqual(telemetry.at(-1), [false, null]);
 
   // Resume: as it was, whole-system mode too
   from = notes.length;

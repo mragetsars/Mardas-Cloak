@@ -11,6 +11,11 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
+import android.text.format.Formatter
+import android.os.SystemClock
+import android.os.PowerManager
+import android.os.Looper
+import android.os.Handler
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import android.widget.Toast
@@ -22,49 +27,148 @@ import java.io.File
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
-/**
- * Keeps Foxhole running while it's connected, its notification saying so (other apps may be using the proxy), or
- * paused from that notification (it stays, to resume from), and
- * holds Android's VPN in whole-system mode: every app's connections go into a tunnel (hev-socks5-tunnel) that hands
- * them to the proxy, by name (its DNS answers with stand-in addresses), but this app's own, the proxy's way out.
- */
-/**
- * The notification's words, as the core says them (node/main.mjs push): its title and text, whether it's paused
- * (Resume in place of Pause), and when the location in use got blocked here, a button to the one that works
- * (`switchTo`, its code, and its words).
- */
-data class Shade(val title: String, val text: String, val paused: Boolean, val switchTo: String? = null, val switchLabel: String? = null)
+/** The connection and any recovery action reported by the core. */
+data class Shade(
+  val title: String,
+  val text: String,
+  val paused: Boolean,
+  val switchTo: String? = null,
+  val switchLabel: String? = null,
+  val live: Boolean = false,
+  val pingMs: Long? = null,
+  val location: String? = null,
+  val connecting: Boolean = false,
+)
 
 class FoxholeService : VpnService() {
-  private var tun: ParcelFileDescriptor? = null
+  @Volatile private var tun: ParcelFileDescriptor? = null
+  @Volatile private var tunnelGeneration = 0
+  private var starts = 0
+  private var shortcut: Any? = null
+  private var shortcutSent = false
+  private val speed = TunnelSpeed()
+  private var measuredGeneration = -1
+  private var rates: TunnelRates? = null
+  private var sampling = false
+  private val sample = Runnable { sampleSpeed() }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     running = this
-    ServiceCompat.startForeground(this, NOTE_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-    when (val action = intent?.action) {
+    val action = intent?.action
+    val state = Status.read(this)
+    val startShortcut = action == QUICK_CONNECT && shortcut == null && !state.busy && !state.on
+    if (startShortcut) shortcut = Any()
+    if (action == VPN_ON) starts++
+    ServiceCompat.startForeground(this, NOTE_ID, notification(this, note, rates, starting = note == null), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    when (action) {
       VPN_ON -> {
-        val (id, port) = intent.getIntExtra("id", 0) to intent.getIntExtra("port", 0)
+        val id = intent.getIntExtra("id", 0)
+        val port = intent.getIntExtra("port", 0)
         val skip = intent.getStringArrayListExtra("skip").orEmpty()
         val only = intent.getStringArrayListExtra("only").orEmpty()
-        thread { tunnelOn(id, port, skip, only) }
+        thread {
+          try {
+            tunnelOn(id, port, skip, only)
+          } finally {
+            main.post {
+              starts--
+              if (running === this) update()
+            }
+          }
+        }
       }
-      PAUSE, RESUME, DISCONNECT -> Core.send("""{"t":"$action"}""") // the notification's buttons: the core does them
+      QUICK_CONNECT -> if (startShortcut) startShortcut(checkNotNull(shortcut))
+      DISCONNECT -> disconnect()
+      PAUSE, RESUME -> Core.send(JSONObject().put("t", action).toString())
       SWITCH -> intent.getStringExtra("code")?.let { Core.send(JSONObject().put("t", "switch").put("code", it).toString()) }
     }
-    if (intent?.action != VPN_ON) idle()
+    update()
     return START_NOT_STICKY
   }
 
-  /** Stops once there's nothing to keep running for: disconnected, and no VPN. */
-  @Synchronized
-  private fun idle() {
-    if (note != null || tun != null) return
-    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-    stopSelf()
-    running = null
+  private fun startShortcut(request: Any) {
+    FoxholeTile.redraw()
+    val context = applicationContext
+    thread(name = "quick-connect") {
+      val result = runCatching { Core.start(context) }
+      main.post {
+        if (shortcut !== request || running !== this) return@post
+        if (result.isFailure) {
+          Log.w("foxhole", "Quick connect couldn't start the core", result.exceptionOrNull())
+          finishShortcut()
+        } else {
+          shortcutSent = true
+          Core.send("""{"t":"tile"}""")
+        }
+      }
+    }
   }
 
-  private fun show() = getSystemService(NotificationManager::class.java).notify(NOTE_ID, notification())
+  private fun disconnect() {
+    if (shortcut != null && !shortcutSent) finishShortcut()
+    else Core.send("""{"t":"disconnect"}""")
+  }
+
+  private fun finishShortcut() {
+    shortcut = null
+    shortcutSent = false
+    FoxholeTile.redraw()
+    update()
+  }
+
+  private fun update() {
+    if (note == null && tun == null && starts == 0 && shortcut == null) {
+      stopSampling()
+      val keepIdle = shouldShowIdle(this)
+      ServiceCompat.stopForeground(this, if (keepIdle) ServiceCompat.STOP_FOREGROUND_DETACH else ServiceCompat.STOP_FOREGROUND_REMOVE)
+      running = null
+      showIdle(this)
+      stopSelf()
+      return
+    }
+    if (note?.live == true && tun != null && canPost(this)) {
+      if (!sampling) {
+        sampling = true
+        main.postDelayed(sample, SPEED_INTERVAL_MS)
+      }
+    } else stopSampling()
+    publish()
+  }
+
+  private fun publish() {
+    manager(this).notify(NOTE_ID, notification(this, note, rates, starting = note == null))
+  }
+
+  private fun stopSampling() {
+    main.removeCallbacks(sample)
+    sampling = false
+    speed.reset()
+    rates = null
+  }
+
+  private fun sampleSpeed() {
+    if (!sampling || running !== this || tun == null || note?.live != true || !canPost(this)) {
+      stopSampling()
+      return
+    }
+    if (getSystemService(PowerManager::class.java).isInteractive) {
+      // A timer must respect a user's dismissal of an ongoing notification on Android 14+.
+      if (manager(this).activeNotifications.none { it.id == NOTE_ID }) {
+        stopSampling()
+        return
+      }
+      if (measuredGeneration != tunnelGeneration) {
+        speed.reset()
+        measuredGeneration = tunnelGeneration
+      }
+      val next = speed.sample(TProxyService.TProxyGetStats(), SystemClock.elapsedRealtime())
+      if (next != rates) {
+        rates = next
+        publish()
+      }
+    } else speed.reset()
+    main.postDelayed(sample, SPEED_INTERVAL_MS)
+  }
 
   /**
    * Split tunneling's apps: `skip` stay out of the VPN (direct); `only`, when any, are the only ones in it. An app
@@ -73,7 +177,7 @@ class FoxholeService : VpnService() {
   @Synchronized
   private fun tunnelOn(id: Int, port: Int, skip: List<String>, only: List<String>) {
     // turned off since it was asked (the core gave up on it, vpnOff): it doesn't come up after all, unknown to it
-    if (id < stoppedAt) return Core.fail(id, "turned off meanwhile").also { idle() }
+    if (id < stoppedAt) return Core.fail(id, "turned off meanwhile")
     try {
       tunnelOff()
       val builder = Builder()
@@ -84,7 +188,7 @@ class FoxholeService : VpnService() {
         .addAddress("fc00::1", 128) // IPv6 into the tunnel too, or it would go around the VPN
         .addRoute("::", 0)
         .addDnsServer("198.18.0.2") // the tunnel's DNS (mapdns): names go to the proxy as names
-        .setConfigureIntent(openApp())
+        .setConfigureIntent(openApp(this))
       // the proxy's own connections go out to the VPN servers, or direct: this app is never in it
       // (none of `only` installed: everything in, everything else's way, direct, done by the proxy)
       val allowed = (only - packageName).count { pkg -> installed { builder.addAllowedApplication(pkg) } }
@@ -103,13 +207,12 @@ class FoxholeService : VpnService() {
         fd.close()
         error("the tunnel stopped at once")
       }
+      tunnelGeneration++
       tun = fd
-      show()
       Core.answer(id, null)
     } catch (e: Exception) {
       Log.w("foxhole", "VPN: $e")
       Core.fail(id, e.message ?: "$e")
-      idle()
     }
   }
 
@@ -130,46 +233,18 @@ class FoxholeService : VpnService() {
     fd.close()
   }
 
-  /** Android took the VPN away (the user, or another VPN app): the proxy stays, the core is told. */
+  /** Android took the VPN away; the controller reconciles the connection. */
   override fun onRevoke() {
     tunnelOff()
     Core.send("""{"t":"vpnStopped"}""")
-    show()
-    idle()
+    main.post { if (running === this) update() }
   }
 
   override fun onDestroy() {
-    tunnelOff()
+    stopSampling()
     if (running === this) running = null
+    tunnelOff()
     super.onDestroy()
-  }
-
-  private fun openApp() =
-    PendingIntent.getActivity(this, 0, Intent(this, FoxholeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
-
-  private fun notification(): Notification {
-    val w = Status.words(this)
-    channel(this, CHANNEL)
-    val n = note ?: Shade("Foxhole", w.getString(R.string.starting), false)
-    val button = { action: String -> PendingIntent.getService(this, 1, Intent(this, FoxholeService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE) }
-    // the location in use got blocked here: a button to the one that works (its own request code, as its intent has the code)
-    val switch = n.switchTo?.let {
-      PendingIntent.getService(this, 2, Intent(this, FoxholeService::class.java).setAction(SWITCH).putExtra("code", it), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    }
-    val (title, text, paused) = Triple(n.title, n.text, n.paused)
-    return NotificationCompat.Builder(this, CHANNEL)
-      .setSmallIcon(R.drawable.ic_notify)
-      .setColor(0xFFFF7A1A.toInt())
-      .setContentTitle(title)
-      .setContentText(text)
-      .setOngoing(true)
-      .setShowWhen(false)
-      .setContentIntent(openApp())
-      .apply { if (switch != null) addAction(0, n.switchLabel ?: n.switchTo, switch) }
-      .addAction(0, w.getString(if (paused) R.string.resume else R.string.pause), button(if (paused) RESUME else PAUSE))
-      .addAction(0, w.getString(R.string.disconnect), button(DISCONNECT))
-      .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-      .build()
   }
 
   companion object {
@@ -183,6 +258,95 @@ class FoxholeService : VpnService() {
     private const val PAUSE = "pause"
     private const val RESUME = "resume"
     private const val SWITCH = "switch"
+    private const val QUICK_CONNECT = "quick-connect"
+    private const val SPEED_INTERVAL_MS = 2_500L
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun manager(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
+
+    private fun canPost(ctx: Context): Boolean =
+      manager(ctx).areNotificationsEnabled() && manager(ctx).getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+
+    private fun shouldShowIdle(ctx: Context): Boolean = !Phone.isTv(ctx) && Disguise.code(ctx) == null && canPost(ctx)
+
+    private fun openApp(ctx: Context): PendingIntent = PendingIntent.getActivity(
+      ctx, 0, Intent(ctx, FoxholeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun action(ctx: Context, command: String): PendingIntent =
+      PendingIntent.getForegroundService(ctx, 1, Intent(ctx, FoxholeService::class.java).setAction(command), PendingIntent.FLAG_IMMUTABLE)
+
+    private fun notification(ctx: Context, n: Shade?, rates: TunnelRates?, starting: Boolean = false): Notification {
+      val w = Status.words(ctx)
+      val idle = n == null && !starting
+      val title = n?.title ?: w.getString(R.string.app_name)
+      val text = n?.text ?: w.getString(if (starting) R.string.connecting else R.string.vpn_disconnected)
+      val metrics = if (n?.live == true) {
+        val ping = n.pingMs?.let { w.getString(R.string.ping_ms, it) } ?: w.getString(R.string.ping_unknown)
+        val down = rates?.let { Formatter.formatShortFileSize(w, it.download) }
+        val up = rates?.let { Formatter.formatShortFileSize(w, it.upload) }
+        w.getString(R.string.vpn_metrics, ping, down?.let { w.getString(R.string.rate_per_second, it) } ?: "—", up?.let { w.getString(R.string.rate_per_second, it) } ?: "—")
+      } else null
+      val switch = n?.switchTo?.let {
+        PendingIntent.getForegroundService(
+          ctx, 2, Intent(ctx, FoxholeService::class.java).setAction(SWITCH).putExtra("code", it),
+          PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+      }
+      channel(ctx, CHANNEL)
+      return NotificationCompat.Builder(ctx, CHANNEL)
+        .setSmallIcon(R.drawable.ic_notify)
+        .setColor(0xFFFF7A1A.toInt())
+        .setContentTitle(title)
+        .setContentText(metrics ?: text)
+        .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(metrics, text.takeIf { it.isNotBlank() }).joinToString("\n")))
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setShowWhen(false)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setContentIntent(openApp(ctx))
+        .apply {
+          if (switch != null) addAction(0, n?.switchLabel ?: n?.switchTo, switch)
+          if (idle) {
+            val connect = if (Status.read(ctx).signedIn && VpnService.prepare(ctx) == null) action(ctx, QUICK_CONNECT) else openApp(ctx)
+            addAction(0, w.getString(R.string.connect), connect)
+          } else {
+            if (n != null && !n.connecting) {
+              addAction(0, w.getString(if (n.paused) R.string.resume else R.string.pause), action(ctx, if (n.paused) RESUME else PAUSE))
+            }
+            addAction(0, w.getString(if (starting || n?.connecting == true) R.string.cancel else R.string.disconnect), action(ctx, DISCONNECT))
+          }
+        }
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        .build()
+    }
+
+    private fun showIdle(ctx: Context) {
+      if (shouldShowIdle(ctx)) manager(ctx).notify(NOTE_ID, notification(ctx, null, null))
+      else manager(ctx).cancel(NOTE_ID)
+    }
+
+    /** Also called after permission is granted, and when returning from Android's notification settings. */
+    fun refreshNotification(ctx: Context) = main.post {
+      if (running != null) running?.update() else if (note == null) showIdle(ctx)
+    }
+
+    fun shortcutStarting() = running?.shortcut != null
+
+    fun quickConnect(ctx: Context) {
+      ContextCompat.startForegroundService(ctx, Intent(ctx, FoxholeService::class.java).setAction(QUICK_CONNECT))
+    }
+
+    fun quickDisconnect() {
+      val service = running
+      if (service != null) service.disconnect() else Core.send("""{"t":"disconnect"}""")
+    }
+
+    fun shortcutDone() {
+      val service = running ?: return
+      if (service.shortcutSent) service.finishShortcut()
+    }
+
 
     @Volatile private var running: FoxholeService? = null
     /** The notification's title, text and whether it's paused (Resume in place of Pause); null when not connected or paused. */
@@ -229,14 +393,15 @@ class FoxholeService : VpnService() {
       if (Phone.isTv(ctx) && FoxholeActivity.shown == null) Toast.makeText(ctx, "$title\n$text", Toast.LENGTH_LONG).show()
     }
 
-    /** Connected or paused (`what`: the notification, Shade), or neither. */
+    /** Main-thread handoff from the core, including the idle notification. */
     fun keep(ctx: Context, what: Shade?) {
+      if (note?.location != what?.location) running?.stopSampling()
       note = what
       val service = running
       when {
-        service == null && what != null -> ContextCompat.startForegroundService(ctx, Intent(ctx, FoxholeService::class.java))
-        service != null && what != null -> service.show()
-        service != null -> service.idle()
+        service != null -> service.update()
+        what != null -> ContextCompat.startForegroundService(ctx, Intent(ctx, FoxholeService::class.java))
+        else -> showIdle(ctx)
       }
     }
 
@@ -254,10 +419,9 @@ class FoxholeService : VpnService() {
     /** Whole-system mode off: the core's ask `id`. */
     fun vpnOff(id: Int) {
       stoppedAt = maxOf(stoppedAt, id)
-      running?.apply {
-        tunnelOff()
-        show()
-      }
+      val service = running ?: return
+      service.tunnelOff()
+      main.post { if (running === service) service.update() }
     }
 
     /**

@@ -57,7 +57,7 @@ object Status {
       .putBoolean("signedIn", o.optBoolean("signedIn"))
       .putString("lang", o.optString("lang", "en"))
       .apply()
-    FoxholeTile.redraw(ctx)
+    FoxholeTile.redraw()
     DataWidget.redraw(ctx)
   }
 }

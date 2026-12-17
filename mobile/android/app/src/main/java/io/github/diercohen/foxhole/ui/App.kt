@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.diercohen.foxhole.R
+import io.github.diercohen.foxhole.FoxholeService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -438,21 +439,18 @@ fun App() {
   }
 }
 
-/**
- * The notification that keeps Foxhole running while connected, and its Pause: Android 13 and later ask whether it may
- * be shown, on the first connect (once while the app runs, as Android asks only so often).
- */
+/** Android 13+ notification permission also covers the disconnected status card. */
 @Composable
 private fun AskNotify(s: State, nav: Nav) {
-  if (Build.VERSION.SDK_INT < 33) return
+  if (Build.VERSION.SDK_INT < 33 || s.tv || s.disguise != null) return
   val context = LocalContext.current
   val asked = remember { longArrayOf(0) }
-  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-    if (SystemClock.elapsedRealtime() - asked[0] > 700) nav.cameUp = true // on screen, not refused for good before
+  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+    if (allowed) FoxholeService.refreshNotification(context)
+    if (SystemClock.elapsedRealtime() - asked[0] > 700) nav.cameUp = true
   }
-  val on = s.active != null
-  LaunchedEffect(on) {
-    if (!on || Client.notifyAsked) return@LaunchedEffect
+  LaunchedEffect(Unit) {
+    if (Client.notifyAsked) return@LaunchedEffect
     Client.notifyAsked = true
     if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
       asked[0] = SystemClock.elapsedRealtime()

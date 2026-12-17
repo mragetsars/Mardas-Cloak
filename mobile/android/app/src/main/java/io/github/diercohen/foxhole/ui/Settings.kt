@@ -20,6 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import android.os.Build
+import androidx.activity.compose.LocalActivity
+import io.github.diercohen.foxhole.FoxholeTile
+import io.github.diercohen.foxhole.Status
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -128,6 +132,7 @@ fun ColumnScope.Settings(s: State, nav: Nav) {
       )
     }
     s.motion?.let { m -> Group { ReduceMotion(m) } }
+    if (!tv && s.disguise == null) Group { QuickSettingsEntry() }
     SettingsSection(w.t("Network and sharing"))
     if (SHOW_NET && !tv) Group { Net(s) }
     val share = s.settings.share
@@ -146,6 +151,17 @@ fun ColumnScope.Settings(s: State, nav: Nav) {
     Group { Channel() }
     s.posts?.let { n -> Group { NewsCard(n, nav) } }
     Group(line = false) { About(s, nav) }
+  }
+}
+
+@Composable
+private fun QuickSettingsEntry() {
+  val activity = LocalActivity.current ?: return
+  val words = Status.words(activity)
+  IconLabel(R.drawable.ic_sliders, words.getString(R.string.quick_settings))
+  Hint(words.getString(R.string.tile_help))
+  if (Build.VERSION.SDK_INT >= 33) {
+    Btn(words.getString(R.string.tile_add), icon = R.drawable.ic_plus, wrap = true) { FoxholeTile.requestAdd(activity) }
   }
 }
 

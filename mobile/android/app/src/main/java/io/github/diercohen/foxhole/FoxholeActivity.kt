@@ -52,6 +52,8 @@ class FoxholeActivity : ComponentActivity() {
     Disguise.recents(this)
     Phone.resumed(this)
     Core.send("""{"t":"ui","on":true}""")
+    FoxholeService.refreshNotification(this)
+    if (FoxholeTile.consumeConnectRequest()) Core.send("""{"t":"tile"}""")
   }
 
   override fun onPause() {

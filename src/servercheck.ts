@@ -488,6 +488,21 @@ export class ServerCheck {
     return this.#heard.get(id(server))?.ok;
   }
 
+  /** Last handshake RTT for this exact server on the current network. */
+  latency(server: Named): number | undefined {
+    return this.#heard.get(id(server))?.ms;
+  }
+
+  /** Time the connected endpoint once if the network's existing look didn't time it. */
+  async measureLatency(server: Server): Promise<void> {
+    if (this.latency(server) !== undefined) return;
+    const generation = this.#gen;
+    const ms = await this.#knock(server).catch(() => null);
+    if (generation !== this.#gen || typeof ms !== "number" || this.latency(server) !== undefined) return;
+    this.#heard.set(id(server), { ok: true, ms });
+    this.#changed();
+  }
+
   /** Another network: what was heard was the last one's. */
   forget(): void {
     this.#gen++;

@@ -102,7 +102,7 @@
         </intent-filter>
         <property
           android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-          android:value="A local VPN proxy other apps connect to: it runs while the user has it connected, or paused to resume from its notification" />
+          android:value="The VPN runs during a user-requested connection, while connected, and while paused for recovery or resume" />
       </service>
       <!-- Quick Settings' tile: on or off at a tap (FoxholeTile.kt) -->
       <service

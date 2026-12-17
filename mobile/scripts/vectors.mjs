@@ -306,7 +306,7 @@ for (const awake of [false, true]) {
   const shape = `<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="${path}" />`;
   const one = (size, body) => `${HEAD("gui/renderer/index.html")}<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="${size}dp" android:height="${size}dp"\n    android:viewportWidth="${size === 24 ? 64 : size}" android:viewportHeight="${size === 24 ? 64 : size}">\n${body}</vector>\n`;
   writeFileSync(join(out, "ic_notify.xml"), one(24, `  ${shape}\n`));
-  writeFileSync(join(out, "ic_launcher_monochrome.xml"), one(108, `  <group android:translateX="22" android:translateY="23">\n    ${shape}\n  </group>\n`));
+  writeFileSync(join(out, "ic_launcher_monochrome.xml"), one(108, `  <group android:pivotX="32" android:pivotY="31" android:scaleX="0.82" android:scaleY="0.82" android:translateX="22" android:translateY="23">\n    ${shape}\n  </group>\n`));
 }
 
 // the window's pictures of foxes (gui/renderer/img): Firefox's curious fox (Settings' Mozilla accounts), and Kit's head

@@ -60,16 +60,27 @@ object Phone {
         "crashes" -> Core.answer(id, crashes(ctx, args.optLong("since")))
         "disguise" -> { // Settings → Look like a calculator: its code, or null to be Foxhole again
           Disguise.set(ctx, if (args.isNull("code")) null else args.getString("code"))
+          FoxholeService.refreshNotification(ctx)
           Core.answer(id, null)
         }
-        "keepAlive" -> {
-          FoxholeService.keep(
-            ctx,
-            if (args.optBoolean("off")) null
-            else Shade(args.getString("title"), args.getString("text"), args.optBoolean("paused"), args.optString("switchTo").ifEmpty { null }, args.optString("switchLabel").ifEmpty { null }),
-          )
-          Core.answer(id, null)
+        "keepAlive" -> main.post {
+          reply(id) {
+            val note = if (args.optBoolean("off")) null else Shade(
+              title = args.getString("title"),
+              text = args.getString("text"),
+              paused = args.optBoolean("paused"),
+              switchTo = args.optString("switchTo").ifEmpty { null },
+              switchLabel = args.optString("switchLabel").ifEmpty { null },
+              live = args.optBoolean("live"),
+              pingMs = args.optDouble("pingMs").takeIf { it.isFinite() && it > 0 }?.let { kotlin.math.round(it).toLong() },
+              location = args.optString("location").ifEmpty { null },
+              connecting = args.optBoolean("connecting"),
+            )
+            FoxholeService.keep(ctx, note)
+            null
+          }
         }
+        "shortcutDone" -> main.post { reply(id) { FoxholeService.shortcutDone().let { null } } }
         "bridgeOut" -> main.post { // on the main thread, for a TV's toast
           reply(id) { FoxholeService.bridgeOut(ctx, args.getString("title"), args.getString("body"), args.optLong("until")).let { null } }
         }

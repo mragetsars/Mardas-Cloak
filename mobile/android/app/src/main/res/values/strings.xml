@@ -18,4 +18,17 @@
     <string name="alerts">Alerts</string>
     <!-- over Android's settings, for an update: Foxhole is to be allowed to install apps there (Phone.kt apkInstall) -->
     <string name="allow_installs">Turn on Foxhole here, then come back</string>
+    <string name="connect">Connect</string>
+    <string name="cancel">Cancel</string>
+    <string name="vpn_disconnected">VPN disconnected</string>
+    <string name="vpn_connected">Connected</string>
+    <string name="ping_ms">Ping %1$d ms</string>
+    <string name="ping_unknown">Ping —</string>
+    <string name="vpn_metrics">%1$s · ↓ %2$s · ↑ %3$s</string>
+    <string name="rate_per_second">%1$s/s</string>
+    <string name="quick_settings">Quick Settings</string>
+    <string name="tile_add">Add to Quick Settings</string>
+    <string name="tile_help">To add Foxhole manually, swipe down, tap Edit, and move Foxhole Minimal into the active tiles.</string>
+    <string name="tile_available">Foxhole Minimal is available in Quick Settings.</string>
+    <string name="tile_description">%1$s · %2$s</string>
 </resources>

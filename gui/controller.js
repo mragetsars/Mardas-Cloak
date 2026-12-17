@@ -1757,6 +1757,8 @@ export class Controller extends EventEmitter {
       this.#followNet();
       log(`connect: connected in ${took()}`);
       this.#reports.connected(relay ? "relay" : wayOfServer(this.#conn.server), Date.now() - since);
+      const serverInUse = this.#conn.server;
+      if (this.#android && serverInUse) void this.#servers.measureLatency(serverInUse);
       const viaHub = this.#conn.server?.hub;
       this.#say("ok", relay ? "connected through your relay" : viaHub ? "connected through the hub's proxy" : "connected",
         null, { statusOnly: !relay && !viaHub });
@@ -3579,6 +3581,12 @@ export class Controller extends EventEmitter {
       left ? `Your relay ${short} has used up its Google quota for today: Foxhole goes on through ${nextShort}.`
         : mine.length > 1 ? "Your relays have used up their Google quota for today: each comes back within 24 hours." : `Your relay ${short} has used up its Google quota for today: it comes back within 24 hours.`,
     );
+  }
+
+  /** Handshake timing for the server in use, as measured by the existing location checks. */
+  activeLatency() {
+    const server = this.#conn.server;
+    return this.#active && !this.#lost && server ? this.#servers.latency(server) ?? null : null;
   }
 
   /** Everything the window shows. */

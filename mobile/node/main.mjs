@@ -176,10 +176,11 @@ const controller = new Controller({
 
 // The state to the screens at most every 50 ms, and each second while they're on screen (split tunneling's counts climb);
 // the notification that keeps Foxhole running while connected (or paused, to resume from it) follows it.
-let shown = true; // the app is on screen
+let shown = false; // first Activity resume sends "ui"; a Quick Settings start has no screen
 let timer = null;
 let kept = "";
 let told = ""; // the tile's and the widget's status, as last sent (Status.kt)
+let shortcut = null; // one connection from the tile or notification may wait for the core's startup
 let paused = null; // paused from the notification: { code, net? }, what its Resume connects to again (net: by that network's rule)
 
 /**
@@ -243,6 +244,10 @@ function push() {
         title: `${s.globalOn ? t`Whole system` : s.busy ? t`Connecting…` : t`Proxy`} · ${s.busy ? place(s.global ?? s.active) : placeOn(s.global ?? s.active)}`,
         text: s.lost === "cut" ? t`International internet cut off · reconnects by itself once it's back` : s.lost ? t`Offline · reconnects by itself once you're back online`
           : moved ? t`Blocked on this network · ${place(moved)} works here` : s.proxy ? `${s.proxy.addr} · SOCKS5 + HTTP` : "",
+        live: s.globalOn && !s.busy && !s.lost,
+        connecting: !!s.busy,
+        location: s.global ?? s.active,
+        pingMs: s.globalOn && !s.busy && !s.lost ? controller.activeLatency() : null,
         ...(moved && { switchTo: moved, switchLabel: t`Switch to ${place(moved)}` }),
       })
     : s.offline
@@ -257,12 +262,14 @@ function push() {
           text: s.connecting ? "" : paused.net ? t`On ${paused.net}: back on when you leave it` : t`Apps go direct until you resume`,
           paused: true,
         })
-      : "";
+      : s.connecting
+        ? JSON.stringify({ title: t`Connecting…` + " · " + place(s.connecting), text: "", connecting: true })
+        : "";
   if (process.platform === "android") {
     const u = s.usage;
     const status = JSON.stringify({
       on: !!s.active,
-      busy: !!s.connecting || !!s.offline, // waiting for the internet to connect: a tap cancels it
+      busy: !!s.busy || !!s.connecting || !!s.offline, // waiting for the internet to connect: a tap cancels it
       paused: !!paused,
       where: s.active ? placeOn(s.global ?? s.active) : place(s.connecting ?? s.offline?.code ?? paused?.code),
       left: !u ? "" : u.unlimited ? t`Unlimited` : t`${u.left} left`,
@@ -275,10 +282,14 @@ function push() {
       void ask("status", JSON.parse(status)).catch((err) => log(`status: ${err.message}`));
     }
   }
-  // after the status: the notification's buttons are in its language
-  if (note !== kept) {
-    kept = note;
-    void ask("keepAlive", note ? JSON.parse(note) : { off: true }).catch((err) => log(`notification: ${err.message}`));
+  // Keep the native status card present when disconnected, without running a foreground service.
+  const shade = note || JSON.stringify({ off: true, lang: s.settings?.lang ?? "en", signedIn: s.auth?.stage === "ready", disguise: !!device.disguise });
+  if (shade !== kept) {
+    kept = shade;
+    void ask("keepAlive", JSON.parse(shade)).catch((err) => {
+      if (kept === shade) kept = "";
+      log(`notification: ${err.message}`);
+    });
   }
 }
 
@@ -367,14 +378,31 @@ function handle(msg) {
       return void pause();
     case "resume": // waiting for the internet: a look at once
       return void (controller.state().offline ? controller.retryOffline() : resume());
-    case "tile": // Quick Settings' tile (FoxholeTile.kt), maybe as it started the core: once it's ready, as the power button
+    case "tile": { // it may have just started the core
+      if (shortcut) return;
+      const request = { cancelled: false };
+      shortcut = request;
       return void started
-        .then(() => (paused ? resume() : connect()))
+        .then(async () => {
+          const s = controller.state();
+          if (request.cancelled || s.active || s.busy || s.offline) return;
+          if (paused) await resume();
+          else await connect();
+          if (request.cancelled) await controller.disconnect();
+        })
         .catch((err) => log(`tile: ${err.message}`))
-        .finally(() => ((told = ""), push())); // the tile shows "Connecting…" till it hears
+        .finally(() => {
+          shortcut = null;
+          told = "";
+          kept = "";
+          push();
+          void ask("shortcutDone").catch(() => {});
+        });
+    }
     case "switch": // the notification's Switch to…: the location in use got blocked here, and this one works
       return void (typeof msg.code === "string" && connect(msg.code));
-    case "disconnect": // paused, the notification just goes
+    case "disconnect":
+      if (shortcut) shortcut.cancelled = true;
       paused = null;
       controller.emit("change");
       return void controller.disconnect();

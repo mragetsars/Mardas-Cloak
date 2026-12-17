@@ -25,7 +25,7 @@ for (const file of ["renderer/index.html", "../docs/index.html"]) {
 
 // Keep the macOS safe area at 100 px each side of a 1024 px canvas. Small tiles use more of the grid.
 const tile = (size, mac = false) => {
-  const scale = size <= 24 ? 0.92 : size <= 48 ? 0.85 : 0.79;
+  const scale = size <= 24 ? 0.86 : size <= 48 ? 0.74 : 0.67;
   return svg(`<g transform="translate(32 32) scale(${mac ? 824 / 1024 : 1})"><rect x="-32" y="-32" width="64" height="64" rx="14" fill="${violet}"/><g transform="scale(${scale}) translate(-32 -31)">${fox}</g></g>`);
 };
 const sizes = [16, 24, 32, 48, 64, 128, 256, 512];
@@ -69,7 +69,7 @@ save("build/icon.png", apple.get(1024));
 save("build/icon.icns", chunk("icns", Buffer.concat(Object.entries(mac).map(([type, n]) => chunk(type, apple.get(n))))));
 
 // Android masks a 108 dp square. Keep the entire fox within the central safe circle.
-const launcher = svg(`<g transform="translate(22 23)">${fox}</g>`, 108);
+const launcher = svg(`<g transform="translate(54 54) scale(0.82) translate(-32 -31)">${fox}</g>`, 108);
 for (const [density, scale] of [["m", 1], ["h", 1.5], ["xh", 2], ["xxh", 3], ["xxxh", 4]])
   save(`../mobile/android/app/src/main/res/mipmap-${density}dpi/ic_launcher_foreground.png`, png(108 * scale, launcher));
 
