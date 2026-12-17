@@ -5,6 +5,7 @@
 // Words of Google's pages stay in English, as the relay wizard's screenshots have them. gui/i18n.test.mjs checks this file.
 globalThis.RU = {
   "short fades and a progress indicator.": "краткие переходы и индикатор выполнения.",
+  "Exit IP {}": "IP выхода {}",
   "TV": "телевизор",
   "phone": "телефон",
   "computer": "компьютер",
@@ -212,7 +213,6 @@ globalThis.RU = {
   "Share usage reports": "Отправлять отчёты об использовании",
   "Foxhole's version, your device and system, which features you use, how often and for how long, and how well it works, sent to Google Analytics through the VPN with a random ID. Turning this off deletes the ID.": "Версия Foxhole, ваше устройство и система, какими функциями вы пользуетесь, как часто и как долго, и насколько хорошо всё работает: это отправляется в Google Analytics через VPN со случайным ID. Если выключить, ID удаляется.",
   "Reduce Motion": "Уменьшение движения",
-  "no 3D fox, blur or particles; only quick fades, and a spinner while you wait.": "без 3D-лисы, размытия и частиц; только быстрые переходы и индикатор ожидания.",
   "Turn on for less motion: {}": "Включите, чтобы движения было меньше: {}",
   "On for this {}'s graphics: {}": "Включено из-за графики устройства ({0}): {1}",
   "On as your system asks for less motion: {}": "Включено, так как система просит меньше движения: {}",

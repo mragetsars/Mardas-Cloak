@@ -2,9 +2,7 @@ package io.github.diercohen.foxhole.ui
 
 import io.github.diercohen.foxhole.R
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -43,11 +42,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,7 +95,7 @@ fun Onboard(s: State, nav: Nav) {
   else Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 24.dp, end = 24.dp, top = 70.dp, bottom = 24.dp)
   BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.then(pad), contentAlignment = Alignment.Center) {
     val wide = tv && (said.stage == "choose" || said.stage == "expired")
-    Box(Modifier.width(minOf(if (wide) 980.dp else 600.dp, maxWidth)).heightIn(max = maxHeight).layer(nav, Layer.OVERLAY).glass(p)) {
+    Box(Modifier.width(minOf(if (wide) 980.dp else 600.dp, maxWidth)).heightIn(max = maxHeight).layer(nav, Layer.OVERLAY).setupSurface(p)) {
       Column(
         Modifier.scrolls(rememberScrollState())
           .then(if (screen.phone) Modifier.padding(start = 20.dp, end = 20.dp, top = 30.dp, bottom = 26.dp) else Modifier.padding(start = 40.dp, end = 40.dp, top = 38.dp, bottom = 34.dp)),
@@ -270,52 +266,33 @@ fun Modifier.kit(head: Dp = KIT_HEAD, tail: Dp = 36.dp, start: Dp = 34.dp): Modi
 
 /** An account's row (app.js accountRow): its picture, its email and how it is, and its data left as a ring. */
 @Composable
-fun AccountRow(x: Account, remove: (() -> Unit)? = null, purple: Boolean = false, onClick: () -> Unit) {
+fun AccountRow(x: Account, remove: (() -> Unit)? = null, onClick: () -> Unit) {
   val p = LocalPalette.current
   val w = LocalWords.current
-  val shape = RoundedCornerShape(14.dp)
-  val left = x.usage?.let { if (it.unlimited) w.t("Unlimited") else w.t("{} left", it.left) } ?: ""
+  val shape = RoundedCornerShape(8.dp)
+  val left = x.usage?.let {
+    if (it.unlimited) w.t("Unlimited")
+    else w.t("{} of {} left this month{}", it.left, it.max, if (it.reset != null) w.t(" · resets {}", it.reset) else "")
+  } ?: ""
   val what = listOf(if (x.current) w.t("In use") else "", x.error ?: left, if (x.firefox) w.t("Firefox's sign-in") else "").filter { it.isNotEmpty() }.joinToString(" · ")
   Row(
-    Modifier.fillMaxWidth()
-      // the one in use lit in the fox's orange; in Settings' card, in its soft purple (.accounts-zone .acct-row.current)
-      .then(
-        if (!x.current) Modifier
-        else if (purple) Modifier.background(Color(0x1AC7A8FF), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x5CC7A8FF))
-        else Modifier.background(Color(0x14FF7A1A), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x52FF7A1A)),
-      )
-      .tap(14.dp, enabled = !x.current, pressed = 0.99f, onClick = onClick)
-      .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+    Modifier.fillMaxWidth().background(if (x.current) p.subtle else p.surface, shape)
+      .border(1.dp, if (x.current) p.violet.copy(alpha = 0.55f) else p.line, shape).padding(6.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(14.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    Avatar(x.email, 42.dp, 14.dp)
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      Line(x.email ?: if (x.firefox) w.t("Firefox's account") else w.t("Mozilla account"), baseText().css(14f, 700))
-      if (what.isNotEmpty()) CssText(what, style = baseText().css(12.5f, color = p.ink3))
+    Row(
+      Modifier.weight(1f).then(if (x.current) Modifier else Modifier.tap(6.dp, onClick = onClick))
+        .semantics { selected = x.current }.padding(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Avatar(x.email, 34.dp, 8.dp)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Line(x.email ?: if (x.firefox) w.t("Firefox's account") else w.t("Mozilla account"), baseText().css(14f, 650), maxLines = 2)
+        if (what.isNotEmpty()) CssText(what, style = baseText().css(12.5f, color = p.ink3))
+      }
+      if (x.current) Ico(R.drawable.ic_check, size = 16.dp, tint = p.violet)
     }
-    x.usage?.let { Gauge(it, Modifier.padding(horizontal = 4.dp)) }
-    // its button signs it out of Foxhole (app.js accountRow, data-logout)
-    if (remove != null) IconBtn(R.drawable.ic_logout, if (x.firefox) w.t("Stop using Firefox's sign-in (Firefox stays signed in)") else w.t("Sign out of this account"), size = 36.dp, onClick = remove)
-  }
-}
-
-/** Data left as a ring (app.js gauge): the title bar's, small; its label, what's left this month. */
-@Composable
-fun Gauge(u: Usage, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 28.dp) {
-  val p = LocalPalette.current
-  val w = LocalWords.current
-  val fraction = if (u.unlimited) 1f else u.fraction
-  val shown by animateFloatAsState(fraction, tween(1400, easing = Out), label = "gauge")
-  val label = if (u.unlimited) w.t("Unlimited data") else w.t("{} of {} left this month{}", u.left, u.max, if (u.reset != null) w.t(" · resets {}", u.reset) else "")
-  Canvas(modifier.size(size).semantics { contentDescription = label }) {
-    val k = this.size.width / 36f
-    val sw = 3.4f * k
-    val rad = 15f * k
-    drawCircle(Color.White.copy(alpha = 0.08f), rad, style = Stroke(sw))
-    if (shown > 0.001f) {
-      val brush = if (p.unentitled) androidx.compose.ui.graphics.SolidColor(Color(0xFFE0384F)) else linear(135f, Color(0xFF2EF2B0), Color(0xFF45B6FF))
-      drawArc(brush, -90f, 360f * shown, false, Offset(center.x - rad, center.y - rad), Size(2 * rad, 2 * rad), style = Stroke(sw, cap = StrokeCap.Round))
-    }
+    if (remove != null) IconBtn(R.drawable.ic_logout, if (x.firefox) w.t("Stop using Firefox's sign-in (Firefox stays signed in)") else w.t("Sign out of this account"), onClick = remove)
   }
 }

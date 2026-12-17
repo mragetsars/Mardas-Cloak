@@ -20,9 +20,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import kotlin.math.roundToInt
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -33,10 +34,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -51,17 +52,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -79,7 +77,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -148,31 +145,16 @@ fun FlagText(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modif
   CssText(annotated, modifier, style = style.merge(TextStyle(textAlign = align)), maxLines = maxLines, overflow = TextOverflow.Ellipsis, inlineContent = inline)
 }
 
-/** The window's glass panel (style.css .glass, Android's: no blur), its edge lit white at the top and in the phase's color below. */
-fun Modifier.glass(p: Palette, radius: Dp = 28.dp): Modifier {
-  val shape = RoundedCornerShape(radius)
-  return this
-    .boxShadow(shape, 40.dp, 90.dp, (-40).dp, Color.Black.copy(alpha = 0.85f))
-    .background(linear(160f, Stop(Color.White.copy(alpha = 0.075f)), Stop(Color.White.copy(alpha = 0.02f), 0.42f), Stop(Color.White.copy(alpha = 0.04f))), shape)
-    .insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.07f))
-    .insetShadow(shape, 0.dp, 0.dp, 1.dp, Color.White.copy(alpha = 0.06f))
-    .litEdge(p, shape)
+fun Modifier.setupSurface(p: Palette): Modifier {
+  val shape = RoundedCornerShape(10.dp)
+  return background(p.surface, shape).border(1.dp, p.line, shape)
 }
 
-/** The home screen's measures, as style.css has them for a phone and for a TV (and a window 761 to 999 px wide). */
 private class HomeSize(screen: Screen) {
-  val phone = screen.phone
-  val orb = if (phone) OrbSize(176.dp, 10f, 15.dp) else OrbSize(168.dp, 9.5f, 14.dp)
-  val orbTop = if (phone) 46.dp else if (screen.h > 880.dp) 40.dp else 34.dp
-  val orbBottom = if (phone) 36.dp else if (screen.h > 880.dp) 30.dp else 26.dp
-  val heroTop = if (phone) 18.dp else 16.dp
-  val heroSide = if (phone) 14.dp else 24.dp
-  val heroBottom = if (phone) 14.dp else 14.dp
-  val cardsTop = if (phone) 18.dp else 12.dp
-  val cardPad = if (screen.short || !phone) 10.dp else 12.dp
-  val twoColumns = !phone || screen.w >= 560.dp
-  val toastTop = if (phone) 12.dp else 18.dp
-  val toastSide = if (phone) 12.dp else 24.dp
+  val face = if (screen.short) 92.dp else 120.dp
+  val cardsTop = if (screen.short) 18.dp else 24.dp
+  val cardPad = if (screen.short) 8.dp else 11.dp
+  val twoColumns = !screen.phone || screen.w >= 600.dp
 }
 
 @Composable
@@ -191,7 +173,7 @@ fun Home(s: State, nav: Nav) {
   val verOpen = remember { mutableStateOf(false) }
   val verBox = remember { mutableStateOf<Rect?>(null) }
   val covered = nav.top != null
-  val behindPanel = if (covered) Modifier.focusProperties { canFocus = false }.semantics { invisibleToUser() } else Modifier
+  val behindPanel = if (covered) Modifier.focusProperties { canFocus = false }.semantics { hideFromAccessibility() } else Modifier
   if (screen.phone) {
     // a phone's: one column that scrolls, the title bar on top of it, glass once the page is under it
     var at by remember { mutableStateOf(Offset.Zero) }
@@ -211,7 +193,7 @@ fun Home(s: State, nav: Nav) {
         Box(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 14.dp)) { Hero(s, nav, orbFocus, toasting) }
       }
       Column(Modifier.fillMaxWidth()) {
-        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(BAR))
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.safeDrawing).background(LocalPalette.current.bg))
         Box(
           Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .background(LocalPalette.current.bg),
@@ -313,30 +295,16 @@ private fun BarItems(
  */
 @Composable
 private fun Brand(phone: Boolean, word: Boolean, bounds: MutableState<Rect?>? = null, onTap: (() -> Unit)? = null) {
-  val clock = LocalClock.current
+  val p = LocalPalette.current
   val w = LocalWords.current
-  var m: Modifier = Modifier
+  var modifier: Modifier = Modifier
   if (bounds != null && onTap != null) {
-    DisposableEffect(bounds) { onDispose { bounds.value = null } } // the bar too narrow for it: no popover
-    m = m.onGloballyPositioned { bounds.value = it.boundsInRoot() }.tap(10.dp, pressed = 0.95f, label = w.t("Version"), onClick = onTap)
+    DisposableEffect(bounds) { onDispose { bounds.value = null } }
+    modifier = modifier.onGloballyPositioned { bounds.value = it.boundsInRoot() }.tap(8.dp, label = w.t("Version"), onClick = onTap)
   }
-  Row(m, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 10.dp)) {
-    // the logo, bobbing
-    Image(
-      painterResource(R.drawable.fox), null,
-      Modifier.size(if (phone) 28.dp else 30.dp).graphicsLayer {
-        val f = cycle(clock.value, 3f, alternate = true) { EaseInOut.transform(it) }
-        translationY = -2.dp.toPx() * f
-        rotationZ = -3f * f
-      },
-    )
-    if (word) {
-      CssText(
-        w.t("Foxhole Minimal"),
-        style = TextStyle(brush = linear(90f, Stop(Color.White), Stop(Color(0xFFFFD2B0), 0.55f), Stop(Color(0xFFFF9F6B))))
-          .css(if (phone) 18f else 19f, 750, spacing = -0.02f, lineHeight = 1.2f),
-      )
-    }
+  Row(modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Image(painterResource(R.drawable.fox), null, Modifier.size(if (phone) 24.dp else 28.dp))
+    if (word) Line(w.t("Foxhole Minimal"), baseText().css(15f, 650, p.ink, lineHeight = 1.2f))
   }
 }
 
@@ -350,8 +318,8 @@ private fun DataChip(s: State, phone: Boolean, words: Boolean, nav: Nav) {
   val nf = remember { NumberFormat.getIntegerInstance() }
   val fraction = if (r != null) (1f - r.relayed / 20000f).coerceAtLeast(0f) else if (u == null) 0f else if (u.unlimited) 1f else u.fraction
   val unlimited = r == null && u?.unlimited == true
-  val shown by animateFloatAsState(fraction, tween(1400, easing = Out), label = "ring")
-  Chip(w.t("Data: what's left, and the sites that spend it"), start = if (!words) 4.dp else if (phone) 3.dp else 4.dp, end = if (words) (if (phone) 11.dp else 14.dp) else 4.dp,
+  val shown by animateFloatAsState(fraction, tween(if (Motion.still) 0 else 180), label = "ring")
+  Chip(w.t("Data: what's left, and the sites that spend it"), start = if (words) 10.dp else 7.dp, end = if (words) 10.dp else 7.dp,
     active = nav.sheet == SheetId.DATA, onClick = { nav.toggle(SheetId.DATA) },
   ) {
     if (unlimited) Ico(R.drawable.ic_unlimited, size = 20.dp, tint = p.a2)
@@ -360,10 +328,10 @@ private fun DataChip(s: State, phone: Boolean, words: Boolean, nav: Nav) {
         val k = size.width / 36f
         val sw = 3.4f * k
         val rad = 15f * k
-        drawCircle(Color.White.copy(alpha = 0.08f), rad, style = Stroke(sw))
+        drawCircle(p.line2, rad, style = Stroke(sw))
         if (shown > 0.001f) {
-          val brush = if (p.unentitled) androidx.compose.ui.graphics.SolidColor(Color(0xFFE0384F)) else linear(135f, Color(0xFF2EF2B0), Color(0xFF45B6FF))
-          drawArc(brush, -90f, 360f * shown, false, Offset(center.x - rad, center.y - rad), Size(2 * rad, 2 * rad), style = Stroke(sw, cap = StrokeCap.Round))
+          val color = if (p.unentitled) p.rose else p.violet
+          drawArc(color, -90f, 360f * shown, false, Offset(center.x - rad, center.y - rad), Size(2 * rad, 2 * rad), style = Stroke(sw, cap = StrokeCap.Round))
         }
       }
       // standing alone, without its words: the percent left, rounded down as the Bridge's and Relay's; ∞ unlimited; — not known
@@ -379,7 +347,7 @@ private fun DataChip(s: State, phone: Boolean, words: Boolean, nav: Nav) {
         }
         CssText(
           said,
-          Modifier.semantics { invisibleToUser() },
+          Modifier.semantics { hideFromAccessibility() },
           style = baseText().css(9f, 800, p.ink, lineHeight = 1f, spacing = -0.04f).merge(TextStyle(fontFeatureSettings = "tnum")),
           maxLines = 1, softWrap = false,
         )
@@ -406,12 +374,11 @@ fun Avatar(email: String?, size: Dp = 28.dp, radius: Dp = 10.dp) {
   val picture = email?.lowercase()?.let { pictures[it] }
   val shape = RoundedCornerShape(radius)
   Box(
-    Modifier.size(size).boxShadow(shape, 6.dp, 16.dp, (-6).dp, p.fox2).background(linear(135f, p.fox, p.fox2), shape)
-      .insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.35f)).clip(shape),
+    Modifier.size(size).clip(shape).background(p.violet.copy(alpha = 0.14f)),
     contentAlignment = Alignment.Center,
   ) {
     if (picture != null) Image(picture, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-    else CssText((email?.firstOrNull() ?: '?').uppercase(), style = baseText().css(13f * size.value / 28f, 800, Color.White, lineHeight = 1f))
+    else CssText((email?.firstOrNull() ?: '?').uppercase(), style = baseText().css(13f * size.value / 28f, 700, p.violet, lineHeight = 1f))
   }
 }
 
@@ -424,7 +391,7 @@ private fun AccountChip(s: State, phone: Boolean, nav: Nav) {
   // signed out (controller.js #guest), it brings the sign-in screen up, as its "?" asks (app.js "account")
   val guest = s.guest != null
   Chip(
-    if (guest) w.t("Sign in") else w.t("Account and settings"), start = if (name) 6.dp else 5.dp, end = if (name) 14.dp else 5.dp,
+    if (guest) w.t("Sign in") else w.t("Account and settings"), start = 8.dp, end = if (name) 12.dp else 8.dp,
     active = if (guest) null else nav.sheet == SheetId.ACCOUNT,
     onClick = { if (guest) Client.fire("showSignIn") else nav.toggle(SheetId.ACCOUNT) },
   ) {
@@ -522,7 +489,6 @@ private fun updateWords(up: Update, w: Words, get: String): String = when {
 private const val TIP_CLOSED = "updateTipClosed"
 
 /** The popover's ground, the arrow's too: solid, so where they meet doesn't show. */
-private val TIP_BG = Color(0xFF120E1D)
 
 /** Its corners' radius: the arrow keeps clear of them (Radix's arrowPadding). */
 private val TIP_RADIUS = 16.dp
@@ -611,7 +577,7 @@ private fun VersionTip(s: State, nav: Nav, brand: Rect?, open: MutableState<Bool
       .padding(horizontal = 14.dp, vertical = 9.dp),
   ) {
     Column {
-      CssText("Foxhole", style = baseText().css(13.5f, 700, p.ink, lineHeight = 1.3f))
+      CssText(w.t("Foxhole Minimal"), style = baseText().css(13.5f, 700, p.ink, lineHeight = 1.3f))
       CssText(w.t("Version {}", s.version), style = baseText().css(12.5f, 650, p.ink2, lineHeight = 1.3f).merge(TextStyle(fontFeatureSettings = "tnum")), maxLines = 1)
     }
   }
@@ -639,15 +605,15 @@ private fun Popover(anchor: Rect?, on: Boolean, k: Float, inner: Modifier, conte
       Row(
         Modifier.boxShadow(shape, 18.dp, 40.dp, (-18).dp, Color.Black.copy(alpha = 0.9f))
           .boxShadow(shape, 0.dp, 30.dp, (-14).dp, p.fox2.copy(alpha = 0.7f))
-          .background(TIP_BG, shape)
-          .insetShadow(shape, 0.dp, 0.dp, 1.dp, tipEdge(p))
+          .background(p.surface, shape)
+          .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line2)
           .then(inner),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         content = content,
       )
-      val edge = tipEdge(p)
-      Canvas(Modifier.size(ARROW_W, ARROW_H)) { tipArrow(edge) }
+      val edge = p.line2
+      Canvas(Modifier.size(ARROW_W, ARROW_H)) { tipArrow(edge, p.surface) }
     },
     modifier = Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() },
   ) { ms, c ->
@@ -687,13 +653,12 @@ private fun Popover(anchor: Rect?, on: Boolean, k: Float, inner: Modifier, conte
 }
 
 /** The popover's edge (style.css .popover's border): the fox's color, faint. */
-private fun tipEdge(p: Palette) = mix(p.fox, 0.4f, TIP_BG)
 
 /**
  * The popover's arrow (style.css .popover-arrow, the same path): a triangle up to a rounded tip, its sides curving into the
  * box's top edge. Its bottom lies over that edge, which it hides there; its sides carry the edge on.
  */
-private fun DrawScope.tipArrow(edge: Color) {
+private fun DrawScope.tipArrow(edge: Color, surface: Color) {
   val u = size.width / 20f // the path's units: 20 by 9
   val side = Path().apply {
     moveTo(0f, 8.5f * u)
@@ -710,46 +675,48 @@ private fun DrawScope.tipArrow(edge: Color) {
     lineTo(0f, 10.5f * u)
     close()
   }
-  drawPath(fill, TIP_BG)
+  drawPath(fill, surface)
   drawPath(side, edge, style = Stroke(1.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
-
-// ── The hero: the orb, what's on, the mode switch, the cards ─────────────────────────────────
 
 @Composable
 private fun Hero(s: State, nav: Nav, orbFocus: FocusRequester, toasting: MutableState<Boolean>? = null) {
   val screen = LocalScreen.current
-  val p = LocalPalette.current
   val m = remember(screen) { HomeSize(screen) }
-  // it rises in, once
-  val rise = remember { Animatable(0f) }
-  LaunchedEffect(Unit) {
-    delay(80)
-    rise.keptTo(1f, tween(1000, easing = Out)) // with Reduce Motion, a fade in place
-  }
-  Box(
-    Modifier.fillMaxWidth().graphicsLayer {
-      alpha = rise.value
-      translationY = (1f - moved(rise.value)) * 18.dp.toPx()
-      val k = 0.985f + 0.015f * moved(rise.value)
-      scaleX = k
-      scaleY = k
-    }.glass(p),
-  ) {
-    Column(Modifier.fillMaxWidth().padding(start = m.heroSide, end = m.heroSide, top = m.heroTop, bottom = m.heroBottom), horizontalAlignment = Alignment.CenterHorizontally) {
-      val ph = s.phase
-      val c = s.country(s.connecting ?: s.global ?: s.active ?: s.paused?.code ?: s.selected)
-      val (title, sub, label) = heroWords(s, ph, c, screen.tv)
-      Box(Modifier.padding(top = m.orbTop, bottom = m.orbBottom)) {
-        // connecting, it's a Cancel (main.mjs: power cancels it)
-        // signed out (controller.js #guest), it connects through Relay, or brings the sign-in up for Firefox VPN's
-        Orb(ph, s.lost != null && ph != Phase.BUSY, label, (ph != Phase.BUSY || s.cancellable) && (s.signedIn || s.guest != null), m.orb, orbFocus) { Client.fire("power") }
+  val phase = s.phase
+  val country = s.country(s.connecting ?: s.global ?: s.active ?: s.paused?.code ?: s.selected)
+  val (title, sub, label) = heroWords(s, phase, country, screen.tv)
+  val busy = phase == Phase.BUSY || s.restoring
+  val awake = !busy && s.lost == null && (phase == Phase.ON || phase == Phase.GLOBAL)
+
+  Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    Column(
+      Modifier.widthIn(max = 622.dp).fillMaxWidth().padding(horizontal = 4.dp, vertical = 16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      Toast(s, nav, toasting, orbFocus)
+      Spacer(Modifier.height(if (screen.short) 8.dp else 16.dp))
+      Image(
+        painterResource(if (awake) R.drawable.connection_awake else R.drawable.connection_asleep),
+        null, Modifier.size(m.face),
+      )
+      Spacer(Modifier.height(12.dp))
+      Status(title, sub, active = awake, busy = busy, warning = s.lost != null)
+      if (awake && !s.ipChecking && !s.relayOn && s.ip != null) {
+        val p = LocalPalette.current
+        val w = LocalWords.current
+        val ip = "\u2066${s.ip}\u2069"
+        CssText(w.t("Exit IP {}", ip), Modifier.padding(top = 5.dp), style = baseText().css(12f, color = p.ink3).copy(textAlign = TextAlign.Center))
       }
-      Status(title, sub, screen)
-      // no mode switch (the window's #mode): Android has no Proxy only, connecting goes on to the whole system (main.mjs whole())
-      Cards(s, c, nav, m)
+      Spacer(Modifier.height(20.dp))
+      Btn(
+        label, Modifier.widthIn(max = 344.dp).fillMaxWidth().focusRequester(orbFocus),
+        icon = if (busy) (if (s.cancellable && !s.restoring) R.drawable.ic_close else null) else R.drawable.ic_power,
+        primary = !awake && !busy, height = 48.dp, size = 14f, wrap = true,
+        enabled = !s.restoring && (phase != Phase.BUSY || s.cancellable) && (s.signedIn || s.guest != null),
+      ) { Client.fire("power") }
+      Cards(s, country, nav, m)
     }
-    Toast(s, nav, Modifier.align(Alignment.TopCenter).padding(top = m.toastTop, start = m.toastSide, end = m.toastSide), toasting, orbFocus)
   }
 }
 
@@ -801,38 +768,29 @@ private fun heroWords(s: State, ph: Phase, c: Country?, tv: Boolean): Triple<Str
   }
 }
 
-/** What's on (style.css .status): a title in the phase's light, swapping in as it changes, and a line under it. */
 @Composable
-private fun Status(title: String, sub: String, screen: Screen) {
+private fun Status(title: String, sub: String, active: Boolean, busy: Boolean, warning: Boolean) {
   val p = LocalPalette.current
-  val rtl = LocalType.current.rtl
-  val swap = remember { Animatable(1f) }
-  var shownTitle by remember { mutableStateOf(title) }
-  LaunchedEffect(title) {
-    if (title != shownTitle) {
-      shownTitle = title
-      swap.snapTo(0f)
-      swap.keptTo(1f, tween(700, easing = Out)) // with Reduce Motion, a fade in place
-    }
+  val color = when {
+    active -> p.mint
+    busy || warning -> p.amber
+    else -> p.ink4
   }
-  Column(Modifier.width(IntrinsicSize.Max).widthIn(max = screen.w - 52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    CssText(
-      shownTitle,
-      Modifier.fillMaxWidth().graphicsLayer {
-        alpha = swap.value
-        translationY = (1f - moved(swap.value)) * 10.dp.toPx()
-      },
-      style = TextStyle(
-        brush = linear(92f, Stop(Color.White, 0.08f), Stop(lerpWhite(p.a1, 0.75f), 0.58f), Stop(lerpWhite(p.a2, 0.8f), 1f)),
-        textAlign = TextAlign.Center,
-      ).css(27f, 780, spacing = if (rtl) 0f else -0.03f, lineHeight = 1.15f).merge(TextStyle(fontFamily = LocalType.current.family)),
-      maxLines = 2,
-    )
-    // an empty line takes no room, as an empty <p>: its margin only
-    if (sub.isEmpty()) Spacer(Modifier.height(8.dp))
-    else FlagText(sub, baseText().css(14f, 400, p.ink2), Modifier.fillMaxWidth().padding(top = 8.dp), align = TextAlign.Center)
+  Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+      val spin = if (busy) rememberSpinClock() else null
+      Canvas(Modifier.size(if (busy) 14.dp else 7.dp)) {
+        if (busy) drawArc(color, ((spin?.value ?: 0f) * 280f) % 360f - 90f, 265f, false, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        else drawCircle(color)
+      }
+      CssText(
+        title, style = baseText().css(26f, 700, p.ink, lineHeight = 1.18f).copy(textAlign = TextAlign.Center),
+      )
+    }
+    if (sub.isNotBlank()) FlagText(sub, baseText().css(14f, 400, p.ink2), Modifier.padding(top = 6.dp), maxLines = 4, align = TextAlign.Center)
   }
 }
+
 
 /** The Shield's lists, by id: their icon and name (app.js LISTS_SHOWN). */
 @Composable
@@ -860,14 +818,6 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
   val lists = s.shield.lists.filter { it.on }
   val names = listsShown()
   val forWhat = w.t("for the whole system") // off too: Android has no Proxy only (main.mjs whole())
-  // the badges on screen (signed in, nothing over the home screen): the core starts their two weeks (app.js badgesOnScreen)
-  val badged = s.badges.keys.sorted()
-  val onScreen = s.signedIn && nav.top == null
-  LaunchedEffect(badged, onScreen) { if (onScreen && badged.isNotEmpty()) Client.fire("badgesSeen", badged) }
-  /** A card with a badge tapped: after its fifth tap, the badge is gone. */
-  fun tapped(card: String) {
-    if (s.badges.containsKey(card)) Client.fire("badgeClicked", card)
-  }
   val location: @Composable (Modifier) -> Unit = { mod ->
     Box(mod) {
       rememberMinute() // "Fastest here"'s line says how long ago it was heard
@@ -875,9 +825,9 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
       val fast = s.country(FASTEST)
       val l = if (s.selected == FASTEST && fast != null && c != null && c.code == fast.to) fast else c
       Card(
-        { if (l != null) Flag(l.code, 40.dp) else CardIcon(R.drawable.ic_globe) },
+        { if (l != null) Flag(l.code, 28.dp) else CardIcon(R.drawable.ic_globe) },
         w.t("Location"),
-        { Line(l?.name ?: w.t("Pick a location"), v) },
+        { Line(l?.name ?: w.t("Pick a location"), v, maxLines = 2) },
         // the one picked is blocked here (ServerCheck), said before it's tried: not once it's connected. "Fastest here":
         // where it goes now (Locations.kt fastestLine)
         {
@@ -888,7 +838,7 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
             Box(Modifier.weight(1f, fill = false)) {
               when {
                 l?.code == FASTEST -> FlagText(fastestLine(l, s, w), small)
-                l?.here?.blocked == true && l.code != s.active -> Line(w.t("Blocked on this network"), small.copy(color = BlockedText))
+                l?.here?.blocked == true && l.code != s.active -> Line(w.t("Blocked on this network"), small.copy(color = p.rose))
                 l?.code == HUB && l.exit != null -> FlagText(hubLine(l.exit, w), small) // where it comes out, as its row has it
                 else -> Line(w.t("Tap to change"), small)
               }
@@ -896,9 +846,8 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
             if (bridged) BridgeTag(12f, hub = via?.here?.hub == true, guest = s.guest != null)
           }
         },
-        Modifier.fillMaxSize(), onClick = { tapped("locations"); nav.open(SheetId.LOCATIONS) }, end = { Chevron() },
+        Modifier.fillMaxSize(), onClick = { nav.open(SheetId.LOCATIONS) }, end = { Chevron() },
       )
-      CardBadge(s.badges["locations"])
     }
   }
   val shield: @Composable (Modifier) -> Unit = { mod ->
@@ -907,16 +856,15 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
       Card(
         { CardIcon(R.drawable.ic_shield) },
         w.t("Shield"),
-        { Line(if (lists.isNotEmpty()) named else w.t("Off"), if (lists.isNotEmpty()) v else v.merge(TextStyle(color = p.ink3))) },
+        { Line(if (lists.isNotEmpty()) named else w.t("Off"), if (lists.isNotEmpty()) v else v.merge(TextStyle(color = p.ink3)), maxLines = 2) },
         {
           // how many sites it's stopped since Foxhole started (app.js renderCards), in "for the whole system"'s place:
           // a phone's always is, and the card's half a phone wide
           val stopped = if (s.shield.blocked > 0) w.t("{} sites blocked", "%,d".format(java.util.Locale.US, s.shield.blocked)) else forWhat
           Line(if (lists.isNotEmpty()) stopped else w.t("Block ads, trackers and malware"), small)
         },
-        Modifier.fillMaxSize(), onClick = { tapped("shield"); nav.open(SheetId.SHIELD) }, end = { Chevron() },
+        Modifier.fillMaxSize(), onClick = { nav.open(SheetId.SHIELD) }, end = { Chevron() },
       )
-      CardBadge(s.badges["shield"])
     }
   }
   val split: @Composable (Modifier) -> Unit = { mod ->
@@ -925,11 +873,10 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
       Card(
         { CardIcon(R.drawable.ic_split) },
         w.t("Split tunneling"),
-        { Line(sum ?: w.t("Off"), if (sum != null) v else v.merge(TextStyle(color = p.ink3))) },
+        { Line(sum ?: w.t("Off"), if (sum != null) v else v.merge(TextStyle(color = p.ink3)), maxLines = 2) },
         { Line(if (sum != null) forWhat else w.t("everything through the {}", if (s.relayOn) w.t("relay") else "VPN"), small) },
-        Modifier.fillMaxSize(), onClick = { tapped("split"); nav.open(SheetId.SPLIT) }, end = { Chevron() },
+        Modifier.fillMaxSize(), onClick = { nav.open(SheetId.SPLIT) }, end = { Chevron() },
       )
-      CardBadge(s.badges["split"])
     }
   }
   val proxy: @Composable (Modifier) -> Unit = { mod ->
@@ -983,130 +930,56 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
   }
 }
 
-/** A card's badge (src/badges.ts, style.css .tier.new): New or Updated at its top end, over its edge; none for another word. */
+/** Inline notices leave navigation, server choices and connection controls unobstructed. */
 @Composable
-private fun BoxScope.CardBadge(word: String?) {
-  val w = LocalWords.current
-  val text = when (word) {
-    "new" -> w.t("New")
-    "updated" -> w.t("Updated")
-    else -> return
-  }
-  Tier(text, TierKind.NEW, Modifier.align(Alignment.TopEnd).padding(end = 14.dp).graphicsLayer { translationY = -7.dp.toPx() })
-}
-
-// ── The toast ───────────────────────────────────────────────────────────────────────────────
-
-/**
- * The last message (app.js renderToast), once nothing is in progress: an error or warning stays until it's tapped
- * away, the rest go after 6 s. A tap on one that's cut short opens the Logs at its line.
- */
-@Composable
-private fun Toast(s: State, nav: Nav, modifier: Modifier, toasting: MutableState<Boolean>? = null, orbFocus: FocusRequester? = null) {
+private fun Toast(s: State, nav: Nav, toasting: MutableState<Boolean>?, orbFocus: FocusRequester) {
   val p = LocalPalette.current
   val w = LocalWords.current
-  val m = s.message
-  val busy = s.phase == Phase.BUSY
-  var on by remember { mutableStateOf(false) }
-  var cut by remember { mutableStateOf(false) }
-  var shown by remember { mutableStateOf<Message?>(null) }
-  LaunchedEffect(m?.id, busy) {
-    if (m == null || busy) {
-      on = false
-      return@LaunchedEffect
-    }
-    shown = m
-    on = true
-    if (m.tone == "ok" || m.tone == "info") {
+  val msg = s.message?.takeUnless { it.statusOnly || s.phase == Phase.BUSY }
+  var dismissed by remember(msg?.id) { mutableStateOf(false) }
+  val visible = msg != null && !dismissed
+  LaunchedEffect(visible) { toasting?.value = visible }
+  LaunchedEffect(msg?.id) {
+    if (msg != null && msg.act == null && msg.tone in setOf("ok", "info")) {
       delay(6000)
-      on = false
+      dismissed = true
     }
   }
-  LaunchedEffect(on) { toasting?.value = on }
-  val k by keptFloatAsState(if (on) 1f else 0f, tween(if (on) 550 else 350, easing = if (on) Spring else Out)) // with Reduce Motion, a fade in place
-  val msg = shown ?: return
-  if (k <= 0.001f && !on) return
+  if (msg == null || !visible) return
   val tone = when (msg.tone) {
     "ok" -> p.mint
     "warn" -> p.amber
     "error" -> p.rose
     else -> p.sky
   }
-  val shape = RoundedCornerShape(16.dp)
-  // what it offers (controller.js #message's act): where it works, or the relay. On a TV the remote goes to its button,
-  // not to the toast round it: OK there does what it offers
-  val said = actLabel(msg.act, s, w)
+  val icon = when (msg.tone) {
+    "ok" -> R.drawable.ic_check
+    "warn", "error" -> R.drawable.ic_alert
+    else -> R.drawable.ic_info
+  }
+  val shape = RoundedCornerShape(8.dp)
+  val action = actLabel(msg.act, s, w)
   val tv = LocalScreen.current.tv
-  Layout(
-    modifier = modifier.graphicsLayer {
-      alpha = k.coerceIn(0f, 1f)
-      translationY = (1f - moved(k)) * -14.dp.toPx()
-      val sc = 0.96f + 0.04f * moved(k)
-      scaleX = sc
-      scaleY = sc
+  Column(
+    Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line2, shape)
+      .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Ico(icon, size = 18.dp, tint = tone)
+      CssText(w.tr(msg.text) ?: msg.text, Modifier.weight(1f).padding(vertical = 8.dp), style = baseText().css(13f, 500, p.ink))
+      IconBtn(R.drawable.ic_close, w.t("Close")) { dismissed = true }
     }
-      .boxShadow(shape, 18.dp, 40.dp, (-18).dp, Color.Black.copy(alpha = 0.9f))
-      .boxShadow(shape, 0.dp, 30.dp, (-14).dp, tone)
-      .background(Color(0xF5100C1A), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line2)
-      .tap(16.dp, enabled = on && !(tv && said != null)) {
-        on = false
-        if (msg.line != null && cut) nav.open(SheetId.LOGS, msg.line)
+    if (action != null) {
+      if (msg.act?.kind == "relay" || msg.act?.kind == "setupRelay") Tier(w.t("Emergency use only"), TierKind.SOS)
+      Btn(action, Modifier.padding(bottom = 5.dp), primary = true, wrap = true) {
+        dismissed = true
+        doAct(msg.act, nav)
+        if (tv) runCatching { orbFocus.requestFocus() }
       }
-      .padding(start = 13.dp, end = 16.dp, top = 9.dp, bottom = 9.dp),
-    content = {
-      Box(
-        Modifier.size(8.dp).boxShadow(CircleShape, 0.dp, 12.dp, 0.dp, tone).boxShadow(CircleShape, 0.dp, 0.dp, 3.dp, tone.copy(alpha = 0.22f)).background(tone, CircleShape),
-      )
-      CssText(msg.text, style = baseText().css(13f, 550), maxLines = 2, overflow = TextOverflow.Ellipsis, onTextLayout = { cut = it.hasVisualOverflow })
-      if (said != null) {
-        val relay = msg.act?.kind == "relay" || msg.act?.kind == "setupRelay"
-        val bridge = msg.act?.kind == "setupBridge"
-        val pill = RoundedCornerShape(11.dp)
-        // its button, and before it, where it offers Relay instead of Firefox VPN, that that's for emergencies (index.html #toast-sos)
-        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          if (relay) Tier(w.t("Emergency use only"), TierKind.SOS)
-          Box(
-            Modifier
-              .boxShadow(pill, 6.dp, 16.dp, (-8).dp, if (relay) Color(0xFF9B4DFF) else if (bridge) BridgeOrange.a else p.mint)
-              .background(if (relay) linear(135f, Stop(Color(0xFFD9A0FF)), Stop(Color(0xFF9B4DFF), 0.55f), Stop(Color(0xFFFF5AD8))) else if (bridge) BRIDGE_FILL else linear(135f, p.mint, p.sky), pill)
-              .tap(11.dp, enabled = on, pressed = 0.97f, label = said) {
-                on = false
-                doAct(msg.act, nav)
-                // a TV's remote back on the orb (a Cancel while it connects), not on whatever's next as the toast goes
-                if (tv) runCatching { orbFocus?.requestFocus() }
-              }
-              .padding(horizontal = 12.dp, vertical = 6.dp),
-          ) {
-            CssText(said, style = baseText().css(12f, 700, if (relay) Color.White else Color(0xFF08100D)), maxLines = 1, softWrap = false)
-          }
-        }
-      }
-    },
-  ) { parts, room ->
-    // the dot, the text, and its button (if any): the button beside the text when all of it fits on a line next to it,
-    // else under it at the end, the text then as wide as the toast (style.css .toast)
-    val gap = 10.dp.roundToPx()
-    val dot = parts[0].measure(Constraints())
-    val after = dot.width + gap
-    val go = parts.getOrNull(2)?.measure(Constraints(maxWidth = (room.maxWidth - after).coerceAtLeast(0)))
-    val next = room.maxWidth - after - (go?.let { gap + it.width } ?: 0) // the text's room beside it
-    val beside = go == null || parts[1].maxIntrinsicWidth(Constraints.Infinity) <= next
-    val text = parts[1].measure(Constraints(maxWidth = (if (beside) next else room.maxWidth - after).coerceAtLeast(0)))
-    if (beside) {
-      val h = maxOf(dot.height, text.height, go?.height ?: 0)
-      layout(after + text.width + (go?.let { gap + it.width } ?: 0), h) {
-        dot.placeRelative(0, (h - dot.height) / 2)
-        text.placeRelative(after, (h - text.height) / 2)
-        go?.placeRelative(after + text.width + gap, (h - go.height) / 2)
-      }
-    } else {
-      val down = 8.dp.roundToPx()
-      val across = maxOf(after + text.width, go!!.width)
-      layout(across, text.height + down + go.height) {
-        dot.placeRelative(0, (text.height - dot.height) / 2)
-        text.placeRelative(after, 0)
-        go.placeRelative(across - go.width, text.height + down)
+    } else if (msg.line != null && msg.tone in setOf("warn", "error")) {
+      Btn(w.t("Logs"), Modifier.padding(bottom = 5.dp), icon = R.drawable.ic_terminal) {
+        dismissed = true
+        nav.open(SheetId.LOGS, msg.line)
       }
     }
   }

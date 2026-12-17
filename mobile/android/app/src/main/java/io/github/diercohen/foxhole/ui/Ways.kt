@@ -740,7 +740,7 @@ private fun RelayTable(s: State, nav: Nav) {
           size = 12f,
         )
       }
-      Switch(on, w.t("Relay"), relay = true) { Client.fire("setRelayOn", !on) }
+      Switch(on, w.t("Relay")) { Client.fire("setRelayOn", !on) }
     }
     if (kept.isEmpty()) Hint(if (tv) w.t("No relays yet: get one from your phone or computer.") else w.t("No relays yet: set one up step by step above, or type one you have below."))
     kept.forEachIndexed { i, r ->

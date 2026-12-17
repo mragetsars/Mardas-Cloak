@@ -1,6 +1,7 @@
 package io.github.diercohen.foxhole.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -8,7 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -29,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -172,15 +172,14 @@ private fun FieldLook(
   content: @Composable () -> Unit,
 ) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(8.dp)
   Row(
-    modifier.fillMaxWidth().height(height)
-      .then(if (lit) Modifier.boxShadow(shape, 0.dp, 26.dp, (-8).dp, p.a1).boxShadow(shape, 0.dp, 0.dp, 4.dp, mix(p.a1, 0.14f)) else Modifier)
-      .background(Color.Black.copy(alpha = if (lit) 0.34f else 0.26f), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, if (lit) mix(p.a1, 0.6f) else p.line)
+    modifier.fillMaxWidth().heightIn(min = height)
+      .background(p.bg, shape)
+      .border(if (lit) 2.dp else 1.dp, if (lit) p.sky else p.line2, shape)
       .drawWithContent {
         drawContent()
-        if (ring) focusRing(14.dp)
+        if (ring) focusRing(8.dp, p.sky)
       },
     verticalAlignment = Alignment.CenterVertically,
   ) {

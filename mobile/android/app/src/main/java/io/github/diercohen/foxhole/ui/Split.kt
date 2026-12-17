@@ -31,7 +31,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,33 +104,15 @@ fun toneColor(tone: String?): Color? {
 
 /** The sheet's groups (style.css .group): a line under each, rising in one after another as the sheet opens. */
 @Composable
-fun Group(index: Int, key: Any, line: Boolean = true, gap: Dp = 10.dp, bottom: Dp = 18.dp, rise: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+fun Group(line: Boolean = true, gap: Dp = 10.dp, bottom: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
   val p = LocalPalette.current
   Column(
-    Modifier.fillMaxWidth().then(if (rise) Modifier.groupRise(index, key) else Modifier)
+    Modifier.fillMaxWidth()
       .then(if (line) Modifier.drawBehind { drawLine(p.line, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) } else Modifier)
-      .padding(top = 18.dp, bottom = bottom),
+      .padding(top = 14.dp, bottom = bottom),
     verticalArrangement = Arrangement.spacedBy(gap),
     content = content,
   )
-}
-
-/** style.css .sheet.on .group: rise 0.8 s, 60 ms after the one before. */
-@Composable
-fun Modifier.groupRise(index: Int, key: Any): Modifier {
-  val a = remember(key) { Animatable(0f) }
-  LaunchedEffect(key) {
-    delay(60L * minOf(index, 5))
-    a.animateTo(1f, tween(800, easing = Out))
-  }
-  return graphicsLayer {
-    val v = a.value
-    alpha = v
-    translationY = (1f - v) * 18.dp.toPx()
-    val k = 0.985f + 0.015f * v
-    scaleX = k
-    scaleY = k
-  }
 }
 
 /** A group's label (style.css .label). */
@@ -186,9 +167,8 @@ fun ColumnScope.Split(s: State, nav: Nav) {
     runCatching { nav.splitFirst.requestFocus() }
   }
   SheetBody {
-    val key = nav.opened
     // ── everything else, and smart
-    Group(0, key) {
+    Group {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Label(w.t("Everything else"))
@@ -202,17 +182,15 @@ fun ColumnScope.Split(s: State, nav: Nav) {
         Seg(
           listOf(null to "VPN", null to w.t("Direct")), if (direct) 1 else 0, { Client.fire("setSplitDefault", if (it == 0) "vpn" else "direct") },
           padX = 16.dp, padY = 7.dp, size = 12.5f,
-          thumb = if (direct) linear(135f, p.amber, p.fox) else linear(135f, p.mint, p.sky),
-          thumbGlow = if (direct) p.fox else p.mint, pickedInk = Color(0xFF08100D), glowY = 6.dp, glowBlur = 18.dp,
         )
       }
       // smart (smart.ts) only decides with everything else through the VPN
       if (sp.default == "vpn") Smart(s, Modifier.padding(top = 14.dp))
     }
     // ── adding a site or app
-    Group(1, key) { Add(s, nav, draft) }
+    Group { Add(s, nav, draft) }
     // ── the rules
-    Group(2, key) {
+    Group {
       Label(if (apps) w.t("Sites and apps") else w.t("Sites"), if (sp.rules.isNotEmpty()) "(${sp.rules.size})" else "")
       Rules(s, nav, what)
     }
@@ -220,7 +198,7 @@ fun ColumnScope.Split(s: State, nav: Nav) {
       "{} covers its subdomains, and the most specific rule wins. Direct {} see your real IP. Changes apply to new connections.",
       if (apps) w.t("An app's rule covers all its connections; a site") else w.t("A site"), what,
     )
-    CssText(fine, Modifier.padding(top = 16.dp).groupRise(3, key), style = baseText().css(12f, 400, p.ink3, lineHeight = 1.55f))
+    CssText(fine, Modifier.padding(top = 16.dp), style = baseText().css(12f, 400, p.ink3, lineHeight = 1.55f))
   }
 }
 
@@ -280,8 +258,7 @@ private fun Smart(s: State, modifier: Modifier) {
       Seg(
         listOf(null to w.t("Off"), null to w.t("Iran"), null to w.t("Russia")), picked, { Client.fire("setSmart", COUNTRIES[it]) },
         Modifier.fillMaxWidth(),
-        dim = picked == 0, padX = 16.dp, padY = 7.dp, size = 12.5f, fill = true,
-        thumb = linear(135f, p.amber, p.fox), thumbGlow = p.fox, pickedInk = Color(0xFF08100D), glowY = 6.dp, glowBlur = 18.dp,
+        padX = 16.dp, padY = 7.dp, size = 12.5f, fill = true,
       )
     }
     if (sp.smart == "ir") {

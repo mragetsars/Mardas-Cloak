@@ -84,8 +84,7 @@ fun ColumnScope.Shield(s: State, nav: Nav) {
     runCatching { nav.shieldFirst.requestFocus() }
   }
   SheetBody {
-    val key = nav.opened
-    Group(0, key) {
+    Group {
       // Smart DNS's line is a computer's (the core sends none on a phone)
       // in every app: Android has no Proxy only (the window's line says how each mode does)
       Info(w.t("Shield blocks the sites on the lists you turn on, in every app."))
@@ -120,8 +119,8 @@ fun ColumnScope.Shield(s: State, nav: Nav) {
       }
     }
     // Recently blocked: while Shield blocks anything
-    if (sh.lists.any { it.on } || sh.rules.any { it.via == "block" }) Group(1, key) { Recent(s, nav, draft) }
-    Group(2, key, line = false) { Custom(s, nav, draft) }
+    if (sh.lists.any { it.on } || sh.rules.any { it.via == "block" }) Group { Recent(s, nav, draft) }
+    Group(line = false) { Custom(s, nav, draft) }
   }
 }
 

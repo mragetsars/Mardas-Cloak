@@ -6,6 +6,7 @@
 // Settings → Privacy & Security). Digits stay Latin, as the numbers the app shows are.
 globalThis.FA = {
   "short fades and a progress indicator.": "فقط محو شدن کوتاه و نشانگر پیشرفت.",
+  "Exit IP {}": "آی‌پی خروجی {}",
   "TV": "تلویزیون",
   "phone": "گوشی",
   "computer": "کامپیوتر",
@@ -213,7 +214,6 @@ globalThis.FA = {
   "Share usage reports": "ارسال گزارش استفاده",
   "Foxhole's version, your device and system, which features you use, how often and for how long, and how well it works, sent to Google Analytics through the VPN with a random ID. Turning this off deletes the ID.": "نسخهٔ Foxhole، دستگاه و سیستم شما، اینکه از کدام امکانات، چند بار و چه مدت استفاده می کنید، و اینکه چقدر خوب کار می کند، با یک شناسهٔ تصادفی از راه VPN به Google Analytics فرستاده می شود. با خاموش کردنش، شناسه پاک می شود.",
   "Reduce Motion": "کاهش حرکت",
-  "no 3D fox, blur or particles; only quick fades, and a spinner while you wait.": "بدون روباه سه بعدی، تاری و ذرات؛ فقط محو شدنهای کوتاه، و دایره چرخان هنگام انتظار.",
   "Turn on for less motion: {}": "روشنش کنید تا حرکت کمتر شود: {}",
   "On for this {}'s graphics: {}": "روشن، به خاطر گرافیک این {}: {}",
   "On as your system asks for less motion: {}": "روشن، چون سیستم شما حرکت کمتری خواسته است: {}",

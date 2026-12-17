@@ -70,6 +70,13 @@ writeFileSync(join(howTo, "steps.json"), JSON.stringify(FIREFOX_STEPS));
 // are the core's
 for (const kind of ["bridge", "relay"]) cpSync(join(root, "assets", kind), join(assets, kind), { recursive: true, filter: (src) => !/\.\w+$/.test(src) || src.endsWith(".png") });
 
+// Keep the notices for the variable Geist fonts bundled as native resources.
+const licenses = join(assets, "licenses");
+mkdirSync(licenses, { recursive: true });
+for (const file of ["geist-OFL.txt", "geist-mono-OFL.txt"]) {
+  cpSync(join(root, "gui/renderer/fonts", file), join(licenses, file));
+}
+
 // The screens' words (ui/Words.kt): fa.js's and ru.js's, by their English, and their locations' names
 for (const f of ["fa.js", "ru.js"]) await import(pathToFileURL(join(root, "gui/renderer", f)).href);
 const words = join(assets, "words");

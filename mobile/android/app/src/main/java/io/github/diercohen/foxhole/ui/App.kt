@@ -11,10 +11,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -48,9 +46,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -69,13 +68,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -88,17 +84,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import io.github.diercohen.foxhole.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -107,7 +97,6 @@ import kotlinx.coroutines.launch
 // The screens' frame: the backdrop, the home screen, a sheet over it (one at a time, as the window's), and Back.
 
 /** The status bar's glass, the title bar's and the navigation buttons' (style.css body.android::before, ::after). */
-val BAR = Color(0xF507060C)
 
 /** The screen's measures and kind, for style.css's layouts. */
 @Stable
@@ -121,7 +110,7 @@ data class Screen(val w: Dp, val h: Dp, val tv: Boolean) {
   /** A short screen's measures (style.css's @media (max-height: 730px)). */
   val short: Boolean get() = h <= 730.dp
 
-  val toolbarHeight: Dp get() = if (phone) 52.dp else 56.dp
+  val toolbarHeight: Dp get() = 56.dp
 }
 
 val LocalScreen = staticCompositionLocalOf { Screen(412.dp, 915.dp, false) }
@@ -394,8 +383,7 @@ class Nav(val tv: Boolean = false) {
 fun App() {
   val state by Client.state.collectAsState()
   val words by Client.language.collectAsState()
-  val palette = phasePalette(state)
-  val clock = rememberClock(Motion.still)
+  val palette = appPalette(state)
   val context = LocalContext.current
   val activity = LocalActivity.current
   // a TV (Android TV): its remote's focus shows, it signs in from another device
@@ -409,8 +397,7 @@ fun App() {
   Themed(words, palette) {
     BoxWithConstraints(Modifier.fillMaxSize().background(palette.bg)) {
       val screen = Screen(maxWidth, maxHeight, tv)
-      CompositionLocalProvider(LocalClock provides clock, LocalScreen provides screen, LocalTv provides tv) {
-        Backdrop(state?.phase ?: Phase.OFF)
+      CompositionLocalProvider(LocalScreen provides screen, LocalTv provides tv) {
         val s = state
         if (s != null) {
           Home(s, nav)
@@ -434,9 +421,9 @@ fun App() {
         // gesture bar has none, and stays clear
         Box(Modifier.fillMaxSize()) {
           val bars = WindowInsets.tappableElement
-          Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(bars).background(BAR))
-          Spacer(Modifier.align(Alignment.CenterStart).fillMaxHeight().windowInsetsStartWidth(bars).background(BAR))
-          Spacer(Modifier.align(Alignment.CenterEnd).fillMaxHeight().windowInsetsEndWidth(bars).background(BAR))
+          Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(bars).background(palette.bg))
+          Spacer(Modifier.align(Alignment.CenterStart).fillMaxHeight().windowInsetsStartWidth(bars).background(palette.bg))
+          Spacer(Modifier.align(Alignment.CenterEnd).fillMaxHeight().windowInsetsEndWidth(bars).background(palette.bg))
         }
         SetupFloating(nav) // the window as the setup's small one, over the browser
       }
@@ -586,7 +573,7 @@ private fun Sheets(s: State, nav: Nav, over: Boolean) {
   var last by remember { mutableStateOf<SheetId?>(null) }
   SideEffect { if (open != null) last = open }
   val showing = open ?: last ?: return
-  val shown by animateFloatAsState(if (open != null) 1f else 0f, tween(200, easing = Out), label = "sheet")
+  val shown by keptFloatAsState(if (open != null) 1f else 0f, tween(170, easing = Out))
   val fade by keptFloatAsState(if (open != null) 1f else 0f, tween(160))
   if (open == null && shown == 0f && fade == 0f) {
     if (over && nav.logsOverDrawn && nav.sheet == null) SideEffect { nav.logsOverDrawn = false }
@@ -602,7 +589,7 @@ private fun Sheets(s: State, nav: Nav, over: Boolean) {
   ) {
     Box(
       Modifier.matchParentSize().graphicsLayer { alpha = fade }
-        .background(Color.Black.copy(alpha = 0.46f))
+        .background(p.backdrop)
         .then(if (open != null) Modifier.pointerInput(Unit) { detectTapGestures { nav.close() } } else Modifier),
     )
     val width = minOf(screen.w, if (over) 760.dp else 440.dp)
@@ -610,7 +597,7 @@ private fun Sheets(s: State, nav: Nav, over: Boolean) {
     Column(
       rail.fillMaxHeight()
         .graphicsLayer {
-          translationX = (1f - moved(shown)) * size.width * (if (rtl) -1f else 1f)
+          if (!screen.phone) translationX = (1f - moved(shown)) * size.width * (if (rtl) -1f else 1f)
           alpha = fade
         }
         .layer(nav, showing, holdFocus = over)
@@ -626,10 +613,8 @@ private fun Sheets(s: State, nav: Nav, over: Boolean) {
 /** A sheet's content, by which it is. */
 @Composable
 private fun ColumnScope.Sheet(id: SheetId, s: State, nav: Nav) {
-  val w = LocalWords.current
   when (id) {
     SheetId.LOGS -> Logs(nav)
-    // the rest come in phases 5 to 7 (NATIVE-UI.md)
     SheetId.LOCATIONS -> Locations(s, nav)
     SheetId.SPLIT -> Split(s, nav)
     SheetId.SHIELD -> Shield(s, nav)
@@ -649,13 +634,13 @@ fun SheetHead(icon: Int, title: String, sub: String, nav: Nav, extra: @Composabl
   Row(
     Modifier.fillMaxWidth()
       .drawBehind { drawLine(p.line, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) }
-      .padding(start = if (phone) 16.dp else 22.dp, end = if (phone) 16.dp else 22.dp, top = if (phone) 18.dp else 22.dp, bottom = if (phone) 14.dp else 18.dp),
+      .padding(start = if (phone) 16.dp else 22.dp, end = if (phone) 16.dp else 22.dp, top = if (phone) 10.dp else 12.dp, bottom = if (phone) 10.dp else 12.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(if (phone) 12.dp else 14.dp),
   ) {
-    Ico(icon, size = 18.dp, tint = p.ink3)
+    if (!phone) Ico(icon, size = 18.dp, tint = p.ink3)
     Column(Modifier.weight(1f)) {
-      Line(title, baseText().css(19f, 760, lineHeight = 1.25f, spacing = if (LocalType.current.rtl) 0f else -0.015f))
+      Line(title, baseText().css(19f, 650, p.ink, lineHeight = 1.25f), Modifier.semantics { heading() }, maxLines = 2)
       if (sub.isNotEmpty()) Line(sub, baseText().css(if (phone) 12f else 12.5f, 400, p.ink3), Modifier.padding(top = 2.dp), maxLines = 3)
     }
     extra()
@@ -688,7 +673,8 @@ private fun ColumnScope.Logs(nav: Nav) {
   val n = lines.size
   SheetHead(R.drawable.ic_terminal, w.t("Logs"), w.t("{} line{} · proxy failures and tun2socks output, live", n, if (n == 1) "" else "s"), nav) {
     // the window's "Copied" has its check icon before it ({}): the button draws its own
-    Btn(if (copied) w.t("{}Copied", "") else w.t("Copy all"), icon = R.drawable.ic_copy, done = copied) {
+    val copy = if (copied) w.t("{}Copied", "") else w.t("Copy all")
+    Btn(if (phone) "" else copy, icon = R.drawable.ic_copy, done = copied, label = copy, padX = 12.dp, enabled = n > 0) {
       Client.scope.launchCatching { if (Client.act("copyLogs") == true) copied = true }
     }
   }
@@ -716,7 +702,7 @@ private fun ColumnScope.Logs(nav: Nav) {
   LaunchedEffect(lines.lastOrNull()?.n) {
     if (follow && lines.isNotEmpty()) list.scrollToItem(lines.lastIndex)
   }
-  val mono = TextStyle(fontFamily = Mono, color = p.ink2).css(12f, 400, p.ink2, lineHeight = 1.7f)
+  val mono = TextStyle(fontFamily = Mono, color = p.ink, textDirection = TextDirection.Ltr).css(12f, 400, p.ink, lineHeight = 1.55f)
   val pad = if (phone) PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 18.dp) else PaddingValues(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 22.dp)
   if (lines.isEmpty()) {
     val (head, rest) = w.t("<div class=\"empty\"><b>Nothing logged yet</b>Proxy failures (e.g. ports the VPN refuses) and tun2socks output in whole-system mode appear here.</div>")
@@ -733,30 +719,25 @@ private fun ColumnScope.Logs(nav: Nav) {
     LazyColumn(Modifier.weight(1f).fillMaxWidth().clipToBounds(), state = list, contentPadding = pad) {
       items(lines, key = { it.n }) { l ->
         val isHit = l.n == hit
-        val text = buildAnnotatedString {
-          withStyle(SpanStyle(color = p.ink4)) { append(l.text.take(8)) }
-          appendInlineContent("gap", " ")
-          append(l.text.drop(10))
+        val match = LOG_TIME.find(l.text)
+        Column(
+          Modifier.fillMaxWidth().then(if (isHit) Modifier.background(p.selected) else Modifier)
+            .drawBehind { drawLine(if (isHit) p.violet else p.line, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) }
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+          verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+          if (match != null) CssText(match.groupValues[1], style = mono.copy(color = p.ink3, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
+          SelectionContainer {
+            CssText(if (match != null) l.text.substring(match.range.last + 1) else l.text, Modifier.fillMaxWidth(), style = mono)
+          }
         }
-        CssText(
-          text,
-          Modifier.fillMaxWidth().animateItem(fadeInSpec = tween(400), placementSpec = null, fadeOutSpec = null).then(
-            // style.css .logs .ln.hit: out 8 px each side, a rose band, a bar at its start
-            if (isHit) Modifier.bleed(8.dp).padding(vertical = 2.dp).clip(RoundedCornerShape(8.dp)).background(mix(p.rose, 0.18f))
-              .drawBehind { drawRect(p.rose, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }
-              .padding(horizontal = 8.dp, vertical = 2.dp)
-            else Modifier,
-          ),
-          style = if (isHit) mono.merge(TextStyle(color = p.ink)) else mono,
-          inlineContent = GAP,
-        )
       }
     }
   }
 }
 
 /** The room after a log line's time (style.css .logs .ln time: margin-right 10px, in 12px type). */
-private val GAP = mapOf("gap" to InlineTextContent(Placeholder((10f / 12f).em, 1.em, PlaceholderVerticalAlign.TextCenter)) {})
+private val LOG_TIME = Regex("^([0-9]{2}:[0-9]{2}:[0-9]{2})[ \\t]+")
 
 /** Launches `block`, an action's failure logged rather than thrown (the core says it in the state where it matters). */
 fun CoroutineScope.launchCatching(block: suspend () -> Unit) = launch {

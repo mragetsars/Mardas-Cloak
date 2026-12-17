@@ -1,13 +1,6 @@
 package io.github.diercohen.foxhole.ui
 
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +9,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.absolutePadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,33 +20,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -66,17 +45,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.diercohen.foxhole.R
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlinx.coroutines.delay
@@ -153,7 +127,7 @@ fun ColumnScope.Locations(s: State, nav: Nav) {
         // numbers, at its end, and loses its start
         val cut = if (sv?.checking == true) TextOverflow.StartEllipsis else TextOverflow.Ellipsis
         Box(Modifier.weight(1f).padding(start = 10.dp), contentAlignment = Alignment.CenterEnd) {
-          CssText(line, style = baseText().css(12f, color = if (none) BlockedText else p.ink3), overflow = cut, maxLines = 1)
+          CssText(line, style = baseText().css(12f, color = if (none) p.rose else p.ink3), overflow = cut, maxLines = 1)
         }
         Spacer(Modifier.width(6.dp)) // .loc-here's gap, then .loc-head's
         CheckBtn(sv?.checking == true)
@@ -166,7 +140,7 @@ fun ColumnScope.Locations(s: State, nav: Nav) {
     if (!guest) SortSeg(s, list)
     Reveal(s, shown, list)
     LazyColumn(
-      Modifier.weight(1f).fillMaxWidth().fades().focusProperties { canFocus = false },
+      Modifier.weight(1f).fillMaxWidth().focusProperties { canFocus = false },
       state = list,
       contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 10.dp),
     ) {
@@ -211,19 +185,6 @@ fun ColumnScope.Locations(s: State, nav: Nav) {
   }
 }
 
-/** The list fades out over its top 10 and bottom 18 (style.css .list's mask). */
-private fun Modifier.fades(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-  drawContent()
-  val h = size.height
-  if (h <= 0f) return@drawWithContent
-  val top = (10.dp.toPx() / h).coerceAtMost(0.5f)
-  val bottom = (1f - 18.dp.toPx() / h).coerceAtLeast(0.5f)
-  drawRect(
-    Brush.verticalGradient(0f to Color.Transparent, top to Color.Black, bottom to Color.Black, 1f to Color.Transparent),
-    blendMode = BlendMode.DstIn,
-  )
-}
-
 /**
  * The search (style.css .search): a field with its icon at the start. On a TV it's no field till OK, as the window's
  * is read-only till then (app.js typing): a field holds the keyboard's connection, and through it the keyboard takes
@@ -249,7 +210,7 @@ private fun Search(nav: Nav) {
 private fun Reveal(s: State, shown: List<Spot>, list: LazyListState) {
   val code = s.connecting ?: s.active
   val first = remember { booleanArrayOf(true) }
-  val d = LocalDensity.current.density
+  val still = Motion.still
   val ready = s.countries.isNotEmpty() && s.listError == null
   LaunchedEffect(code, ready) {
     if (code == null || !ready) return@LaunchedEffect
@@ -258,11 +219,11 @@ private fun Reveal(s: State, shown: List<Spot>, list: LazyListState) {
     delay(16) // laid out
     val info = list.layoutInfo
     val item = info.visibleItemsInfo.firstOrNull { it.index == at }
-    val inView = item != null && item.offset >= info.viewportStartOffset + 10 * d && item.offset + item.size <= info.viewportEndOffset - 18 * d
+    val inView = item != null && item.offset >= info.viewportStartOffset && item.offset + item.size <= info.viewportEndOffset
     if (inView) return@LaunchedEffect
     val size = item?.size ?: info.visibleItemsInfo.firstOrNull()?.size ?: 0
     val by = -((info.viewportEndOffset - info.viewportStartOffset - size) / 2).toFloat()
-    if (first[0]) {
+    if (first[0] || still) {
       list.scrollToItem(at)
       list.scrollBy(by)
     } else {
@@ -289,7 +250,7 @@ private fun LocRow(c: Spot, s: State, nav: Nav, onClick: () -> Unit) {
   val relay = c.code == RELAY
   val here = if (relay) null else c.here
   val blocked = here?.blocked == true && !active // its server doesn't answer on this network: dimmed, still there to try
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(8.dp)
   val label = when {
     active -> w.t("Connected")
     c.intro -> w.t("What's Relay? Set it up")
@@ -298,35 +259,34 @@ private fun LocRow(c: Spot, s: State, nav: Nav, onClick: () -> Unit) {
     here?.ok == true && here.ms > 0 -> w.t("Connect to {} · it answers here in {} ms", c.name, here.ms)
     else -> w.t("Connect to {}", c.name)
   }
-  Box(Modifier.padding(bottom = 3.dp).fillMaxWidth().graphicsLayer { alpha = if (off) 0.42f else if (blocked) 0.5f else 1f }) {
+  Box(Modifier.padding(bottom = 3.dp).fillMaxWidth()) {
     Row(
-      Modifier.fillMaxWidth().tap(16.dp, pressed = 0.985f, label = label, onClick = onClick)
+      Modifier.fillMaxWidth().tap(8.dp, label = label, onClick = onClick)
         .then(
-          if (active) Modifier.boxShadow(shape, 14.dp, 34.dp, (-18).dp, p.a1)
-            .background(linear(if (rtl) 270f else 90f, mix(p.a1, 0.17f), Color.White.copy(alpha = 0.025f)), shape)
-            .insetShadow(shape, 0.dp, 0.dp, 1.dp, mix(p.a1, 0.4f))
+          if (active) Modifier.background(p.violet.copy(alpha = 0.10f), shape)
+            .border(1.dp, p.violet.copy(alpha = 0.48f), shape)
           else Modifier,
         )
         // the window's height (its name's and code's lines, 14 × 1.45 + 1 + 11 × 1.45, and 9 above and below): Compose
         // rounds each line up to a pixel, and the rows would come out taller, a little more each
-        .height(55.25.dp)
-        .absolutePadding(left = 10.dp, right = 12.dp),
+        .heightIn(min = 54.dp)
+        .padding(horizontal = 10.dp, vertical = 7.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Flag(c.code, 36.dp, active = active)
+      Flag(c.code, 29.dp, active = active)
       Column(Modifier.weight(1f)) {
-        CssText(c.name, style = baseText().css(14f, 640), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CssText(c.name, style = baseText().css(14f, 650, if (off || blocked) p.ink3 else p.ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 1.dp), verticalAlignment = Alignment.CenterVertically) {
           // "Fox Knocks Hub", once where it comes out is known: that, its flag in it (hubLine), words and not a code
           val words = c.code == HUB && c.exit != null
           val line = when {
             c.intro -> AnnotatedString(w.t("Not set up yet"))
             relay -> AnnotatedString(w.t("via Google · EMERGENCY USE"))
-            else -> codeLine(if (c.code == HUB) hubLine(c.exit, w) else c.code, here, blocked, w, p.ink3, p.ink4)
+            else -> codeLine(if (c.code == HUB) hubLine(c.exit, w) else c.code, here, blocked, w, p.ink3, p.ink4, p.rose)
           }
           val lineStyle = baseText().css(11f, color = p.ink3, spacing = if (LocalType.current.rtl || words) (if (words && !LocalType.current.rtl) 0.02f else 0f) else 0.08f)
-          if (c.code == HUB && c.exit != null) FlagText(line, lineStyle, Modifier.weight(1f, fill = false))
+          if (c.code == HUB && c.exit != null) FlagText(line, lineStyle, Modifier.weight(1f, fill = false), maxLines = 2)
           else CssText(line, Modifier.weight(1f, fill = false), style = lineStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
           // only through the user's bridge (servercheck.ts `bridge`): its tag, a tap on it says why
           if (here?.ok == true && here.bridge) BridgeTag(hub = here.hub, guest = s.guest != null)
@@ -338,25 +298,20 @@ private fun LocRow(c: Spot, s: State, nav: Nav, onClick: () -> Unit) {
       }
       Box(Modifier.width(14.dp), contentAlignment = Alignment.Center) { StateDot(active, connecting) }
     }
-    // the bar at its start (.row.active::before)
-    if (active) BarAtStart(RoundedCornerShape(3.dp))
   }
 }
 
-/** Soft red: a location blocked here, and none answering (style.css .here.no, #loc-count.none). */
-/** What says a location is blocked here: its row, the Locations' head, the home screen's Location card (Home.kt). */
-internal val BlockedText = Color(0xFFFF8A99)
 internal val BridgeText = Color(0xFFF38020) // Cloudflare's orange, as the window's tag (style.css .bridge-tag): a location that answers only through the user's bridge
 
 /**
  * A country's code, then how quickly it answers here, or that it doesn't, or that it's being looked at (app.js rowHtml's
  * .here): after a dot, without the code's wide letter spacing.
  */
-private fun codeLine(code: String, here: Here?, blocked: Boolean, w: Words, ink3: Color, ink4: Color): AnnotatedString = buildAnnotatedString {
+private fun codeLine(code: String, here: Here?, blocked: Boolean, w: Words, ink3: Color, ink4: Color, blockedColor: Color): AnnotatedString = buildAnnotatedString {
   append(code)
   val (said, color) = when {
     here?.ok == true && here.ms > 0 -> w.t("{} ms", here.ms) to ink3
-    blocked -> w.t("blocked here") to BlockedText
+    blocked -> w.t("blocked here") to blockedColor
     here?.checking == true -> w.t("checking…") to ink4
     else -> return@buildAnnotatedString
   }
@@ -438,7 +393,7 @@ private fun FastestRow(c: Spot, s: State, onClick: () -> Unit) {
   val active = picked && s.active != null
   val connecting = picked && s.busy && s.connecting != null
   val to = s.country(c.to)
-  val shape = RoundedCornerShape(16.dp)
+  val shape = RoundedCornerShape(8.dp)
   val label = when {
     active -> w.t("Connected")
     to != null -> w.t("Connect to the quickest location here, now {}", to.name)
@@ -446,29 +401,27 @@ private fun FastestRow(c: Spot, s: State, onClick: () -> Unit) {
   }
   Box(Modifier.padding(bottom = 3.dp).fillMaxWidth()) {
     Row(
-      Modifier.fillMaxWidth().tap(16.dp, pressed = 0.985f, label = label, onClick = onClick)
+      Modifier.fillMaxWidth().tap(8.dp, label = label, onClick = onClick)
         .then(
-          if (active) Modifier.boxShadow(shape, 14.dp, 34.dp, (-18).dp, p.a1)
-            .background(linear(if (rtl) 270f else 90f, mix(p.a1, 0.17f), Color.White.copy(alpha = 0.025f)), shape)
-            .insetShadow(shape, 0.dp, 0.dp, 1.dp, mix(p.a1, 0.4f))
+          if (active) Modifier.background(p.violet.copy(alpha = 0.10f), shape)
+            .border(1.dp, p.violet.copy(alpha = 0.48f), shape)
           else Modifier,
         )
-        .height(55.25.dp)
-        .absolutePadding(left = 10.dp, right = 12.dp),
+        .heightIn(min = 54.dp)
+        .padding(horizontal = 10.dp, vertical = 7.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Flag(FASTEST, 36.dp, active = active)
+      Flag(FASTEST, 29.dp, active = active)
       Column(Modifier.weight(1f)) {
-        CssText(c.name, style = baseText().css(14f, 640), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CssText(c.name, style = baseText().css(14f, 650, p.ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
         FlagText(
           fastestLine(s.country(FASTEST), s, w),
-          baseText().css(11f, color = if (c.here?.blocked == true) BlockedText else p.ink3, spacing = 0.02f), Modifier.padding(top = 1.dp),
+          baseText().css(11f, color = if (c.here?.blocked == true) p.rose else p.ink3, spacing = 0.02f), Modifier.padding(top = 1.dp),
         )
       }
       Box(Modifier.width(14.dp), contentAlignment = Alignment.Center) { StateDot(active, connecting) }
     }
-    if (active) BarAtStart(RoundedCornerShape(3.dp))
   }
 }
 
@@ -489,31 +442,23 @@ private fun SortSeg(s: State, list: LazyListState) {
     },
     Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
     padX = 8.dp, padY = 6.dp, size = 12f, fill = true,
-    thumb = linear(135f, p.mint, p.sky), thumbGlow = p.mint, pickedInk = Color(0xFF08100D), glowY = 6.dp, glowBlur = 18.dp,
   )
 }
 
-/**
- * The look's button beside the count (index.html #loc-check), styled as the close button beside it (IconBtn): which
- * locations answer here, looked at again from the start (controller.js checkServersAgain), a look under way stopped and
- * what was heard put away; its icon turns while it looks, the Update button's wave running through it (style.css .wave).
- */
+/** Refresh stays in its own control. The progress icon changes without moving the header. */
 @Composable
 private fun CheckBtn(checking: Boolean) {
   val w = LocalWords.current
   val p = LocalPalette.current
-  val phone = LocalScreen.current.phone
-  val radius = if (phone) 13.dp else 14.dp
-  val shape = RoundedCornerShape(radius)
-  val clock = rememberSpinClock(on = checking) // turning while it checks, with Reduce Motion too
-  val shown by animateFloatAsState(if (checking) 1f else 0f, tween(500), label = "wave") // .wave's opacity, 0.5 s
+  val shape = RoundedCornerShape(8.dp)
+  val clock = rememberSpinClock(on = checking)
   Box(
-    Modifier.size(if (phone) 38.dp else 40.dp).tap(radius, label = w.t("Check which locations work on this network")) { Client.fire("checkServersAgain") }
-      .background(Color.White.copy(alpha = 0.045f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line),
+    Modifier.size(44.dp).tap(8.dp, label = w.t("Check which locations work on this network")) { Client.fire("checkServersAgain") }
+      .background(if (checking) p.selected else p.surface, shape)
+      .border(1.dp, if (checking) p.line2 else p.line, shape),
     contentAlignment = Alignment.Center,
   ) {
-    if (shown > 0f) Box(Modifier.matchParentSize().clip(shape).drawBehind { wave(clock.value, shown) })
-    Ico(R.drawable.ic_refresh, Modifier.graphicsLayer { if (checking) rotationZ = 360f * cycle(clock.value, 1f) }, tint = p.ink2)
+    Ico(R.drawable.ic_refresh, Modifier.graphicsLayer { if (checking) rotationZ = 360f * cycle(clock.value, 1f) }, tint = if (checking) p.violet else p.ink2)
   }
 }
 
@@ -550,21 +495,6 @@ internal fun DrawScope.wave(t: Float, shown: Float) {
   crest(0.52f, 0.2f, if (still) 0f else 1f - cycle(t, 1.5f), if (still) 0f else 3 - 5 * cycle(t, 2.2f, alternate = true, ease = ease))
 }
 
-/** .row.active::before: 3 wide, from 22% to 78% of the row's height, the phase's colors downward, glowing. */
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.BarAtStart(shape: RoundedCornerShape) {
-  val p = LocalPalette.current
-  Layout(
-    content = { Box(Modifier.boxShadow(shape, 0.dp, 12.dp, 0.dp, p.a1).background(linear(180f, p.a1, p.a2), shape)) },
-    modifier = Modifier.matchParentSize().padding(bottom = 3.dp),
-  ) { m, c ->
-    val h = c.maxHeight
-    val top = (h * 0.22f).toInt()
-    val bar = m[0].measure(Constraints.fixed(3.dp.roundToPx(), h - 2 * top))
-    layout(c.maxWidth, h) { bar.placeRelative(0, top) }
-  }
-}
-
 /** The row's badges (app.js rowHtml's tiers), their words as the language has them. */
 private fun tiers(w: Words, c: Spot): List<Pair<TierKind, String>> {
   val html = when {
@@ -573,7 +503,7 @@ private fun tiers(w: Words, c: Spot): List<Pair<TierKind, String>> {
     c.locked -> w.t("<span class=\"tier paid\">paid</span><span class=\"tier free\">free</span>")
     else -> w.t("<span class=\"tier free\">free</span>")
   }
-  return parseHtml(html).filterIsInstance<El>().map { e ->
+  return parseHtml(html).filterIsInstance<El>().filterNot { it.has("paid") }.map { e ->
     val kind = when {
       e.has("relay") -> TierKind.RELAY
       e.has("none") -> TierKind.NONE
@@ -584,67 +514,31 @@ private fun tiers(w: Words, c: Spot): List<Pair<TierKind, String>> {
   }
 }
 
-/** The dot at a row's end (.state-dot): grey; the one connected's lit and pulsing; one being connected to, a spinner. */
 @Composable
 private fun StateDot(active: Boolean, connecting: Boolean) {
   val p = LocalPalette.current
-  val clock = LocalClock.current
   when {
-    connecting -> Spinner(14.dp, p.a1, mix(p.a1, 0.25f))
-    active -> Box(
-      Modifier.size(9.dp).drawBehind {
-        // pulse: 0 0 0 4px of the phase's color at 22%, and a 14px glow; at the half, 7px at 8%, and 20px
-        val f = cycle(clock.value, 1.1f, alternate = true) { EaseInOut.transform(it) }
-        val r = size.minDimension / 2
-        val glow = (14f + 6f * f).dp.toPx()
-        drawCircle(Brush.radialGradient(0f to mix(p.a1, 0.3f), 1f to Color.Transparent, center = center, radius = r + glow), r + glow)
-        drawCircle(mix(p.a1, 0.22f - 0.14f * f), r + (4f + 3f * f).dp.toPx())
-        drawCircle(p.a1, r)
-      },
-    )
-    else -> Box(Modifier.size(9.dp).background(Color.White.copy(alpha = 0.12f), CircleShape))
+    connecting -> Spinner(14.dp, p.violet, p.line2)
+    active -> Ico(R.drawable.ic_check, size = 14.dp, tint = p.violet)
+    else -> Unit
   }
 }
 
-/**
- * The line between the relay and the countries (.list .sep): violet, faded at its ends. Its 8 above takes in the row's
- * 3 under it (CSS's margins collapse).
- */
 @Composable
 private fun Sep() {
-  val c = Color(0x52C996FF)
-  Box(
-    Modifier.padding(start = 14.dp, end = 14.dp, top = 5.dp, bottom = 10.dp).fillMaxWidth().height(1.dp)
-      .background(linear(90f, Stop(Color.Transparent), Stop(c, 0.22f), Stop(c, 0.78f), Stop(Color.Transparent))),
-  )
+  Box(Modifier.padding(horizontal = 10.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(LocalPalette.current.line))
 }
 
-/** A row while the list loads (.row.skeleton): a grey flag, and a bar of shimmer for the name (.skel). */
 @Composable
 private fun Skeleton() {
-  val clock = LocalClock.current
+  val p = LocalPalette.current
   Row(
-    Modifier.padding(bottom = 3.dp).fillMaxWidth().height(55.25.dp).absolutePadding(left = 10.dp, right = 12.dp),
+    Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.06f), CircleShape))
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-      Modifier.width(119.dp).height(13.3.dp).drawWithContent {
-        // shimmer: a band 200% wide, sliding left a whole width in 1.3s
-        val t = cycle(clock.value, 1.3f)
-        val wd = size.width
-        val x0 = -2f * wd * t
-        val dim = Color.White.copy(alpha = 0.05f)
-        val lit = Color.White.copy(alpha = 0.16f)
-        val brush = Brush.horizontalGradient(
-          0f to dim, 0.5f to lit, 1f to dim,
-          startX = x0, endX = x0 + 2f * wd, tileMode = androidx.compose.ui.graphics.TileMode.Repeated,
-        )
-        drawRoundRect(brush, cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
-      },
-    )
+    Box(Modifier.size(29.dp, 22.dp).background(p.subtle, RoundedCornerShape(4.dp)))
+    Box(Modifier.size(120.dp, 14.dp).background(p.subtle, RoundedCornerShape(4.dp)))
   }
 }
 
@@ -703,31 +597,18 @@ private fun Empty(html: String, retry: Boolean) {
 private fun Tip() {
   val p = LocalPalette.current
   val w = LocalWords.current
-  val clock = LocalClock.current
   val short = LocalScreen.current.short && !LocalScreen.current.phone
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(8.dp)
   val html = w.t("Claude, ChatGPT, Gemini, Netflix, YouTube Music, Spotify and banks often block shared VPN IPs: pick a <b>paid</b> location for them. Foxhole made the paid servers <em>free</em> for you.")
-  val em = if (p.unentitled) Color(0xFFFF8A99) else MintText
+  val em = if (p.unentitled) p.rose else p.mint
   val text = remember(html, p.ink2, em) { tipText(html, p.ink2, em) }
   Row(
     Modifier.padding(start = 4.dp, end = 4.dp, top = 6.dp).fillMaxWidth()
-      .background(linear(135f, Color(0x1AFF7A1A), Color(0x0FFF3D6E)), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x29FF8C50))
+      .background(p.surface, shape).border(1.dp, p.line, shape)
       .padding(horizontal = if (short) 12.dp else 14.dp, vertical = if (short) 11.dp else 13.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Ico(
-      R.drawable.ic_spark,
-      Modifier.padding(top = 1.dp).graphicsLayer {
-        // twinkle: at the half, dimmer, smaller and turned
-        val f = cycle(clock.value, 1.5f, alternate = true) { EaseInOut.transform(it) }
-        alpha = 1f - 0.45f * f
-        scaleX = 1f - 0.12f * f
-        scaleY = scaleX
-        rotationZ = 12f * f
-      },
-      tint = Color(0xFFFFB37A),
-    )
+    Ico(R.drawable.ic_info, Modifier.padding(top = 1.dp), tint = p.ink3)
     CssText(text, Modifier.weight(1f), style = baseText().css(if (short) 11.5f else 12f, color = p.ink3, lineHeight = 1.5f))
   }
 }

@@ -3,7 +3,6 @@ package io.github.diercohen.foxhole
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
@@ -20,8 +19,7 @@ import io.github.diercohen.foxhole.ui.MotionScale
  */
 class FoxholeActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    // dark bars, whatever the phone's theme: the screens' background behind them
-    enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     Client.start(this)
     Motion.init(this)

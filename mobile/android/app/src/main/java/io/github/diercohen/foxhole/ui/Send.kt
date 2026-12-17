@@ -347,7 +347,7 @@ fun ColumnScope.TvSend(s: State, nav: Nav) {
       IconLabel(R.drawable.ic_relay, w.t("Bridge & Relay too"), tint = RelayColors.ink)
       Hint(w.t("Where this network blocks Mozilla or Firefox VPN's locations, the other device needs them to connect."))
     }
-    Switch(d.relayToo, w.t("Bridge & Relay too"), relay = true) { d.relayToo = !d.relayToo }
+    Switch(d.relayToo, w.t("Bridge & Relay too")) { d.relayToo = !d.relayToo }
   }
   // the bridge going along (#tvsend-bridge): the other device uses the same Worker, and its requests a day
   if (s.settings.bridge != null && (bridgeOnly || (!relay && d.relayToo))) CssText(w.t("Every device you send your bridge to uses the same Worker: together they get its 100,000 free requests a day."), style = baseText().css(12f, 400, p.ink3))

@@ -531,7 +531,7 @@ fun NewsCard(n: Posts, nav: Nav) {
   val p = LocalPalette.current
   val latest = n.latest ?: return
   Card(
-    { CardIcon(R.drawable.ic_news, FOX, FOX2) },
+    { CardIcon(R.drawable.ic_news, FOX) },
     w.t("News"),
     { InPost(latest) { Line(latest.title, baseText().css(15f, 680), Modifier.fillMaxWidth()) } },
     { Line("${postDay(latest.date, w.lang)} · ${if (n.count == 1) w.t("{} post", n.count) else w.t("{} posts", n.count)}", baseText().css(12f, 400, p.ink3)) },
@@ -554,7 +554,7 @@ fun ColumnScope.News(s: State, nav: Nav) {
   SheetHead(R.drawable.ic_news, w.t("News"), w.t("From Foxhole's developer, the newest first."), nav)
   LaunchedEffect(nav.opened, s.posts?.at, s.settings.lang) { Client.posts()?.let { nav.postList = it } } // not got: the ones here stay
   SheetBody {
-    Group(0, nav.opened, line = false) {
+    Group(line = false) {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (post in nav.postList) key(post.id) { PostRow(post) { nav.showPost(post) } }
       }

@@ -10,18 +10,13 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.layout.layout
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -38,7 +33,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.innerShadow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -48,7 +42,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -63,48 +56,36 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 
-// The window's look on Android (gui/renderer/style.css, its .android rules: solid panels, no blur): its colors, its
-// type, and CSS's gradients and box shadows as Compose draws them.
-
-/**
- * style.css's :root colors; the account without Firefox's VPN turned on has them all in dark red (body[data-unentitled]).
- * The phase's two colors glide from one phase's to the next: they're read where they're drawn, so only what draws them
- * is drawn again as they do, not the screens.
- */
-@Stable
+// The Geist neutral and semantic colors, shared by every native screen.
+@Immutable
 class Palette(
+  val dark: Boolean = true,
   val unentitled: Boolean = false,
-  a1: androidx.compose.runtime.State<Color> = mutableStateOf(Color(0xFF9059FF)),
-  a2: androidx.compose.runtime.State<Color> = mutableStateOf(Color(0xFF45B6FF)),
-  onInk: androidx.compose.runtime.State<Color> = mutableStateOf(Color.White),
 ) {
-  private val g1 = a1
-  private val g2 = a2
-  private val on = onInk
-  val bg = if (unentitled) Color(0xFF0C0507) else Color(0xFF07060C)
-  val ink = Color(0xFFF6F3FB)
-  val fox = if (unentitled) Color(0xFFC0182F) else Color(0xFFFF7139)
-  val fox2 = if (unentitled) Color(0xFF8E1024) else Color(0xFFFF3D6E)
-  val mint = if (unentitled) Color(0xFFE0384F) else Color(0xFF2EF2B0)
-  val sky = if (unentitled) Color(0xFFA3142A) else Color(0xFF45B6FF)
-  val violet = if (unentitled) Color(0xFF8E1024) else Color(0xFF9059FF)
-  val amber = if (unentitled) Color(0xFFD9364A) else Color(0xFFFFC247)
-  val rose = if (unentitled) Color(0xFFE0384F) else Color(0xFFFF5A76)
-
-  /** The phase's two colors (body[data-phase]), gliding from one phase's to the next. */
-  val a1: Color get() = g1.value
-  val a2: Color get() = g2.value
-
-  /** Text on the lit mode switch. */
-  val onInk: Color get() = on.value
-
-  val ink2 get() = ink.copy(alpha = 0.7f)
-  val ink3 get() = ink.copy(alpha = 0.46f)
-  val ink4 get() = ink.copy(alpha = 0.22f)
-  val line get() = Color.White.copy(alpha = 0.075f)
-  val line2 get() = Color.White.copy(alpha = 0.14f)
+  val bg = if (dark) Color(0xFF000000) else Color(0xFFFFFFFF)
+  val panel = if (dark) Color(0xFF0A0A0A) else Color(0xFFFAFAFA)
+  val surface = if (dark) Color(0xFF111111) else Color(0xFFFFFFFF)
+  val subtle = if (dark) Color(0xFF171717) else Color(0xFFF5F5F5)
+  val selected = if (dark) Color(0xFF262626) else Color(0xFFEBEBEB)
+  val line = if (dark) Color(0xFF292929) else Color(0xFFE6E6E6)
+  val line2 = if (dark) Color(0xFF404040) else Color(0xFFD4D4D4)
+  val ink = if (dark) Color(0xFFEDEDED) else Color(0xFF171717)
+  val ink2 = if (dark) Color(0xFFB3B3B3) else Color(0xFF525252)
+  val ink3 = if (dark) Color(0xFFA1A1A1) else Color(0xFF666666)
+  val ink4 = if (dark) Color(0xFF858585) else Color(0xFF707070)
+  val contrast = if (dark) Color(0xFFFAFAFA) else Color(0xFF171717)
+  val onInk = if (dark) Color(0xFF171717) else Color.White
+  val fox = Color(0xFFFF7139)
+  val fox2 = Color(0xFFCB4829)
+  val mint = if (dark) Color(0xFF62C983) else Color(0xFF13753B)
+  val sky = if (dark) Color(0xFF66B8FF) else Color(0xFF0067C7)
+  val violet = if (dark) Color(0xFFBB99FF) else Color(0xFF6530B6)
+  val amber = if (dark) Color(0xFFF0B14B) else Color(0xFF925300)
+  val rose = if (dark) Color(0xFFFF828E) else Color(0xFFC50012)
+  val a1 = if (unentitled) rose else violet
+  val a2 = a1
+  val backdrop = Color.Black.copy(alpha = if (dark) 0.62f else 0.34f)
 }
-
 val LocalPalette = staticCompositionLocalOf { Palette() }
 
 /** The type: the language's fonts, sizes in the window's px (its WebView ignored the system's font size: textZoom 100). */
@@ -143,40 +124,23 @@ private val variable = intArrayOf(400, 450, 500, 550, 600, 650, 700, 750, 800, 8
 
 /** Persian in Vazirmatn (its letters only, as the window's: the rest in the system's font), Russian in Golos Text. */
 private val vazirmatn = FontFamily(variable.map { w -> Font(R.font.vazirmatn, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) })
+private val geist = FontFamily(variable.map { w -> Font(R.font.geist, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) })
 private val golos = FontFamily(variable.map { w -> Font(R.font.golos_text, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) })
 
 /** A language's own font (the language switch's names are each in theirs). */
 fun familyFor(lang: String) = when (lang) {
   "fa" -> vazirmatn
   "ru" -> golos
-  else -> FontFamily.Default
+  else -> geist
 }
 
-val Mono = FontFamily.Monospace
+val Mono = FontFamily(Font(R.font.geist_mono))
 
-/** The phase's colors (style.css body[data-phase], data-relay, data-lost, data-unentitled), each gliding over 1.4 s. */
 @Composable
-fun phasePalette(s: State?): Palette {
-  val ph = s?.phase ?: Phase.OFF
-  val lost = s?.lost != null && ph != Phase.BUSY
+fun appPalette(s: State?): Palette {
+  val dark = androidx.compose.foundation.isSystemInDarkTheme()
   val unentitled = s?.entitled == false
-  val relay = s?.relayOn == true
-  val (a1, a2, on) = when {
-    unentitled -> Triple(Color(0xFFC0182F), Color(0xFF7A0F1F), Color.White)
-    lost -> Triple(Color(0xFFFFC247), Color(0xFFFF9F1A), Color(0xFF1D1200))
-    ph == Phase.BUSY -> Triple(Color(0xFFFFC247), Color(0xFFFF7139), Color(0xFF1D1200))
-    ph == Phase.ON && relay -> Triple(Color(0xFFB76BFF), Color(0xFFFF6BD6), Color(0xFF1A0326))
-    ph == Phase.GLOBAL && relay -> Triple(Color(0xFFD35CFF), Color(0xFF7C5CFF), Color.White)
-    ph == Phase.ON -> Triple(Color(0xFF2EF2B0), Color(0xFF45B6FF), Color(0xFF03150F))
-    ph == Phase.GLOBAL -> Triple(Color(0xFFFF8A2A), Color(0xFFFF3D6E), Color.White)
-    else -> Triple(Color(0xFF9059FF), Color(0xFF45B6FF), Color.White)
-  }
-  // with Reduce Motion a little quicker, eased out (style.css's still body)
-  val glide = tween<Color>(1400, easing = Out)
-  val g1 = keptColorAsState(a1, glide, stillTween(500))
-  val g2 = keptColorAsState(a2, glide, stillTween(500))
-  val ink = rememberUpdatedState(on)
-  return remember(unentitled) { Palette(unentitled, g1, g2, ink) }
+  return remember(dark, unentitled) { Palette(dark, unentitled) }
 }
 
 /** The window's text as it's set: 14px, 1.45 high, the line's room shared above and below as CSS does. */
@@ -260,13 +224,11 @@ fun baseText(): TextStyle =
 /** The language, its font and its way (right to left in Persian), and the window's text sizes, for what's inside. */
 @Composable
 fun Themed(words: Words, palette: Palette, content: @Composable () -> Unit) {
-  val d = LocalDensity.current
   CompositionLocalProvider(
     LocalPalette provides palette,
     LocalType provides Type(familyFor(words.lang), words.rtl),
     LocalWords provides words,
     LocalLayoutDirection provides if (words.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
-    LocalDensity provides Density(d.density, 1f),
     content = content,
   )
 }

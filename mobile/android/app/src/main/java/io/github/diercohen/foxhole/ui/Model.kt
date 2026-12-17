@@ -28,7 +28,26 @@ internal fun JSONArray?.strings(): List<String> = if (this == null) emptyList() 
 }
 
 /** The toast's message (controller.js #message); `act`, what its button does, if it has one. */
-@Immutable data class Message(val id: Int, val tone: String, val text: String, val line: String?, val act: Act? = null)
+@Immutable
+data class Message(
+  val id: Int,
+  val tone: String,
+  val text: String,
+  val line: String?,
+  val act: Act? = null,
+  val statusOnly: Boolean = false,
+) {
+  companion object {
+    fun of(json: JSONObject) = Message(
+      id = json.optInt("id"),
+      tone = json.optString("tone"),
+      text = json.optString("text"),
+      line = json.str("line"),
+      act = json.obj("act")?.let { Act(it.optString("kind"), it.str("code"), it.str("from")) },
+      statusOnly = json.optBoolean("statusOnly"),
+    )
+  }
+}
 
 /**
  * A message's button (controller.js #message's act): "connect" to `code` (a location that works here, `from` the one
@@ -458,9 +477,7 @@ data class State(
         connecting = o.str("connecting"),
         offline = o.obj("offline")?.let { Offline(it.str("code"), it.str("why"), it.optInt("tries"), it.optBoolean("checking")) },
         lost = o.str("lost"),
-        message = o.obj("message")?.let { m ->
-          Message(m.optInt("id"), m.optString("tone"), m.optString("text"), m.str("line"), m.obj("act")?.let { Act(it.optString("kind"), it.str("code"), it.str("from")) })
-        },
+        message = o.obj("message")?.let { Message.of(it) },
         usage = Usage.of(o.obj("usage")),
         accounts = o.optJSONArray("accounts").map { a ->
           Account(a.optString("id"), a.optBoolean("current"), a.optBoolean("firefox"), a.optBoolean("send"), a.str("email"), Usage.of(a.obj("usage")), a.err("error"))

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +45,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -234,50 +233,30 @@ fun Frame(
   if (open) shown = true
   if (!shown) return
   val fade = remember { Animatable(0f) }
-  val move = remember { Animatable(0f) }
   LaunchedEffect(open) {
-    val to = if (open) 1f else 0f
-    launch { move.animateTo(to, tween(600, easing = Spring)) }
-    fade.keptTo(to, tween(350)) // with Reduce Motion, a fade in place (moved)
+    fade.keptTo(if (open) 1f else 0f, tween(160))
     if (!open) shown = false
   }
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(28.dp)
+  val shape = RoundedCornerShape(12.dp)
+  val edge = when (look) {
+    FrameLook.PLAIN -> p.line2
+    FrameLook.RELAY -> p.violet.copy(alpha = 0.55f)
+    FrameLook.BRIDGE -> p.fox.copy(alpha = 0.55f)
+  }
   Box(
-    Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(Color(0x8C07060C))
-      .then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier), // what's under it isn't tapped
+    Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(p.backdrop)
+      .then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier),
   )
   BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
-    val bg: Brush = when (look) {
-      // Firefox's VPN not turned on: dark red (style.css body[data-unentitled] .modal .box), solid over the backdrop
-      FrameLook.PLAIN -> if (p.unentitled) linear(160f, Color(0xFF361119), Color(0xFF15070B)) else linear(160f, Color(0xFF261E38), Color(0xFF110E1C))
-      FrameLook.RELAY -> RELAY_BOX
-      FrameLook.BRIDGE -> BRIDGE_BOX
-    }
     Column(
       Modifier.width(minOf(width, maxWidth - side))
         .then(if (tall != null) Modifier.height(minOf(tall, maxHeight - 48.dp)) else Modifier.heightIn(max = maxHeight - 24.dp))
-        .graphicsLayer {
-          alpha = fade.value
-          translationY = (1f - moved(move.value)) * 24.dp.toPx()
-          val k = 0.92f + 0.08f * moved(move.value)
-          scaleX = k
-          scaleY = k
-        }
+        .graphicsLayer { alpha = fade.value }
         .shake(shake)
         .layer(nav, id, first)
-        .then(
-          if (look == FrameLook.RELAY) Modifier.boxShadow(shape, 30.dp, 80.dp, (-30).dp, Color(0xCC9B4DFF))
-          else if (look == FrameLook.BRIDGE) Modifier.boxShadow(shape, 30.dp, 80.dp, (-30).dp, Color(0xB3F38020))
-          else Modifier.boxShadow(shape, 40.dp, 90.dp, (-40).dp, Color.Black.copy(alpha = 0.85f)),
-        )
-        .then(if (id == DialogId.SETUP) Modifier.background(Color(0xFF0B0813), shape) else Modifier) // the ways' grounds are a little clear: not over a whole screen of words
-        .background(bg, shape)
-        .then(
-          if (look == FrameLook.RELAY) Modifier.insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x47C996FF))
-          else if (look == FrameLook.BRIDGE) Modifier.insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x47FAAE40))
-          else Modifier.insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.07f)).insetShadow(shape, 0.dp, 0.dp, 1.dp, Color.White.copy(alpha = 0.06f)).litEdge(p, shape),
-        )
+        .background(p.panel, shape)
+        .border(1.dp, edge, shape)
         .clip(shape)
         .pointerInput(Unit) { detectTapGestures { } }
         .then(if (tall != null) Modifier else Modifier.scrolls(rememberScrollState())) // a tall one's list scrolls
@@ -289,28 +268,6 @@ fun Frame(
       val room = (if (tall != null) minOf(tall, this@BoxWithConstraints.maxHeight - 48.dp) else this@BoxWithConstraints.maxHeight - 24.dp) - pad.calculateTopPadding() - pad.calculateBottomPadding()
       CompositionLocalProvider(LocalRoom provides room) { content() }
     }
-  }
-}
-
-/** The relay's dialog: pink and violet glows on a deep purple. */
-private val RELAY_BOX = wayBox(Color(0x29FF6BD6), Color(0x3D7C5CFF), linear(160f, Color(0xEB2B1158), Color(0xF012072A)))
-
-/** The bridge's: Settings' Bridge card's (style.css .bridge-zone), its orange glows on a dark orange. */
-private val BRIDGE_BOX = wayBox(Color(0x33FAAE40), Color(0x38F38020), linear(160f, Stop(Color(0xFF4A1D06)), Stop(Color(0xFF2A1004), 0.52f), Stop(Color(0xFF170802))))
-
-/** A way's dialog's ground: `ground`, a glow at its top end (`end`) and one at its bottom start (`start`) over it. */
-private fun wayBox(end: Color, start: Color, ground: Brush) = object : androidx.compose.ui.graphics.ShaderBrush() {
-  override fun createShader(size: androidx.compose.ui.geometry.Size): android.graphics.Shader {
-    val shaders = listOf(
-      radial(1f, 0f, Stop(end), Stop(Color.Transparent, 0.58f), rx = 1.2f, ry = 0.8f),
-      radial(0f, 1f, Stop(start), Stop(Color.Transparent, 0.62f), rx = 1f, ry = 0.7f),
-      ground,
-    ).map { (it as androidx.compose.ui.graphics.ShaderBrush).createShader(size) }
-    return android.graphics.ComposeShader(
-      android.graphics.ComposeShader(shaders[2], shaders[1], android.graphics.PorterDuff.Mode.SRC_OVER),
-      shaders[0],
-      android.graphics.PorterDuff.Mode.SRC_OVER,
-    )
   }
 }
 

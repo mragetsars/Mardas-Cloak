@@ -1,6 +1,5 @@
 package io.github.diercohen.foxhole.ui
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -12,22 +11,22 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -42,16 +41,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -116,21 +112,17 @@ fun Ico(res: Int, modifier: Modifier = Modifier, size: Dp = 18.dp, tint: Color =
   Image(painterResource(res), null, (if (turned) modifier.graphicsLayer { scaleX = -1f } else modifier).size(size), colorFilter = ColorFilter.tint(tint))
 }
 
-/** The window's focus on a TV: a pale orange outline 3 px out, in a soft orange band (body.tv :focus). */
-fun DrawScope.focusRing(radius: Dp) {
-  val o = 3.dp.toPx()
-  val w = 3.dp.toPx()
-  val band = 7.dp.toPx()
+fun DrawScope.focusRing(radius: Dp, color: Color) {
+  val width = 2.dp.toPx()
+  val inset = width / 2
   val r = radius.toPx().coerceAtMost(minOf(size.width, size.height) / 2)
-  // the band: box-shadow 0 0 0 7px, round the box
-  drawRoundRect(Color(0x59FF7A1A), Offset(-band / 2, -band / 2), Size(size.width + band, size.height + band), CornerRadius(r + band / 2), style = Stroke(band))
-  drawRoundRect(Color(0xFFFFD2A8), Offset(-o - w / 2, -o - w / 2), Size(size.width + 2 * o + w, size.height + 2 * o + w), CornerRadius(r + o + w / 2), style = Stroke(w))
+  drawRoundRect(
+    color, Offset(inset, inset), Size((size.width - width).coerceAtLeast(0f), (size.height - width).coerceAtLeast(0f)),
+    CornerRadius((r - inset).coerceAtLeast(0f)), style = Stroke(width),
+  )
 }
 
-/**
- * A control: tapped (or OK on a remote), it calls `onClick`. Pressed, it shrinks to `pressed` (the window's :active) and
- * lightens; focused on a TV, it has the window's outline. `radius` is its corners' (999.dp: round ends).
- */
+/** A labeled control with pointer, keyboard, accessibility and remote input. */
 fun Modifier.tap(
   radius: Dp,
   enabled: Boolean = true,
@@ -145,6 +137,7 @@ fun Modifier.tap(
   val down by source.collectIsPressedAsState()
   val focused by source.collectIsFocusedAsState()
   val tv = LocalTv.current
+  val palette = LocalPalette.current
   // in words the remote scrolls (LocalStops): one of their controls
   val stops = if (tv) LocalStops.current else null
   val stop = remember(stops) { stops?.let { Stops.Stop(me) } }
@@ -154,8 +147,8 @@ fun Modifier.tap(
       onDispose { stops.all -= stop }
     }
   }
-  val scale by animateFloatAsState(if (down) pressed else 1f, tween(if (down) 120 else 450, easing = Spring), label = "press")
-  val lit by animateFloatAsState(if (down) 1f else 0f, tween(if (down) 60 else 300), label = "lit")
+  val scale by animateFloatAsState(if (down) pressed else 1f, tween(if (Motion.still) 0 else 120), label = "press")
+  val lit by animateFloatAsState(if (down) 1f else 0f, tween(if (Motion.still) 0 else 130), label = "lit")
   var m = Modifier.graphicsLayer {
     scaleX = scale
     scaleY = scale
@@ -164,9 +157,9 @@ fun Modifier.tap(
       drawContent()
       if (lit > 0f) {
         val r = radius.toPx().coerceAtMost(minOf(size.width, size.height) / 2)
-        drawRoundRect(Color.White.copy(alpha = 0.06f * lit), cornerRadius = CornerRadius(r))
+        drawRoundRect(palette.ink.copy(alpha = 0.08f * lit), cornerRadius = CornerRadius(r))
       }
-      if (focused && tv) focusRing(radius)
+      if (focused) focusRing(radius, palette.sky)
     }
     .focusRequester(me)
     // one turned off while the remote's on it (Try again, checking) keeps it, doing nothing: else the focus would fall
@@ -241,8 +234,8 @@ fun FlagInline(code: String, size: Dp) {
 fun IconBtn(
   res: Int,
   label: String,
-  size: Dp = if (LocalScreen.current.phone) 38.dp else 40.dp,
-  radius: Dp = if (LocalScreen.current.phone) 13.dp else 14.dp,
+  size: Dp = 44.dp,
+  radius: Dp = 8.dp,
   active: Boolean? = null,
   onClick: () -> Unit,
 ) {
@@ -250,7 +243,8 @@ fun IconBtn(
   val shape = RoundedCornerShape(radius)
   Box(
     Modifier.size(size).tap(radius, label = label, onClick = onClick).toolbarSelection(active)
-      .background(Color.White.copy(alpha = if (active == true) 0.14f else 0.045f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line),
+      .background(if (active == true) p.selected else p.surface, shape)
+      .border(1.dp, if (active == true) p.line2 else p.line, shape),
     contentAlignment = Alignment.Center,
   ) { Ico(res, tint = p.ink2) }
 }
@@ -263,14 +257,14 @@ private fun Modifier.toolbarSelection(active: Boolean?) =
 fun Chip(label: String, start: Dp, end: Dp, active: Boolean? = null, onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
   val p = LocalPalette.current
   val phone = LocalScreen.current.phone
-  val r = if (phone) 13.dp else 14.dp
+  val r = 8.dp
   val shape = RoundedCornerShape(r)
   Row(
-    Modifier.height(if (phone) 38.dp else 40.dp).tap(r, label = label, onClick = onClick).toolbarSelection(active)
-      .background(Color.White.copy(alpha = if (active == true) 0.14f else 0.045f), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line).padding(start = start, end = end),
+    Modifier.widthIn(min = 44.dp).height(44.dp).tap(r, label = label, onClick = onClick).toolbarSelection(active)
+      .background(if (active == true) p.selected else p.surface, shape)
+      .border(1.dp, if (active == true) p.line2 else p.line, shape).padding(start = start, end = end),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 10.dp),
+    horizontalArrangement = Arrangement.spacedBy(if (phone) 6.dp else 10.dp, Alignment.CenterHorizontally),
     content = content,
   )
 }
@@ -284,35 +278,21 @@ enum class TierKind { FREE, ON, RELAY, OFF, NEW, SOS, PAID, NONE }
 @Composable
 fun Tier(text: String, kind: TierKind, modifier: Modifier = Modifier) {
   val p = LocalPalette.current
-  val (ink, bg, edge) = when (kind) {
-    TierKind.FREE -> if (p.unentitled) Triple(Color(0xFFFF8A99), Color(0x1AE0384F), Color(0x47E0384F)) else Triple(MintText, Color(0x1A2EF2B0), Color(0x3D2EF2B0))
-    TierKind.ON -> Triple(MintText, Color(0x1A2EF2B0), Color(0x3D2EF2B0))
-    TierKind.RELAY -> Triple(RelayColors.text, Color(0x1FB76BFF), Color(0x4DB76BFF))
-    TierKind.OFF -> Triple(p.ink3, Color.White.copy(alpha = 0.05f), p.line2)
-    TierKind.NEW -> Triple(Color(0xFFFFB27A), Color(0xFF2A1810), Color(0x52FF7A1A))
-    TierKind.SOS -> Triple(Color(0xFFFFD27A), Color(0x1FFFC247), Color(0x57FFC247))
-    TierKind.PAID, TierKind.NONE -> Triple(p.ink3, Color.Transparent, Color.Transparent)
+  val ink = when (kind) {
+    TierKind.FREE -> if (p.unentitled) p.rose else p.mint
+    TierKind.ON -> p.mint
+    TierKind.RELAY, TierKind.NEW -> p.violet
+    TierKind.SOS -> p.amber
+    else -> p.ink3
   }
-  val shape = RoundedCornerShape(999.dp)
-  val rtl = LocalType.current.rtl
-  if (kind == TierKind.PAID || kind == TierKind.NONE) {
-    val paid = kind == TierKind.PAID
-    CssText(
-      if (rtl || !paid) text else text.uppercase(),
-      modifier.padding(horizontal = if (paid) 2.dp else 8.dp, vertical = 4.dp),
-      style = baseText().css(if (paid) 10f else 11.5f, if (paid) 800 else 600, ink, spacing = if (rtl) 0f else if (paid) 0.1f else 0.04f)
-        .copy(textDecoration = if (paid) androidx.compose.ui.text.style.TextDecoration.LineThrough else null),
-    )
-    return
-  }
-  val small = kind == TierKind.NEW || kind == TierKind.SOS
-  // Persian's letters at 9 are hard to read: the emergency tag a size up there (style.css [dir="rtl"] .sos)
-  val size = if (kind == TierKind.SOS && rtl) 10.5f else if (small) 9f else 10f
+  val quiet = kind == TierKind.PAID || kind == TierKind.NONE
   CssText(
-    if (rtl) text else text.uppercase(),
-    modifier.background(bg, shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, edge).padding(horizontal = if (small) 7.dp else 8.dp, vertical = if (small) 3.dp else 4.dp),
-    style = baseText().css(size, 800, ink, spacing = if (rtl) 0f else if (kind == TierKind.SOS) 0.08f else 0.1f),
-    maxLines = 1, softWrap = false,
+    text,
+    modifier.then(if (quiet) Modifier else Modifier.background(ink.copy(alpha = 0.12f), RoundedCornerShape(5.dp)))
+      .padding(horizontal = if (quiet) 2.dp else 6.dp, vertical = 3.dp),
+    style = baseText().css(11f, 600, ink, lineHeight = 1.25f)
+      .copy(textDecoration = if (kind == TierKind.PAID) androidx.compose.ui.text.style.TextDecoration.LineThrough else null),
+    maxLines = 1, overflow = TextOverflow.Ellipsis,
   )
 }
 
@@ -338,60 +318,39 @@ fun Seg(
   onPick: (Int) -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
-  dim: Boolean = false,
-  padX: Dp = 22.dp,
-  padY: Dp = 10.dp,
+  padX: Dp = 12.dp,
+  padY: Dp = 8.dp,
   size: Float = 13.5f,
-  thumb: Brush? = null,
-  thumbGlow: Color? = null,
-  pickedInk: Color? = null,
   fill: Boolean = false,
-  glowY: Dp = 8.dp,
-  glowBlur: Dp = 26.dp,
   families: List<FontFamily?>? = null, // an option's own font (null: the language's)
 ) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(999.dp)
-  // with Reduce Motion too, short and without a bounce (keptFloatAsState)
-  val at by keptFloatAsState(picked.coerceAtLeast(0).toFloat(), tween(600, easing = Spring))
-  val shown by keptFloatAsState(if (picked >= 0) 1f else 0f, tween(300))
+  val shape = RoundedCornerShape(6.dp)
+  val at by keptFloatAsState(picked.coerceAtLeast(0).toFloat(), tween(160))
+  val shown by keptFloatAsState(if (picked >= 0) 1f else 0f, tween(120))
   val each = remember(options.size) { List(options.size) { FocusRequester() } }
   Layout(
     content = {
-      Box(
-        Modifier.graphicsLayer { alpha = shown }
-          .then(
-            if (dim) Modifier.background(Color.White.copy(alpha = 0.1f), shape).insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.12f))
-            else Modifier.dropShadow(shape) {
-              radius = glowBlur.toPx()
-              spread = (-6).dp.toPx()
-              offset = Offset(0f, glowY.toPx())
-              color = thumbGlow ?: mix(p.a1, 0.75f)
-            }.background(thumb ?: linear(135f, p.a1, p.a2), shape).insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.4f)),
-          ),
-      )
+      Box(Modifier.graphicsLayer { alpha = shown }.background(p.surface, shape).border(1.dp, p.line2, shape))
       options.forEachIndexed { i, (icon, label) ->
         val on = i == picked
-        val ink = when {
-          on && !dim -> pickedInk ?: p.onInk
-          on || (dim && i == 0) -> p.ink
-          else -> p.ink3
-        }
+        val ink = if (on) p.ink else p.ink3
         Row(
-          Modifier.focusRequester(each[i]).tap(999.dp, enabled = enabled, label = label, role = Role.RadioButton) { if (!on) onPick(i) }.padding(horizontal = padX, vertical = padY),
-          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          Modifier.heightIn(min = 42.dp).focusRequester(each[i])
+            .tap(6.dp, enabled = enabled, label = label, role = Role.RadioButton) { if (!on) onPick(i) }
+            .semantics { selected = on }.padding(horizontal = padX, vertical = padY),
+          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          if (icon != null) Ico(icon, size = 17.dp, tint = ink)
-          val style = baseText().css(size, 650, ink, lineHeight = 1.2f)
-          CssText(label, style = families?.getOrNull(i)?.let { style.copy(fontFamily = it) } ?: style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          if (icon != null) Ico(icon, size = 16.dp, tint = ink)
+          val style = baseText().css(size, if (on) 650 else 500, ink, lineHeight = 1.25f)
+          CssText(label, style = families?.getOrNull(i)?.let { style.copy(fontFamily = it) } ?: style, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
       }
     },
-    // a remote coming into it lands on the one picked, as a radio group's does (not on the nearest: OK there would change it)
     modifier = modifier.focusProperties { onEnter = { if (picked in each.indices) runCatching { each[picked].requestFocus() } } }.focusGroup()
-      .graphicsLayer { alpha = if (enabled) 1f else 0.6f }.background(Color.Black.copy(alpha = 0.22f), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line).insetShadow(shape, 2.dp, 6.dp, 0.dp, Color.Black.copy(alpha = 0.35f)).padding(4.dp),
+      .graphicsLayer { alpha = if (enabled) 1f else 0.6f }.background(p.subtle, RoundedCornerShape(8.dp))
+      .border(1.dp, p.line, RoundedCornerShape(8.dp)).padding(3.dp),
   ) { all, c ->
     val opts = all.drop(1)
     val room = if (c.hasBoundedWidth) c.maxWidth / opts.size else Int.MAX_VALUE
@@ -418,19 +377,18 @@ fun Card(
   end: @Composable RowScope.() -> Unit = {},
 ) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(8.dp)
   Row(
     modifier
-      .then(if (onClick != null) Modifier.tap(18.dp, onClick = onClick) else Modifier)
-      .background(linear(160f, Color.White.copy(alpha = 0.05f), Color.White.copy(alpha = 0.02f)), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
+      .then(if (onClick != null) Modifier.tap(8.dp, onClick = onClick) else Modifier)
+      .background(p.surface, shape).border(1.dp, p.line, shape)
       .padding(horizontal = 14.dp, vertical = LocalCardPad.current),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(13.dp),
   ) {
     lead()
     Column(Modifier.weight(1f)) {
-      Key(key)
+      Line(key, baseText().css(12f, 500, p.ink3))
       Box(Modifier.padding(top = 3.dp)) { value() }
       Box(Modifier.padding(top = 1.dp)) { sub() }
     }
@@ -443,13 +401,10 @@ val LocalCardPad = staticCompositionLocalOf { 12.dp }
 
 /** A card's icon (style.css .card .ico): in a tile of the phase's colors, or of the card's own (`a1`, `a2`: the news'). */
 @Composable
-fun CardIcon(res: Int, a1: Color = LocalPalette.current.a1, a2: Color = LocalPalette.current.a2) {
-  val shape = RoundedCornerShape(13.dp)
-  Box(
-    Modifier.size(40.dp).boxShadow(shape, 10.dp, 24.dp, (-12).dp, a1)
-      .background(linear(135f, mix(a1, 0.3f), mix(a2, 0.14f)), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, Color.White.copy(alpha = 0.08f)),
-    contentAlignment = Alignment.Center,
-  ) { Ico(res, size = 19.dp, tint = lerpWhite(a1, 0.55f)) }
+fun CardIcon(res: Int, tint: Color = LocalPalette.current.ink3) {
+  Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+    Ico(res, size = 19.dp, tint = tint)
+  }
 }
 
 /** color-mix(in oklab, c p, #fff): `c` lightened toward white. */
@@ -502,9 +457,9 @@ fun Btn(
   relay: Boolean = false,
   label: String = text,
   padX: Dp = 17.dp,
-  height: Dp = 42.dp,
+  height: Dp = 44.dp,
   size: Float = 13.5f,
-  radius: Dp = 14.dp,
+  radius: Dp = 8.dp,
   wrap: Boolean = false,
   fill: androidx.compose.ui.graphics.Brush? = null, // a primary's own ground (the bridge's: Cloudflare's orange)
   glow: Color? = null, // its shadow's color with that ground (the bridge's: its orange), else the fox's
@@ -513,65 +468,50 @@ fun Btn(
 ) {
   val p = LocalPalette.current
   val shape = RoundedCornerShape(radius)
+  val accent = if (primary && (fill != null || relay)) (if (relay) p.violet else BridgeOrange.a) else null
   val fg = ink ?: when {
-    done -> Color(0xFF03150F)
-    primary -> Color.White
+    done -> p.mint
+    accent != null -> if (relay && !p.dark) Color.White else Color(0xFF171717)
+    primary -> p.onInk
     else -> p.ink
   }
+  val ground = when {
+    done -> p.mint.copy(alpha = 0.12f)
+    accent != null -> accent
+    primary -> p.contrast
+    else -> p.surface
+  }
   Row(
-    modifier.then(if (wrap) Modifier.heightIn(min = height) else Modifier.height(height)).graphicsLayer { alpha = if (enabled) 1f else 0.55f }
-      .tap(radius, enabled = enabled, pressed = 0.97f, label = label, onClick = onClick)
-      .then(
-        when {
-          done -> Modifier.boxShadow(shape, 10.dp, 28.dp, (-12).dp, p.mint).background(linear(135f, p.mint, p.sky), shape)
-          primary -> Modifier.boxShadow(shape, 12.dp, 30.dp, (-12).dp, glow ?: p.fox2).background(fill ?: if (relay) linear(135f, RelayColors.a, RelayColors.b) else linear(135f, p.fox, p.fox2), shape)
-            .insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.35f))
-          else -> Modifier.background(Color.White.copy(alpha = 0.06f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line2)
-        },
-      )
-      .padding(horizontal = padX, vertical = if (wrap) 8.dp else 0.dp),
+    modifier.heightIn(min = height).graphicsLayer { alpha = if (enabled) 1f else 0.55f }
+      .tap(radius, enabled = enabled, label = label, onClick = onClick)
+      .background(ground, shape)
+      .then(if (primary || done) Modifier else Modifier.border(1.dp, p.line2, shape))
+      .padding(horizontal = padX, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.Center,
+    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
   ) {
-    // on one line (.btn's white-space: nowrap), the icon and words centered at their own width: words a little too
-    // wide run into the padding on both sides, not onto a hidden line
-    Row(
-      if (wrap) Modifier else Modifier.wrapContentWidth(unbounded = true),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      if (done) Ico(R.drawable.ic_check, tint = fg) else if (icon != null) Ico(icon, tint = fg)
-      val style = baseText().css(size, 650, fg, lineHeight = 1.2f)
-      if (text.isEmpty()) return@Row
-      if (wrap) CssText(text, style = style.copy(textAlign = TextAlign.Center), maxLines = 3, overflow = TextOverflow.Ellipsis)
-      else CssText(text, style = style, maxLines = 1, softWrap = false)
-    }
+    if (done) Ico(R.drawable.ic_check, tint = fg) else if (icon != null) Ico(icon, tint = fg)
+    if (text.isNotEmpty()) CssText(
+      text, style = baseText().css(size, 600, fg, lineHeight = 1.25f).copy(textAlign = TextAlign.Center),
+      maxLines = if (wrap) 3 else 1, overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 
-/**
- * An on/off switch (style.css .switch): grey, or lit in mint and sky with a glow; its knob slides to the end that
- * says which, springing (with Reduce Motion, short and without a bounce).
- */
 @Composable
-fun Switch(on: Boolean, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, relay: Boolean = false, onClick: () -> Unit) {
+fun Switch(on: Boolean, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(999.dp)
-  val at by keptFloatAsState(if (on) 1f else 0f, tween(500, easing = Spring))
-  val lit by keptFloatAsState(if (on) 1f else 0f, tween(400))
+  val at by keptFloatAsState(if (on) 1f else 0f, tween(160))
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   Box(
-    modifier.size(50.dp, 30.dp).graphicsLayer { alpha = if (enabled) 1f else 0.55f }
-      .tap(999.dp, enabled = enabled, label = label, role = Role.Switch, onClick = onClick)
-      .then(if (on) Modifier.boxShadow(shape, 0.dp, 22.dp, (-4).dp, p.mint) else Modifier)
-      .background(Color.White.copy(alpha = 0.1f), shape)
-      // the relay's (#tvsend-relay.on): violet to pink
-      .drawBehind { if (lit > 0f) drawRoundRect(if (relay) linear(135f, RelayColors.a, RelayColors.b) else linear(135f, p.mint, p.sky), alpha = lit, cornerRadius = CornerRadius(size.height / 2)) }
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line2.copy(alpha = p.line2.alpha * (1f - lit))),
+    modifier.size(48.dp, 48.dp).graphicsLayer { alpha = if (enabled) 1f else 0.55f }
+      .tap(8.dp, enabled = enabled, label = label, role = Role.Switch, onClick = onClick)
+      .semantics { toggleableState = ToggleableState(on) },
+    contentAlignment = Alignment.Center,
   ) {
-    Box(
-      Modifier.padding(4.dp).graphicsLayer { translationX = at * 20.dp.toPx() * (if (rtl) -1f else 1f) }
-        .size(22.dp).boxShadow(CircleShape, 3.dp, 8.dp, 0.dp, Color.Black.copy(alpha = 0.45f)).background(Color.White, CircleShape),
-    )
+    Box(Modifier.size(38.dp, 22.dp).background(if (on) p.violet else p.ink4, CircleShape)) {
+      Box(Modifier.padding(3.dp).graphicsLayer { translationX = at * 16.dp.toPx() * if (rtl) -1 else 1 }
+        .size(16.dp).background(if (on && p.dark) Color(0xFF171717) else Color.White, CircleShape))
+    }
   }
 }

@@ -272,6 +272,7 @@ private fun Notes(notes: List<Notes>) {
  */
 @Composable
 fun Modifier.remoteScrolls(scroll: ScrollState, always: Boolean = false, stops: Stops? = null): Modifier {
+  val p = LocalPalette.current
   val tv = LocalTv.current
   val scope = rememberCoroutineScope()
   val source = remember { MutableInteractionSource() }
@@ -308,7 +309,7 @@ fun Modifier.remoteScrolls(scroll: ScrollState, always: Boolean = false, stops: 
     .focusable(interactionSource = source)
     .drawWithContent {
       drawContent()
-      if (focused) focusRing(8.dp)
+      if (focused) focusRing(8.dp, p.sky)
     }
 }
 

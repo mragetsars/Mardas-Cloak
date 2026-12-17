@@ -1,13 +1,10 @@
 package io.github.diercohen.foxhole.ui
 
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,9 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -50,7 +45,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.diercohen.foxhole.R
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -123,43 +117,35 @@ fun ColumnScope.Settings(s: State, nav: Nav) {
   LaunchedEffect(s.disguise) { d.disguiseError = null }
   SheetBody {
     SettingsSection(w.t("General"))
-    val key = nav.opened
-    var i = 0
-    Group(i++, key) {
+    Group {
       IconLabel(R.drawable.ic_globe, w.t("Language"))
       Seg(
         LANGS.map { null to LANG_NAMES.getValue(it) },
         LANGS.indexOf(s.settings.lang ?: "en"),
         { Client.fire("setLang", LANGS[it]) },
-        padX = 16.dp, padY = 7.dp, size = 12.5f,
+        modifier = Modifier.fillMaxWidth(), fill = true, padX = 8.dp, padY = 7.dp, size = 13f,
         families = LANGS.map { if (it == "en") null else familyFor(it) }, // فارسی and Русский in their own fonts, as the window's
       )
     }
-    s.motion?.let { m -> Group(i++, key) { ReduceMotion(m) } }
+    s.motion?.let { m -> Group { ReduceMotion(m) } }
     SettingsSection(w.t("Network and sharing"))
-    if (SHOW_NET && !tv) Group(i++, key) { Net(s) }
+    if (SHOW_NET && !tv) Group { Net(s) }
     val share = s.settings.share
-    Group(i++, key, line = false, bottom = 0.dp) { Share(s) }
-    Group(i++, key, line = !share, bottom = if (share) 0.dp else 18.dp) { Port(d) }
-    if (share) Group(i++, key) { Login(d) }
-    if (!tv) Group(i++, key) { Disguise(s, d) }
+    Group(line = false, bottom = 0.dp) { Share(s) }
+    Group(line = !share, bottom = if (share) 0.dp else 18.dp) { Port(d) }
+    if (share) Group { Login(d) }
+    if (!tv) Group { Disguise(s, d) }
     SettingsSection(w.t("Connection methods"))
-    // the Bridge (#bridge-zone), in Cloudflare's orange, then Relay (#relay-zone), in its purple: in short, what's kept
-    // and what's left of its day (Ways.kt BridgeSum, RelaySum); all of it in its Manage
-    RelayZone(Modifier.groupRise(i++, key), Zone.BRIDGE) {
-      Group(0, key, line = false, rise = false) { BridgeSum(s, nav) }
-    }
-    RelayZone(Modifier.groupRise(i++, key), Zone.RELAY, top = 4.dp) { // 18 under the bridge's, as the window's margins fold together
-      Group(0, key, line = false, rise = false) { RelaySum(s, nav) }
-    }
+    Group { BridgeSum(s, nav) }
+    Group { RelaySum(s, nav) }
     NoteLine(s.settingsNote)
     SettingsSection(w.t("Account"))
-    Group(i++, key) { Accounts(s, nav, d) }
-    s.reports?.let { r -> Group(i++, key) { UsageReports(r) } }
+    Group { Accounts(s, nav, d) }
+    s.reports?.let { r -> Group { UsageReports(r) } }
     SettingsSection(w.t("About"))
-    Group(i++, key) { Channel() }
-    s.posts?.let { n -> Group(i++, key) { NewsCard(n, nav) } }
-    Group(i, key, line = false) { About(s, nav) }
+    Group { Channel() }
+    s.posts?.let { n -> Group { NewsCard(n, nav) } }
+    Group(line = false) { About(s, nav) }
   }
 }
 
@@ -177,7 +163,7 @@ fun ColumnScope.Account(s: State, nav: Nav) {
   val w = LocalWords.current
   SheetHead(R.drawable.ic_user, w.t("Account"), "", nav)
   SheetBody {
-    Group(0, nav.opened, line = false, rise = false) { Accounts(s, nav, nav.settings) }
+    Group(line = false) { Accounts(s, nav, nav.settings) }
   }
 }
 
@@ -196,7 +182,7 @@ fun IconLabel(icon: Int, text: String, tint: Color = LocalPalette.current.ink3, 
 private fun ReduceMotion(m: MotionState) {
   val w = LocalWords.current
   val on = Motion.still
-  val none = w.t("no 3D fox, blur or particles; only quick fades, and a spinner while you wait.")
+  val none = w.t("short fades and a progress indicator.")
   val hint = when {
     !on -> w.t("Turn on for less motion: {}", none)
     m.chosen == null && m.why == "device" -> w.t("On for this {}'s graphics: {}", deviceWord(), none)
@@ -223,13 +209,13 @@ private fun UsageReports(r: ReportsState) {
 
 /** A label and its hint beside a switch (style.css .row-line). */
 @Composable
-fun SwitchLine(label: @Composable () -> Unit, hint: String, on: Boolean, name: String, relay: Boolean = false, onClick: () -> Unit) {
+fun SwitchLine(label: @Composable () -> Unit, hint: String, on: Boolean, name: String, onClick: () -> Unit) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       label()
       Hint(hint)
     }
-    Switch(on, name, relay = relay, onClick = onClick)
+    Switch(on, name, onClick = onClick)
   }
 }
 
@@ -463,79 +449,6 @@ fun Modifier.shake(count: Int): Modifier {
   return graphicsLayer { translationX = x.value.dp.toPx() }
 }
 
-private enum class Zone { BRIDGE, RELAY }
-
-/**
- * A section of Settings in a card (style.css .relay-zone): Relay's, in its deep purple; the Bridge's (.bridge-zone),
- * in Cloudflare's deep orange.
- */
-@Composable
-private fun RelayZone(modifier: Modifier, zone: Zone, top: Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
-  val shape = RoundedCornerShape(22.dp)
-  Column(
-    modifier.padding(top = top, bottom = 14.dp)
-      .layout { m, c ->
-        // margin: 14px -8px
-        val extra = 16.dp.roundToPx()
-        val p = m.measure(c.copy(minWidth = c.minWidth + extra, maxWidth = if (c.hasBoundedWidth) c.maxWidth + extra else Constraints.Infinity))
-        layout(p.width - extra, p.height) { p.place(-extra / 2, 0) }
-      }
-      .dropShadow(shape) {
-        radius = 50.dp.toPx()
-        spread = (-26).dp.toPx()
-        offset = Offset(0f, 22.dp.toPx())
-        color = when (zone) {
-          Zone.BRIDGE -> Color(0x8CF38020)
-          Zone.RELAY -> Color(0xB39B4DFF)
-        }
-      }
-      .background(when (zone) { Zone.BRIDGE -> BRIDGE_ZONE; Zone.RELAY -> ZONE }, shape)
-      .insetShadow(
-        shape, 0.dp, 0.dp, 1.dp,
-        when (zone) {
-          Zone.BRIDGE -> Color(0x47FAAE40)
-          Zone.RELAY -> Color(0x3DC996FF)
-        },
-      )
-      .insetShadow(shape, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.1f))
-      .padding(horizontal = 18.dp),
-    content = content,
-  )
-}
-
-/** The bridge zone's ground (style.css .bridge-zone, the Manage card it had): amber and orange glows on a deep orange. */
-private val BRIDGE_ZONE = object : androidx.compose.ui.graphics.ShaderBrush() {
-  override fun createShader(size: androidx.compose.ui.geometry.Size): android.graphics.Shader {
-    val shaders = listOf(
-      radial(1f, 0f, Stop(Color(0x33FAAE40)), Stop(Color.Transparent, 0.58f), rx = 1.2f, ry = 0.8f),
-      radial(0f, 1f, Stop(Color(0x38F38020)), Stop(Color.Transparent, 0.62f), rx = 1f, ry = 0.7f),
-      linear(160f, Stop(Color(0xFF4A1D06)), Stop(Color(0xFF2A1004), 0.52f), Stop(Color(0xFF170802))),
-    ).map { (it as androidx.compose.ui.graphics.ShaderBrush).createShader(size) }
-    return android.graphics.ComposeShader(
-      android.graphics.ComposeShader(shaders[2], shaders[1], android.graphics.PorterDuff.Mode.SRC_OVER),
-      shaders[0],
-      android.graphics.PorterDuff.Mode.SRC_OVER,
-    )
-  }
-}
-
-/** The relay zone's ground: pink and violet glows on a deep purple. */
-private val ZONE = object : androidx.compose.ui.graphics.ShaderBrush() {
-  override fun createShader(size: androidx.compose.ui.geometry.Size): android.graphics.Shader {
-    val shaders = listOf(
-      radial(1f, 0f, Stop(Color(0x29FF6BD6)), Stop(Color.Transparent, 0.58f), rx = 1.2f, ry = 0.8f),
-      radial(0f, 1f, Stop(Color(0x3D7C5CFF)), Stop(Color.Transparent, 0.62f), rx = 1f, ry = 0.7f),
-      linear(160f, Stop(Color(0xFF2B1158)), Stop(Color(0xFF1B0B3A), 0.52f), Stop(Color(0xFF12072A))),
-    ).map { (it as androidx.compose.ui.graphics.ShaderBrush).createShader(size) }
-    return android.graphics.ComposeShader(
-      android.graphics.ComposeShader(shaders[2], shaders[1], android.graphics.PorterDuff.Mode.SRC_OVER),
-      shaders[0],
-      android.graphics.PorterDuff.Mode.SRC_OVER,
-    )
-  }
-}
-
-/** The latest answer under Check (#relay-check-state), till the fields are typed over (app.js renderRelayTest). */
 @Composable
 fun RelayCheck(s: State, d: SettingsDraft) {
   val w = LocalWords.current
@@ -625,60 +538,21 @@ fun ColumnScope.Cert(s: State) {
 private fun ColumnScope.Accounts(s: State, nav: Nav, d: SettingsDraft) {
   val w = LocalWords.current
   val tv = LocalTv.current
-  IconLabel(R.drawable.ic_user, w.t("Mozilla accounts"), tint = Color(0xFFC7A8FF))
+  IconLabel(R.drawable.ic_user, w.t("Mozilla accounts"), tint = LocalPalette.current.violet)
   Hint(w.t("The VPN uses the one in use, from now on too. Tap another to switch to it."))
   if (s.accounts.isEmpty()) Hint(plain(w.t("""<div class="hint">None yet.</div>""")))
   else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     for (a in s.accounts) AccountRow(a, remove = {
       d.logout = a.id
       nav.show(DialogId.LOGOUT)
-    }, purple = true) { Client.fire("useAccount", a.id) }
+    }) { Client.fire("useAccount", a.id) }
   }
-  AcctFoot {
+  RowBtns(Modifier.fillMaxWidth().padding(top = 4.dp)) {
     // a TV waits for a sign-in from another device; else the choice
-    Btn(w.t("Add account"), icon = R.drawable.ic_plus, primary = true, fill = BRIDGE_FILL, glow = BridgeOrange.a, ink = Color(0xFF15141A)) {
+    Btn(w.t("Add account"), icon = R.drawable.ic_plus, primary = true, wrap = true) {
       nav.show(if (tv) DialogId.TV_WAIT else DialogId.ADD)
     }
-    if (s.accounts.isNotEmpty()) Btn(w.t("Sign in a TV or phone"), icon = R.drawable.ic_tv) { nav.sendOpen(null) } // it sends an account's sign-in
-  }
-}
-
-/**
- * Mozilla accounts' buttons, Firefox's curious fox beside them (style.css .acct-foot): the fox 200 wide, smaller (to
- * 120) as the buttons need room, at least as wide as the widest of them; the buttons side by side where they fit,
- * each grown alike, else one above the other. The fox stands on the card's foot, under the group's padding, and in
- * Persian at the start of the line, still looking in.
- */
-@Composable
-private fun AcctFoot(buttons: @Composable () -> Unit) {
-  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-  val fox: @Composable () -> Unit = {
-    Image(painterResource(R.drawable.fox_curious), null, Modifier.graphicsLayer { if (rtl) scaleX = -1f })
-  }
-  Layout(listOf(buttons, fox), Modifier.fillMaxWidth()) { (bs, f), c ->
-    val width = c.maxWidth
-    val gap = 12.dp.roundToPx()
-    val g = 10.dp.roundToPx()
-    val mins = bs.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-    val foxW = (width - gap - (mins.maxOrNull() ?: 0)).coerceIn(120.dp.roundToPx(), 200.dp.roundToPx())
-    val room = (width - gap - foxW).coerceAtLeast(0)
-    val side = mins.sum() + g * (mins.size - 1).coerceAtLeast(0) <= room
-    val extra = if (side && mins.isNotEmpty()) (room - mins.sum() - g * (mins.size - 1)) / mins.size else 0
-    val placed = bs.mapIndexed { k, b -> b.measure(Constraints.fixedWidth(if (side) mins[k] + extra else room)) }
-    val btnsH = if (side) placed.maxOfOrNull { it.height } ?: 0 else placed.sumOf { it.height } + g * (placed.size - 1).coerceAtLeast(0)
-    val foxH = foxW * 20 / 43
-    val sink = 18.dp.roundToPx()
-    val fp = f.first().measure(Constraints.fixed(foxW, foxH))
-    val height = maxOf(btnsH, foxH - sink)
-    layout(width, height) {
-      var x = 0
-      var y = height - btnsH
-      for (pl in placed) {
-        pl.placeRelative(x, y)
-        if (side) x += pl.width + g else y += pl.height + g
-      }
-      fp.placeRelative(width - foxW, height - foxH + sink)
-    }
+    if (s.accounts.isNotEmpty()) Btn(w.t("Sign in a TV or phone"), icon = R.drawable.ic_tv, wrap = true) { nav.sendOpen(null) } // it sends an account's sign-in
   }
 }
 
