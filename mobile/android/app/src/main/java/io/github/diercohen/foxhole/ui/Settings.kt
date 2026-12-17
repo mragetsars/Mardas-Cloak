@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import android.os.Build
 import androidx.activity.compose.LocalActivity
 import io.github.diercohen.foxhole.FoxholeTile
@@ -47,6 +46,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.diercohen.foxhole.R
 import kotlinx.coroutines.delay
@@ -188,7 +188,7 @@ fun ColumnScope.Account(s: State, nav: Nav) {
 fun IconLabel(icon: Int, text: String, tint: Color = LocalPalette.current.ink3, after: @Composable () -> Unit = {}) {
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     Ico(icon, tint = tint)
-    CssText(text, Modifier.weight(1f, fill = false), style = baseText().css(14f, 680), maxLines = 1)
+    CssText(text, Modifier.weight(1f, fill = false), style = baseText().css(14f, 650), maxLines = 2, overflow = TextOverflow.Ellipsis)
     after()
   }
 }
@@ -226,12 +226,12 @@ private fun UsageReports(r: ReportsState) {
 /** A label and its hint beside a switch (style.css .row-line). */
 @Composable
 fun SwitchLine(label: @Composable () -> Unit, hint: String, on: Boolean, name: String, onClick: () -> Unit) {
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-      label()
-      Hint(hint)
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Box(Modifier.weight(1f)) { label() }
+      Switch(on, name, onClick = onClick)
     }
-    Switch(on, name, onClick = onClick)
+    if (hint.isNotEmpty()) Hint(hint)
   }
 }
 
@@ -321,33 +321,32 @@ private fun CopyMini(text: String, label: String) {
   }
 }
 
-/** The address to set on the other device (style.css .addr): in mono, mint on a mint glow, with its copy. */
+/** The address to set on the other device (style.css .addr): in monospace, with its copy action. */
 @Composable
 private fun Addr(addr: String, label: String) {
-  val shape = RoundedCornerShape(14.dp)
+  val p = LocalPalette.current
   Row(
-    Modifier.fillMaxWidth().background(linear(135f, Color(0x1A2EF2B0), Color(0x0F45B6FF)), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x3D2EF2B0))
+    Modifier.fillMaxWidth().fieldsetSurface(p)
       .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    CssText(addr, Modifier.weight(1f), style = baseText().css(14f, 600, Color(0xFFB8FFE6)).copy(fontFamily = Mono, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr))
+    CssText(addr, Modifier.weight(1f), style = baseText().css(14f, 600, p.ink).copy(fontFamily = Mono, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr))
     CopyMini(addr, label)
   }
 }
 
-/** A command to paste (style.css .cmd): in mono, on black, with its copy. */
+/** A command to paste (style.css .cmd): in monospace, with its copy action. */
 @Composable
 private fun Cmd(cmd: String) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(12.dp)
   Row(
-    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.3f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
+    Modifier.fillMaxWidth().fieldsetSurface(p, p.subtle)
       .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    CssText(cmd, Modifier.weight(1f), style = baseText().css(12.5f, 400, p.ink2).copy(fontFamily = Mono), maxLines = 1)
+    CssText(cmd, Modifier.weight(1f), style = baseText().css(12.5f, 400, p.ink2).copy(fontFamily = Mono, textDirection = androidx.compose.ui.text.style.TextDirection.Ltr), maxLines = 3, overflow = TextOverflow.Ellipsis)
     // the copy button's title, as the window's .addr template says it
     val w = LocalWords.current
     val copy = findEl(w.t("""<div class="addr"><span class="mono">{}</span><button class="mini" data-copy="{}" title="Copy">{}</button></div>""", "", "", "")) { it.has("mini") }?.get("title").orEmpty()
@@ -581,7 +580,7 @@ private fun Channel() {
   val w = LocalWords.current
   val p = LocalPalette.current
   Card(
-    { Image(painterResource(R.drawable.ic_telegram_logo), null, Modifier.size(40.dp).boxShadow(CircleShape, 10.dp, 24.dp, (-12).dp, TG)) },
+    { Image(painterResource(R.drawable.ic_telegram_logo), null, Modifier.size(28.dp)) },
     "Telegram",
     { Line("Fox Knocks", baseText().css(15f, 680)) },
     { Line(w.t("Foxhole's news and new versions"), baseText().css(12f, 400, p.ink3)) },

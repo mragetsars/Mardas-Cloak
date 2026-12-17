@@ -1,23 +1,21 @@
 package io.github.diercohen.foxhole.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -128,9 +126,8 @@ fun ColumnScope.Shield(s: State, nav: Nav) {
 @Composable
 private fun Info(text: String) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(16.dp)
   Row(
-    Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.035f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
+    Modifier.fillMaxWidth().fieldsetSurface(p)
       .padding(horizontal = 14.dp, vertical = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
@@ -143,8 +140,7 @@ private fun Info(text: String) {
 @Composable
 private fun Rows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(18.dp)
-  Column(modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.025f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line), content = content)
+  Column(modifier.fillMaxWidth().fieldsetSurface(p), content = content)
 }
 
 /**
@@ -165,8 +161,7 @@ private fun ListRow(
 ) {
   val p = LocalPalette.current
   val w = LocalWords.current
-  val ink by animateColorAsState(if (on) p.mint else p.ink3, tween(300), label = "dot")
-  val back by animateColorAsState(if (on) p.mint.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.06f), tween(300), label = "dot back")
+  val ink = if (on) p.mint else p.ink3
   Row(
     Modifier.fillMaxWidth()
       .then(if (line) Modifier.drawBehind { drawLine(p.line, Offset(0f, 0.5.dp.toPx()), Offset(size.width, 0.5.dp.toPx()), 1.dp.toPx()) } else Modifier)
@@ -174,7 +169,7 @@ private fun ListRow(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(14.dp),
   ) {
-    Box(Modifier.size(36.dp).background(back, CircleShape), contentAlignment = Alignment.Center) { Ico(icon, tint = ink) }
+    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { Ico(icon, tint = ink) }
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       CssText(name, style = baseText().css(13.5f, 650, p.ink))
       CssText(status, style = baseText().css(12f, 400, tone ?: p.ink3))
@@ -188,12 +183,12 @@ private fun ListRow(
 @Composable
 internal fun InlineLink(text: String, onClick: () -> Unit) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(999.dp)
+  val shape = RoundedCornerShape(6.dp)
   CssText(
     text,
-    Modifier.tap(999.dp, pressed = 0.97f, onClick = onClick)
-      .background(Color.White.copy(alpha = 0.06f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
-      .padding(horizontal = 9.dp, vertical = 1.dp),
+    Modifier.tap(6.dp, onClick = onClick)
+      .background(p.subtle, shape).border(1.dp, p.line, shape)
+      .padding(horizontal = 9.dp, vertical = 6.dp),
     style = baseText().css(12f, 650, p.ink2),
     maxLines = 1,
   )
@@ -227,10 +222,12 @@ private fun ColumnScope.Custom(s: State, nav: Nav, draft: ShieldDraft) {
   // older ones leave out the gap): the form, the rules right under it, then the fine print
   Column {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextBox(draft.typed, { draft.typed = it }, "ads.example.com", Modifier.weight(1f), latin = true, ime = ImeAction.Done, onAction = { add("block") })
-        Btn(w.t("Allow"), label = w.t("Let it through, whatever list has it")) { add("allow") }
-        Btn(w.t("Block"), Modifier.focusRequester(nav.shieldAdd), icon = R.drawable.ic_plus, primary = true) { add("block") }
+      FieldActions({ modifier ->
+        TextBox(draft.typed, { draft.typed = it }, "ads.example.com", modifier, height = 44.dp, latin = true, ime = ImeAction.Done, onAction = { add("block") })
+      }) { paired ->
+        val size = if (paired) Modifier.weight(1f) else Modifier
+        Btn(w.t("Allow"), size, label = w.t("Let it through, whatever list has it"), wrap = true) { add("allow") }
+        Btn(w.t("Block"), size.focusRequester(nav.shieldAdd), icon = R.drawable.ic_plus, primary = true, wrap = true) { add("block") }
       }
       NoteLine(s.shieldNote)
     }
@@ -243,7 +240,7 @@ private fun ColumnScope.Custom(s: State, nav: Nav, draft: ShieldDraft) {
       RuleRow(mod, way = {
         Via(
           if (block) w.t("Block") else w.t("Allow"), !block, { Client.fire("toggleBlockRule", r.match) },
-          ink = if (block) Color(0xFFFF9AAA) else null, tone = if (block) p.rose else null,
+          tone = if (block) p.rose else null,
         )
       }) { RuleSite(r.match) }
     }
@@ -355,42 +352,28 @@ private fun StoppedRow(r: Stopped, fresh: Boolean, leaving: Boolean, focus: Focu
   val w = LocalWords.current
   val by = blockedBy(r.by)
   val ago = ago(r.at, w) ?: w.t("just now")
-  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-    val shape = RoundedCornerShape(14.dp)
-    val pop = remember { Animatable(if (fresh) 0f else 1f) }
-    LaunchedEffect(Unit) { if (fresh) pop.keptTo(1f, tween(700, easing = Spring)) }
-    val out by keptFloatAsState(if (leaving) 1f else 0f, tween(350, easing = Out))
-    Row(
-      Modifier.fillMaxWidth()
-        .graphicsLayer {
-          val v = pop.value
-          val m = moved(v)
-          val o = if (Motion.still) 0f else out
-          alpha = v.coerceIn(0f, 1f) * (1f - out)
-          translationY = (1f - m) * -8.dp.toPx()
-          translationX = o * 30.dp.toPx()
-          val k = (0.96f + 0.04f * m) * (1f - 0.04f * o)
-          scaleX = k
-          scaleY = k
-        }
-        .background(Color.White.copy(alpha = 0.035f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
-        .absolutePadding(left = 14.dp, right = 8.dp, top = 8.dp, bottom = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        CssText(
-          r.site,
-          style = baseText().css(13f).copy(fontFamily = Mono, textDirection = TextDirection.Ltr, textAlign = TextAlign.Left),
-          maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
-        // what and when in the screen's language, read its own way
-        CssText("$by · $ago", style = baseText().css(11.5f, 400, p.ink3).copy(textDirection = TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
-      }
-      Btn(
-        w.t("Let through"), Modifier.focusRequester(focus), label = w.t("Add an Allow rule for it: new connections go past Shield"),
-        height = 30.dp, padX = 12.dp, size = 12.5f, radius = 10.dp, onClick = onLet,
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val pop = remember { Animatable(if (fresh) 0f else 1f) }
+  LaunchedEffect(Unit) { if (fresh) pop.keptTo(1f, tween(160)) }
+  val out by keptFloatAsState(if (leaving) 1f else 0f, tween(160))
+  Row(
+    Modifier.fillMaxWidth().graphicsLayer { alpha = pop.value * (1f - out) }
+      .fieldsetSurface(p).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      CssText(
+        r.site,
+        style = baseText().css(13f).copy(fontFamily = Mono, textDirection = TextDirection.Ltr, textAlign = if (rtl) TextAlign.Right else TextAlign.Left),
+        maxLines = 2, overflow = TextOverflow.Ellipsis,
       )
+      CssText("$by · $ago", style = baseText().css(11.5f, 400, p.ink3), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
+    Btn(
+      w.t("Let through"), Modifier.widthIn(max = 132.dp).focusRequester(focus),
+      label = w.t("Add an Allow rule for it: new connections go past Shield"),
+      padX = 8.dp, size = 12f, wrap = true, onClick = onLet,
+    )
   }
 }

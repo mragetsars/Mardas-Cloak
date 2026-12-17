@@ -229,6 +229,12 @@ fun FlagInline(code: String, size: Dp) {
   Image(painterResource(res), null, Modifier.size(width, size).clip(shape), contentScale = ContentScale.Fit)
 }
 
+/** The neutral bordered surface shared by groups of related controls. */
+fun Modifier.fieldsetSurface(p: Palette, color: Color = p.surface): Modifier {
+  val shape = RoundedCornerShape(8.dp)
+  return background(color, shape).border(1.dp, p.line, shape)
+}
+
 /** The title bar's square button (style.css .icon-btn; a phone's a little smaller): an icon, its label read out. */
 @Composable
 fun IconBtn(
@@ -414,12 +420,11 @@ fun lerpWhite(c: Color, p: Float) = androidx.compose.ui.graphics.lerp(Color.Whit
 @Composable
 fun Mini(res: Int, label: String, done: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(8.dp)
   Box(
-    modifier.size(32.dp).tap(10.dp, label = label, onClick = onClick)
-      .then(if (done) Modifier.boxShadow(shape, 0.dp, 16.dp, (-4).dp, p.mint) else Modifier)
-      .background(Color.White.copy(alpha = 0.05f), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, if (done) p.mint.copy(alpha = 0.4f) else p.line),
+    modifier.size(40.dp).tap(8.dp, label = label, onClick = onClick)
+      .background(if (done) p.mint.copy(alpha = 0.12f) else p.surface, shape)
+      .border(1.dp, if (done) p.mint.copy(alpha = 0.45f) else p.line, shape),
     contentAlignment = Alignment.Center,
   ) { Ico(if (done) R.drawable.ic_check else res, size = 16.dp, tint = if (done) p.mint else p.ink2) }
 }

@@ -240,6 +240,30 @@ app.whenReady().then(async () => {
     return [first, document.activeElement === search, search.value,
       [...group.querySelectorAll("button")].filter((b) => b.tabIndex === 0).length];
   })()`), ["NL", true, "", 1]);
+  const sortLayout = await read(`(() => {
+    const group = document.getElementById("loc-sort");
+    const direction = group.style.direction;
+    const width = group.style.width;
+    try {
+      return ["ltr", "rtl"].flatMap(dir => [274, 392, 480].map(px => {
+        group.style.direction = dir;
+        group.style.width = px + "px";
+        const box = group.getBoundingClientRect();
+        const tabs = [...group.querySelectorAll("button")].map(b => b.getBoundingClientRect());
+        const centers = tabs.map(r => (r.left + r.right) / 2);
+        const middle = Math.abs(centers[1] - (box.left + box.right) / 2);
+        const balance = Math.abs(centers[0] + centers[2] - 2 * centers[1]);
+        const indicator = getComputedStyle(group.querySelector('[aria-checked="true"]'), "::after");
+        return middle < 1 && balance < 1 && (dir === "ltr" ? centers[0] < centers[1] : centers[0] > centers[1])
+          && Math.abs(centers[0] - centers[1]) >= 56 && Math.abs(centers[0] - centers[1]) <= 116
+          && parseFloat(indicator.width) < tabs[0].width;
+      }));
+    } finally {
+      group.style.direction = direction;
+      group.style.width = width;
+    }
+  })()`);
+  assert.deepEqual(sortLayout, Array(6).fill(true), "sort tabs form a compact, centered grid in both directions");
   console.log("Live list, keyboard search and busy controls OK");
   if (win32) {
     panel.rest();

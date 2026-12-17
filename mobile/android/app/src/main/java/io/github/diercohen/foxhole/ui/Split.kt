@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,10 +23,14 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -119,9 +122,12 @@ fun Group(line: Boolean = true, gap: Dp = 10.dp, bottom: Dp = 16.dp, content: @C
 @Composable
 fun Label(text: String, count: String = "") {
   val p = LocalPalette.current
-  Row(verticalAlignment = Alignment.CenterVertically) {
-    CssText(text, style = baseText().css(14f, 680), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    if (count.isNotEmpty()) CssText(count, Modifier.padding(start = 10.dp), style = baseText().css(12f, 600, p.ink3), maxLines = 1)
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    CssText(
+      text, Modifier.weight(1f, fill = false).semantics { heading() },
+      style = baseText().css(14f, 650, p.ink), maxLines = 2, overflow = TextOverflow.Ellipsis,
+    )
+    if (count.isNotEmpty()) CssText(count, style = baseText().css(12f, 550, p.ink3), maxLines = 1)
   }
 }
 
@@ -169,23 +175,19 @@ fun ColumnScope.Split(s: State, nav: Nav) {
   SheetBody {
     // ── everything else, and smart
     Group {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Label(w.t("Everything else"))
-          val them = if (apps) w.t("Sites and apps") else w.t("Sites")
-          val hint = (if (sp.default == "vpn") w.t("{} not listed use the <b>VPN</b>: list the ones to bypass it.", them)
-          else w.t("{} not listed go <b>direct</b>: list the ones that need the VPN.", them)) +
-            (if (sp.defaultHits > 0) w.t(" · {} matched", sp.defaultHits) else "")
-          Hint(hint)
-        }
-        val direct = sp.default != "vpn"
-        Seg(
-          listOf(null to "VPN", null to w.t("Direct")), if (direct) 1 else 0, { Client.fire("setSplitDefault", if (it == 0) "vpn" else "direct") },
-          padX = 16.dp, padY = 7.dp, size = 12.5f,
-        )
-      }
-      // smart (smart.ts) only decides with everything else through the VPN
-      if (sp.default == "vpn") Smart(s, Modifier.padding(top = 14.dp))
+      Label(w.t("Everything else"))
+      val them = if (apps) w.t("Sites and apps") else w.t("Sites")
+      val hint = (if (sp.default == "vpn") w.t("{} not listed use the <b>VPN</b>: list the ones to bypass it.", them)
+      else w.t("{} not listed go <b>direct</b>: list the ones that need the VPN.", them)) +
+        (if (sp.defaultHits > 0) w.t(" · {} matched", sp.defaultHits) else "")
+      Hint(hint)
+      Seg(
+        listOf(null to "VPN", null to w.t("Direct")),
+        if (sp.default == "vpn") 0 else 1,
+        { Client.fire("setSplitDefault", if (it == 0) "vpn" else "direct") },
+        Modifier.widthIn(max = 360.dp).fillMaxWidth(), fill = true,
+      )
+      if (sp.default == "vpn") Smart(s, Modifier.padding(top = 8.dp))
     }
     // ── adding a site or app
     Group { Add(s, nav, draft) }
@@ -205,45 +207,19 @@ fun ColumnScope.Split(s: State, nav: Nav) {
 /** Smart's countries, as the core names them: none, Iran's sites direct, Russia's (controller.js setSmart). */
 private val COUNTRIES = listOf(null, "ir", "ru")
 
-/**
- * A country's sites direct, picked of none, Iran's and Russia's, its flag leading; and saving data, with Iran's
- * (index.html #split-smart; style.css .smart).
- */
+/** Local routing and push delivery controls use the same fieldset as the rest of the sheet. */
 @Composable
 private fun Smart(s: State, modifier: Modifier) {
   val p = LocalPalette.current
   val w = LocalWords.current
   val sp = s.split
-  val shape = RoundedCornerShape(18.dp)
-  val dot = Modifier.size(36.dp).background(p.amber.copy(alpha = 0.12f), CircleShape)
-  Column(
-    modifier.fillMaxWidth().boxShadow(shape, 16.dp, 40.dp, (-26).dp, p.amber)
-      .background(linear(135f, p.amber.copy(alpha = 0.1f), Color(0xFFFF7A1A).copy(alpha = 0.06f)), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, p.amber.copy(alpha = 0.2f))
-      .padding(horizontal = 16.dp, vertical = 14.dp),
-    verticalArrangement = Arrangement.spacedBy(14.dp),
-  ) {
-    val matched = if (sp.smart != null && sp.smartHits > 0) w.t(" · {} matched", sp.smartHits) else ""
-    // the picker under its words, 10 dp below them as the window's (style.css .smart .seg)
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+  val matched = if (sp.smart != null && sp.smartHits > 0) w.t(" · {} matched", sp.smartHits) else ""
+  Column(modifier.fillMaxWidth().fieldsetSurface(p)) {
+    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
       SmartRow(
         {
-          // the country's flag, or a globe for none, popping in as it changes (style.css .smart .lead)
-          val pop = remember(sp.smart) { Animatable(0f) }
-          LaunchedEffect(sp.smart) { pop.keptTo(1f, tween(500, easing = Spring)) } // with Reduce Motion, a fade in place
-          Box(
-            Modifier.graphicsLayer {
-              alpha = pop.value.coerceIn(0f, 1f)
-              translationY = (1f - moved(pop.value)) * -8.dp.toPx()
-              val k = 0.96f + 0.04f * moved(pop.value)
-              scaleX = k
-              scaleY = k
-            },
-          ) {
-            val c = sp.smart
-            if (c != null) Flag(c.uppercase(), 36.dp)
-            else Box(dot, contentAlignment = Alignment.Center) { Ico(R.drawable.ic_globe, tint = p.amber) }
-          }
+          val country = sp.smart
+          if (country != null) Flag(country.uppercase(), 24.dp) else Ico(R.drawable.ic_globe, tint = p.ink3)
         },
         w.t("Your country's sites direct"),
         when (sp.smart) {
@@ -251,62 +227,54 @@ private fun Smart(s: State, modifier: Modifier) {
           "ru" -> w.t("Russia's banks, Gosuslugi and other sites skip the VPN: many turn foreign IPs away.{}", matched)
           else -> w.t("Pick your country: its banks, shops and other sites skip the VPN.")
         },
-        null,
       )
-      // the box's whole width, its options shared out alike; none's thumb a quiet grey, a country's the box's amber
-      val picked = COUNTRIES.indexOf(sp.smart).coerceAtLeast(0)
       Seg(
-        listOf(null to w.t("Off"), null to w.t("Iran"), null to w.t("Russia")), picked, { Client.fire("setSmart", COUNTRIES[it]) },
-        Modifier.fillMaxWidth(),
-        padX = 16.dp, padY = 7.dp, size = 12.5f, fill = true,
+        listOf(null to w.t("Off"), null to w.t("Iran"), null to w.t("Russia")),
+        COUNTRIES.indexOf(sp.smart).coerceAtLeast(0),
+        { Client.fire("setSmart", COUNTRIES[it]) },
+        Modifier.fillMaxWidth(), padX = 8.dp, fill = true,
       )
     }
-    if (sp.smart == "ir") {
+    if (sp.smart == "ir" || sp.smart == "ru") {
+      Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+      val iran = sp.smart == "ir"
       SmartRow(
-        { Box(dot, contentAlignment = Alignment.Center) { Ico(R.drawable.ic_spark, tint = p.amber) } },
+        { Ico(R.drawable.ic_spark, tint = p.ink3) },
         w.t("Save data"),
-        w.t("Other sites go direct too where they open; blocked ones use the VPN. Your internet provider sees which sites you visit."),
-        null, sp.probe,
+        if (iran) w.t("Other sites go direct too where they open; blocked ones use the VPN. Your internet provider sees which sites you visit.")
+        else w.t("Iran only: Russia slows sites down more than it blocks them, and a direct try can't catch that."),
+        Modifier.padding(14.dp), checked = if (iran) sp.probe else null,
       ) { Client.fire("setSmart", "ir", !sp.probe) }
-    } else if (sp.smart == "ru") {
-      // with Russia's, greyed and without its switch, saying why: Russia slows sites down, which a try can't see (smart.ts)
-      SmartRow(
-        {
-          Box(Modifier.size(36.dp).background(Color.White.copy(alpha = 0.06f), CircleShape), contentAlignment = Alignment.Center) {
-            Ico(R.drawable.ic_spark, tint = p.ink3)
-          }
-        },
-        w.t("Save data"),
-        w.t("Iran only: Russia slows sites down more than it blocks them, and a direct try can't catch that."),
-        null,
-        off = true,
-      )
     }
-    // A phone's own (the window has none): its notifications around the VPN (the core's split.push, proxy.ts
-    // pushAround). The VPN's servers close their quiet connection every 4.5 minutes, and a phone asleep is slow to
-    // make it again; with everything direct already, there's nothing to pick.
-    if (!LocalTv.current && sp.default == "vpn") {
+    if (!LocalTv.current) {
+      Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
       SmartRow(
-        { Box(dot, contentAlignment = Alignment.Center) { Ico(R.drawable.ic_phone, tint = p.amber) } },
+        { Ico(R.drawable.ic_phone, tint = p.ink3) },
         w.t("Notifications around the VPN"),
-        w.t("Android's notifications skip the VPN where they can: through it their connection is closed every few minutes, and they come late while the phone sleeps. Google sees your real IP."),
-        null, sp.push,
+        w.t("Google push notifications can bypass the VPN to arrive on time. Google can see your real IP."),
+        Modifier.padding(14.dp), checked = sp.push,
       ) { Client.fire("setPush", !sp.push) }
     }
   }
 }
 
-/** A row of the smart box: its lead, its words (`off`: its title greyed), and (`on`) its switch. */
 @Composable
-private fun SmartRow(lead: @Composable () -> Unit, title: String, hint: String, tone: Color?, on: Boolean? = null, off: Boolean = false, onClick: () -> Unit = {}) {
+private fun SmartRow(
+  lead: @Composable () -> Unit,
+  title: String,
+  hint: String,
+  modifier: Modifier = Modifier,
+  checked: Boolean? = null,
+  onClick: () -> Unit = {},
+) {
   val p = LocalPalette.current
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-    lead()
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      CssText(title, style = baseText().css(13.5f, 700, if (off) p.ink2 else p.ink))
-      CssText(hint, style = baseText().css(12.5f, 400, tone ?: p.ink3))
+  Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { lead() }
+      CssText(title, Modifier.weight(1f), style = baseText().css(14f, 650, p.ink))
+      if (checked != null) Switch(checked, title, onClick = onClick)
     }
-    if (on != null) Switch(on, title, onClick = onClick)
+    Hint(hint)
   }
 }
 
@@ -314,17 +282,19 @@ private fun SmartRow(lead: @Composable () -> Unit, title: String, hint: String, 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.Add(s: State, nav: Nav, draft: SplitDraft) {
-  val p = LocalPalette.current
   val w = LocalWords.current
   val sp = s.split
   val apps = sp.apps != null
-  val narrow = LocalScreen.current.w <= 520.dp
   val keyboard = LocalSoftwareKeyboardController.current
   Label(if (apps) w.t("Add a site or app") else w.t("Add a site"))
-  fun add() = Client.scope.launchCatching {
-    if (Client.act("addRule", draft.typed) == true) {
-      draft.typed = ""
-      draft.check = null
+  fun add() {
+    val typed = draft.typed
+    Client.scope.launchCatching {
+      if (Client.act("addRule", typed) == true && draft.typed == typed) {
+        draft.typed = ""
+        draft.checks++
+        draft.check = null
+      }
     }
   }
   fun check() {
@@ -337,23 +307,28 @@ private fun ColumnScope.Add(s: State, nav: Nav, draft: SplitDraft) {
       draft.check = if (c == null) null else Check(text, c) // not a site: the note says so
     }
   }
-  Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+  val example = if (apps) w.t("bbc.co.uk, *.ir, 1.2.3.4 or an app: Telegram") else w.t("bbc.co.uk, *.ir, 1.2.3.4 or 10.0.0.0/8")
+  val field: @Composable (Modifier) -> Unit = { modifier ->
     TextBox(
       draft.typed,
       {
         draft.typed = it
-        draft.check = null // its check was of what was typed before
+        draft.checks++
+        draft.check = null
       },
-      if (apps) w.t("bbc.co.uk, *.ir, 1.2.3.4 or an app: Telegram") else w.t("bbc.co.uk, *.ir, 1.2.3.4 or 10.0.0.0/8"),
-      Modifier.weight(1f), latin = true, ime = ImeAction.Done, onAction = { add() },
+      if (apps) w.t("Site or app name") else w.t("Site or address"),
+      modifier, height = 44.dp, latin = true, ime = ImeAction.Done, onAction = { add() },
     )
-    // a narrow screen's Check: its icon alone (style.css @media max-width 520px)
-    Btn(if (narrow) "" else w.t("Check"), icon = R.drawable.ic_search, label = w.t("Check"), padX = if (narrow) 12.dp else 17.dp) {
+  }
+  FieldActions(field) { paired ->
+    val size = if (paired) Modifier.weight(1f) else Modifier
+    Btn(w.t("Check"), size, icon = R.drawable.ic_search, wrap = true) {
       keyboard?.hide()
       check()
     }
-    Btn(w.t("Add"), Modifier.focusRequester(nav.splitFirst), icon = R.drawable.ic_plus, primary = true) { add() }
+    Btn(w.t("Add"), size.focusRequester(nav.splitFirst), icon = R.drawable.ic_plus, primary = true, wrap = true) { add() }
   }
+  if (draft.typed.isBlank()) Hint(example)
   draft.check?.let { CheckBox(it, s, draft) }
   val newHint = w.t(
     "A new {} goes <b>{}</b>: the other way from the rest.",
@@ -401,17 +376,17 @@ private fun kLabel(html: String) = plain(Regex("""<span class="k">(.*?)</span>""
 @Composable
 fun ChipBtn(text: String, icon: ImageBitmap? = null, more: Boolean = false, onClick: () -> Unit) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(999.dp)
+  val shape = RoundedCornerShape(6.dp)
   Row(
-    Modifier.height(28.dp).tap(999.dp, pressed = 0.97f, label = text, onClick = onClick)
-      .background(Color.White.copy(alpha = if (more) 0.09f else 0.05f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
-      .padding(start = if (icon != null) 6.dp else 11.dp, end = 11.dp),
+    Modifier.heightIn(min = 40.dp).tap(6.dp, label = text, onClick = onClick)
+      .background(if (more) p.subtle else p.surface, shape).border(1.dp, p.line, shape)
+      .padding(horizontal = 10.dp, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     if (icon != null) AppIcon(icon, 18.dp)
-    if (more) Ico(R.drawable.ic_apps, size = 15.dp, tint = p.ink)
-    CssText(text, style = baseText().css(12f, 600, if (more) p.ink else p.ink2, lineHeight = 1.2f), maxLines = 1)
+    if (more) Ico(R.drawable.ic_apps, size = 15.dp, tint = p.ink2)
+    CssText(text, style = baseText().css(12f, 550, if (more) p.ink else p.ink2, lineHeight = 1.3f), maxLines = 2, overflow = TextOverflow.Ellipsis)
   }
 }
 
@@ -433,28 +408,17 @@ private fun CheckBox(c: Check, s: State, draft: SplitDraft) {
   val r = c.result
   val verdict = r?.optString("verdict").orEmpty()
   val tone = toneColor(verdict) ?: p.ink2
-  val shape = RoundedCornerShape(18.dp)
-  val pop = remember(c) { Animatable(0f) }
-  LaunchedEffect(c) { pop.keptTo(1f, tween(600, easing = Spring)) } // with Reduce Motion, a fade in place
   val sub = baseText().css(12.5f, 400, p.ink3)
   val mono = baseText().css(12f, 500, p.ink2).copy(fontFamily = Mono, textDirection = TextDirection.Ltr)
-  val box = Modifier.fillMaxWidth()
-    .graphicsLayer {
-      alpha = pop.value.coerceIn(0f, 1f)
-      translationY = (1f - moved(pop.value)) * -8.dp.toPx()
-      val k = 0.96f + 0.04f * moved(pop.value)
-      scaleX = k
-      scaleY = k
-    }
-    .background(mix(tone, 0.07f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, mix(tone, 0.22f))
-    .padding(horizontal = 16.dp, vertical = 14.dp)
+  val box = Modifier.fillMaxWidth().fieldsetSurface(p).semantics { liveRegion = LiveRegionMode.Polite }
+    .padding(horizontal = 14.dp, vertical = 12.dp)
   if (r == null) {
     // checking: the window's template, its site and how
     val how = if (s.active != null) w.t("Directly and through the VPN") else w.t("Directly")
     val html = w.t("<span class=\"spin\"></span><div><b>Checking {}</b><span>{}: a few seconds.</span></div>", esc(c.text.ifEmpty { "…" }), how)
     val div = parseHtml(html).filterIsInstance<El>().firstOrNull { it.tag == "div" }
     Row(box, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-      Spinner(16.dp, Color.White, Color.White.copy(alpha = 0.25f))
+      Spinner(16.dp, p.ink2, p.line2)
       Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         for (e in div?.elements.orEmpty()) {
           if (e.tag == "b") CssText(plain(e.inner), style = baseText().css(14f, 700, tone))
@@ -476,9 +440,7 @@ private fun CheckBox(c: Check, s: State, draft: SplitDraft) {
   )
   val ways = Regex("""<span class="ways">(.*?)</span>""", RegexOption.DOT_MATCHES_ALL).find(template)?.groupValues?.get(1)?.let(::plain).orEmpty()
   val dot = @Composable {
-    Box(Modifier.size(36.dp).background(mix(tone, 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-      Ico(verdictIcon(verdict), tint = tone)
-    }
+    Ico(verdictIcon(verdict), size = 20.dp, tint = tone)
   }
   val words = @Composable { m: Modifier ->
     Column(m, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -506,7 +468,7 @@ private fun CheckBox(c: Check, s: State, draft: SplitDraft) {
   }
   val button = @Composable { m: Modifier ->
     if (offer != null) {
-      Btn(if (offer == "vpn") w.t("Use the VPN") else w.t("Send direct"), m, height = 34.dp, padX = 14.dp, size = 12.5f) {
+      Btn(if (offer == "vpn") w.t("Use the VPN") else w.t("Send direct"), m, height = 44.dp, padX = 12.dp, size = 12.5f, wrap = true) {
         Client.scope.launchCatching {
           if (Client.act("addRule", site, offer) == true) {
             draft.check = c.copy(result = JSONObject(r.toString()).put("now", offer).put("offer", JSONObject.NULL))
@@ -522,7 +484,7 @@ private fun CheckBox(c: Check, s: State, draft: SplitDraft) {
         dot()
         words(Modifier.weight(1f))
       }
-      if (offer != null) button(Modifier.padding(start = 50.dp, top = 14.dp))
+      if (offer != null) button(Modifier.padding(top = 12.dp).align(Alignment.End))
     }
   } else {
     Row(box, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -537,7 +499,7 @@ private fun CheckBox(c: Check, s: State, draft: SplitDraft) {
 @Composable
 private fun ShieldSays(by: String, onLet: () -> Unit) {
   val w = LocalWords.current
-  val ink = Color(0xFFFF9AAA)
+  val ink = LocalPalette.current.rose
   val why = if (by == "rule") w.t("Shield blocks it: one of your own rules.") else w.t("Shield blocks it: it's on the {} list.", blockedBy(by))
   Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     Ico(R.drawable.ic_shield, Modifier.padding(top = 1.dp), size = 15.dp, tint = ink)
@@ -561,19 +523,20 @@ private fun Rules(s: State, nav: Nav, what: String) {
   )
   RuleList(sp.rules, { it.match }, empty, nav.splitFirst, "removeRule") { r, mod ->
     RuleRow(mod, way = { Via(if (r.via == "vpn") "VPN" else w.t("Direct"), r.via == "vpn", { Client.fire("toggleRule", r.match) }) }) {
-      if (r.app != null) {
-        Row(
-          Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          val icon = icons[r.match.removePrefix("app:")]
-          if (icon != null) AppIcon(icon, 18.dp)
-          else Ico(R.drawable.ic_apps, size = 18.dp, tint = p.ink3)
-          CssText(r.app, style = baseText().css(13f, 600), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-      } else RuleSite(r.match)
-      // "12 مورد": its number first, read right to left ([dir="rtl"] .rule .hits)
-      if (r.hits > 0) CssText(w.t("{} matched", r.hits), style = baseText().css(11.5f, 400, p.ink3).copy(textDirection = TextDirection.Content), maxLines = 1)
+      Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (r.app != null) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            val icon = icons[r.match.removePrefix("app:")]
+            if (icon != null) AppIcon(icon, 18.dp)
+            else Ico(R.drawable.ic_apps, size = 18.dp, tint = p.ink3)
+            CssText(r.app, Modifier.weight(1f), style = baseText().css(13f, 600), maxLines = 2, overflow = TextOverflow.Ellipsis)
+          }
+        } else RuleAddress(r.match, Modifier.fillMaxWidth())
+        if (r.hits > 0) CssText(w.t("{} matched", r.hits), style = baseText().css(11.5f, 400, p.ink3), maxLines = 2)
+      }
     }
   }
 }
@@ -588,7 +551,7 @@ class RuleMod(val fresh: Boolean, val leaving: Boolean, val removeFocus: FocusRe
  */
 @Composable
 fun <T> RuleList(rules: List<T>, match: (T) -> String, empty: String, fallback: FocusRequester, remove: String, row: @Composable (T, RuleMod) -> Unit) {
-  // the rules last drawn: a new one pops in (the first drawing, none)
+  // A new rule fades in after the first drawing.
   val known = remember { mutableStateOf<Set<String>?>(null) }
   val before = known.value
   LaunchedEffect(rules) { known.value = rules.map(match).toSet() }
@@ -624,46 +587,32 @@ fun <T> RuleList(rules: List<T>, match: (T) -> String, empty: String, fallback: 
   }
 }
 
-/** A rule's site (style.css .rule .m): left to right, at the row's left. */
+/** Isolates Latin addresses while the row follows the interface's direction. */
 @Composable
-fun RowScope.RuleSite(match: String) {
+fun RowScope.RuleSite(match: String) = RuleAddress(match, Modifier.weight(1f))
+
+@Composable
+private fun RuleAddress(match: String, modifier: Modifier) {
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   CssText(
-    match, Modifier.weight(1f),
-    style = baseText().css(13f).copy(fontFamily = Mono, textDirection = TextDirection.Ltr, textAlign = TextAlign.Left),
-    maxLines = 1, overflow = TextOverflow.Ellipsis,
+    match, modifier,
+    style = baseText().css(13f).copy(fontFamily = Mono, textDirection = TextDirection.Ltr, textAlign = if (rtl) TextAlign.Right else TextAlign.Left),
+    maxLines = 2, overflow = TextOverflow.Ellipsis,
   )
 }
 
-/**
- * A rule's row (style.css .rule): what it's for, then its way (a tap switches it), and Remove. Laid out as in English
- * in Persian too, as most sites' and apps' names are Latin ([dir="rtl"] .rule): Split tunneling's and Shield's.
- */
 @Composable
-fun RuleRow(mod: RuleMod, way: @Composable () -> Unit, what: @Composable RowScope.() -> Unit) = CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+fun RuleRow(mod: RuleMod, way: @Composable () -> Unit, what: @Composable RowScope.() -> Unit) {
   val p = LocalPalette.current
   val w = LocalWords.current
-  val shape = RoundedCornerShape(14.dp)
   val pop = remember { Animatable(if (mod.fresh) 0f else 1f) }
-  // with Reduce Motion, a fade where it is, in and out
-  LaunchedEffect(Unit) { if (mod.fresh) pop.keptTo(1f, tween(700, easing = Spring)) }
-  val out by keptFloatAsState(if (mod.leaving) 1f else 0f, tween(350, easing = Out))
+  LaunchedEffect(Unit) { if (mod.fresh) pop.keptTo(1f, tween(160)) }
+  val out by keptFloatAsState(if (mod.leaving) 1f else 0f, tween(160))
   Row(
-    Modifier.fillMaxWidth()
-      .graphicsLayer {
-        val v = pop.value
-        val m = moved(v)
-        val o = if (Motion.still) 0f else out // going: to the side, or with Reduce Motion only fading
-        alpha = v.coerceIn(0f, 1f) * (1f - out)
-        translationY = (1f - m) * -8.dp.toPx()
-        translationX = o * 30.dp.toPx()
-        val k = (0.96f + 0.04f * m) * (1f - 0.04f * o)
-        scaleX = k
-        scaleY = k
-      }
-      .background(Color.White.copy(alpha = 0.035f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
-      .absolutePadding(left = 14.dp, right = 8.dp, top = 8.dp, bottom = 8.dp), // style.css's 8px 8px 8px 14px: the left's, in Persian too
+    Modifier.fillMaxWidth().graphicsLayer { alpha = pop.value * (1f - out) }
+      .fieldsetSurface(p).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     what()
     way()
@@ -671,21 +620,19 @@ fun RuleRow(mod: RuleMod, way: @Composable () -> Unit, what: @Composable RowScop
   }
 }
 
-/** A rule's way (style.css .via): VPN in mint, Direct in amber; a tap switches it. */
+/** The current routing choice is also its edit control. */
 @Composable
-fun Via(text: String, vpn: Boolean, onClick: () -> Unit, ink: Color? = null, tone: Color? = null) {
+fun Via(text: String, vpn: Boolean, onClick: () -> Unit, tone: Color? = null) {
   val p = LocalPalette.current
-  val rtl = LocalType.current.rtl
-  val c = tone ?: if (vpn) p.mint else p.amber
-  val shape = RoundedCornerShape(999.dp)
+  val accent = tone ?: if (vpn) p.mint else p.amber
+  val shape = RoundedCornerShape(6.dp)
   CssText(
-    if (rtl) text else text.uppercase(),
-    Modifier.height(26.dp).tap(999.dp, pressed = 0.94f, label = text, onClick = onClick)
-      .boxShadow(shape, 0.dp, 16.dp, (-8).dp, c)
-      .background(c.copy(alpha = 0.12f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, c.copy(alpha = if (vpn) 0.3f else 0.32f))
-      .padding(horizontal = 12.dp).wrapContentHeight(Alignment.CenterVertically),
-    style = baseText().css(11f, 800, ink ?: if (vpn) MintText else Color(0xFFFFD27A), lineHeight = 1.2f, spacing = if (rtl) 0f else 0.08f),
-    maxLines = 1,
+    text,
+    Modifier.widthIn(max = 112.dp).heightIn(min = 40.dp).tap(6.dp, label = text, onClick = onClick)
+      .background(accent.copy(alpha = 0.08f), shape).border(1.dp, p.line, shape)
+      .padding(horizontal = 8.dp, vertical = 4.dp).wrapContentHeight(Alignment.CenterVertically),
+    style = baseText().css(12f, 600, accent, lineHeight = 1.3f).copy(textAlign = TextAlign.Center),
+    maxLines = 2, overflow = TextOverflow.Ellipsis,
   )
 }
 
@@ -694,9 +641,8 @@ fun Via(text: String, vpn: Boolean, onClick: () -> Unit, ink: Color? = null, ton
 fun Empty(html: String, modifier: Modifier = Modifier) {
   val p = LocalPalette.current
   val (head, rest) = Regex("<b>(.*?)</b>(.*?)</div>", RegexOption.DOT_MATCHES_ALL).find(html)?.destructured?.let { (a, b) -> a to b } ?: ("" to "")
-  val shape = RoundedCornerShape(16.dp)
   Column(
-    modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.025f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)
+    modifier.fillMaxWidth().fieldsetSurface(p)
       .padding(horizontal = 16.dp, vertical = 22.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
@@ -811,20 +757,20 @@ fun ColumnScope.Picker(s: State, nav: Nav) {
 private fun AppRow(a: App, icon: ImageBitmap?, q: String, way: String, modifier: Modifier, onClick: () -> Unit) {
   val p = LocalPalette.current
   val tv = LocalTv.current
-  val shape = RoundedCornerShape(14.dp)
+  val shape = RoundedCornerShape(8.dp)
   var focused by remember { mutableStateOf(false) }
   Row(
     modifier.fillMaxWidth().heightIn(min = 48.dp)
       .onFocusChanged { focused = it.hasFocus }
-      .tap(14.dp, label = a.name, onClick = onClick)
-      .then(if (focused && tv) Modifier.background(Color.White.copy(alpha = 0.08f), shape).insetShadow(shape, 0.dp, 0.dp, 2.dp, p.fox) else Modifier)
+      .tap(8.dp, label = a.name, onClick = onClick)
+      .background(if (focused && tv) p.subtle else p.surface, shape)
       .padding(horizontal = 12.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     if (icon != null) AppIcon(icon, 30.dp)
     else {
-      Box(Modifier.size(30.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+      Box(Modifier.size(30.dp).background(p.subtle, RoundedCornerShape(6.dp)), contentAlignment = Alignment.Center) {
         CssText(a.name.take(1).uppercase(), style = baseText().css(13f, 700, p.ink2, lineHeight = 1.2f))
       }
     }
@@ -836,8 +782,8 @@ private fun AppRow(a: App, icon: ImageBitmap?, q: String, way: String, modifier:
     }
     // a finger: where it goes always shows (no hover); a remote: on the one focused
     if (!tv || focused) {
-      val pill = RoundedCornerShape(999.dp)
-      CssText(way, Modifier.insetShadow(pill, 0.dp, 0.dp, 1.dp, p.line).padding(horizontal = 9.dp, vertical = 3.dp), style = baseText().css(11f, 700, p.ink3, lineHeight = 1.2f), maxLines = 1)
+      val pill = RoundedCornerShape(6.dp)
+      CssText(way, Modifier.background(p.subtle, pill).border(1.dp, p.line, pill).padding(horizontal = 9.dp, vertical = 3.dp), style = baseText().css(11f, 700, p.ink3, lineHeight = 1.2f), maxLines = 1)
     }
   }
 }

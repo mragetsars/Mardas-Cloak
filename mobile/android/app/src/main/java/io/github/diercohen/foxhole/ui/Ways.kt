@@ -40,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -85,9 +84,6 @@ fun bridgeKept(s: State) = s.settings.bridges.isNotEmpty()
 val BRIDGE_FILL: Brush = linear(135f, BridgeOrange.a, BridgeOrange.b)
 
 /** Fox Knocks Hub through the bridge, without an account: Relay's purple into Cloudflare's orange (style.css .signin-ways). */
-private val WAYS_FILL: Brush = linear(135f, Color(0xFF9B4DFF), Color(0xFFF38020))
-private val WAYS_GROUND: Brush = linear(135f, Stop(Color(0x299B4DFF)), Stop(Color(0x0F9B4DFF), 0.45f), Stop(Color(0x29F38020)))
-private val WAYS_EDGE = Color(0x33E0A8FF)
 
 /** A number as the window writes the Bridge's and Relay's (toLocaleString("en-US")): 100,000. */
 private fun n(x: Long): String = NumberFormat.getIntegerInstance(Locale.US).format(x)
@@ -281,7 +277,6 @@ private fun dayLeft(days: List<Day>): Left? {
 private fun WaySumRow(logo: Int, name: String, line: String, lit: Boolean, days: List<Day>, off: Boolean, cf: Boolean) {
   val w = LocalWords.current
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(16.dp)
   val left = dayLeft(days)
   val tone = when {
     left == null -> null
@@ -290,24 +285,23 @@ private fun WaySumRow(logo: Int, name: String, line: String, lit: Boolean, days:
     else -> null
   }
   Row(
-    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.22f), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, if (cf) Color(0x38F38020) else Color(0x24C996FF))
+    Modifier.fillMaxWidth().fieldsetSurface(p)
       .padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Logo(logo, 32.dp)
+    Logo(logo, 28.dp, 4.dp)
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-      CssText(name, style = baseText().css(13.5f, 700), maxLines = 1, overflow = TextOverflow.Ellipsis)
+      CssText(name, style = baseText().css(14f, 650), maxLines = 2, overflow = TextOverflow.Ellipsis)
       CssText(line, style = baseText().css(12f, 400, p.ink3))
+      Tier(if (lit) w.t("enabled") else w.t("disabled"), if (lit) TierKind.ON else TierKind.OFF)
       if (left != null) CssText(
         w.t("{} of {} left today", n(left.left), n(left.all)),
-        Modifier.padding(top = 1.dp).graphicsLayer { alpha = if (off) 0.45f else 1f },
+        Modifier.padding(top = 1.dp).graphicsLayer { alpha = if (off) 0.72f else 1f },
         style = baseText().css(11.5f, 400, tone ?: p.ink2).merge(TextStyle(fontFeatureSettings = "tnum")),
       )
     }
     if (left != null) Donut(left, cf, tone, off)
-    Tier(if (lit) w.t("enabled") else w.t("disabled"), if (lit) TierKind.ON else TierKind.OFF)
   }
 }
 
@@ -325,7 +319,7 @@ private fun Donut(left: Left, cf: Boolean, tone: Color?, off: Boolean) {
   val p = LocalPalette.current
   val label = LocalWords.current.t("{} of {} left today", n(left.left), n(left.all))
   Box(
-    Modifier.size(46.dp).graphicsLayer { alpha = if (off) 0.45f else 1f }.semantics(mergeDescendants = true) { contentDescription = label },
+    Modifier.size(38.dp).graphicsLayer { alpha = if (off) 0.72f else 1f }.semantics(mergeDescendants = true) { contentDescription = label },
     contentAlignment = Alignment.Center,
   ) {
     Canvas(Modifier.fillMaxSize()) {
@@ -333,14 +327,10 @@ private fun Donut(left: Left, cf: Boolean, tone: Color?, off: Boolean) {
       val sw = 3.6f * k
       val rad = 15f * k
       val spent = left.left == 0L
-      drawCircle(if (spent) Color(0x4DFF5A76) else Color.White.copy(alpha = 0.08f), rad, style = Stroke(sw))
+      drawCircle(if (spent) p.rose.copy(alpha = 0.20f) else p.line2, rad, style = Stroke(sw))
       if (!spent) {
-        val brush: Brush = when {
-          tone == p.amber -> SolidColor(p.amber)
-          cf -> linear(135f, Color(0xFFF38020), Color(0xFFFAAE40))
-          else -> linear(135f, Color(0xFFB76BFF), Color(0xFFFF6BD6))
-        }
-        drawArc(brush, -90f, 360f * left.part, false, Offset(center.x - rad, center.y - rad), Size(2 * rad, 2 * rad), style = Stroke(sw, cap = StrokeCap.Round))
+        val color = tone ?: if (cf) p.amber else p.violet
+        drawArc(color, -90f, 360f * left.part, false, Offset(center.x - rad, center.y - rad), Size(2 * rad, 2 * rad), style = Stroke(sw, cap = StrokeCap.Round))
       }
     }
     CssText(
@@ -366,18 +356,12 @@ fun ColumnScope.WaysDialog(s: State, nav: Nav, first: FocusRequester) {
   val p = LocalPalette.current
   val tv = LocalTv.current
   val bridge = nav.ways.kind != "relay"
-  val c1 = if (bridge) BridgeOrange.a else RelayColors.a
-  val c2 = if (bridge) BridgeOrange.b else RelayColors.b
+  val tint = if (bridge) p.amber else p.violet
   // its head (#ways-modal header): its badge in the way's colors, its logo on white in it; its name, what it does; its close
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-    val badge = RoundedCornerShape(14.dp)
-    Box(
-      Modifier.size(40.dp).boxShadow(badge, 10.dp, 26.dp, (-10).dp, c1).background(linear(135f, c1, c2), badge)
-        .insetShadow(badge, 1.dp, 0.dp, 0.dp, Color.White.copy(alpha = 0.35f)),
-      contentAlignment = Alignment.Center,
-    ) { Logo(if (bridge) R.drawable.ic_cloudflare else R.drawable.ic_google, 28.dp, 3.dp) }
+    Logo(if (bridge) R.drawable.ic_cloudflare else R.drawable.ic_google, 32.dp, 4.dp)
     Column(Modifier.weight(1f)) {
-      CssText(if (bridge) w.t("Cloudflare Bridge") else w.t("Google Relay"), style = baseText().css(19f, 760, lineHeight = 1.25f), maxLines = 1)
+      CssText(if (bridge) w.t("Cloudflare Bridge") else w.t("Google Relay"), style = baseText().css(19f, 650, lineHeight = 1.25f), maxLines = 2)
       CssText(
         if (bridge) w.t("A free Worker on your own Cloudflare account carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Foxhole's updates where they're blocked.")
         else w.t("A free Apps Script on your own Google account reaches Mozilla for Foxhole where neither Mozilla nor the bridge answers, or Mozilla refuses your country."),
@@ -392,7 +376,7 @@ fun ColumnScope.WaysDialog(s: State, nav: Nav, first: FocusRequester) {
   val list: @Composable (Modifier) -> Unit = { m ->
     Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) {
       for (pt in points) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Ico(R.drawable.ic_check, Modifier.padding(top = 1.dp), size = 15.dp, tint = c2)
+        Ico(R.drawable.ic_check, Modifier.padding(top = 1.dp), size = 15.dp, tint = tint)
         CssText(pt, Modifier.weight(1f), style = baseText().css(12.5f, 400, p.ink2))
       }
     }
@@ -403,9 +387,8 @@ fun ColumnScope.WaysDialog(s: State, nav: Nav, first: FocusRequester) {
       Btn(getIt(), icon = R.drawable.ic_relay) { nav.waitOpen(nav.ways.kind) }
     } else Btn(getIt(), Modifier.focusRequester(first), icon = R.drawable.ic_relay, primary = true, relay = !bridge, fill = if (bridge) BRIDGE_FILL else null, glow = if (bridge) BridgeOrange.a else null) { nav.waitOpen(nav.ways.kind) }
   }
-  val intro = RoundedCornerShape(18.dp)
   BoxWithConstraints(
-    Modifier.fillMaxWidth().background(c1.copy(alpha = 0.09f), intro).insetShadow(intro, 0.dp, 0.dp, 1.dp, c2.copy(alpha = 0.26f))
+    Modifier.fillMaxWidth().fieldsetSurface(p)
       .padding(horizontal = 16.dp, vertical = 14.dp),
   ) {
     // its button at the end where there's room (flex-wrap: the window's), under them on a phone
@@ -429,9 +412,9 @@ fun ColumnScope.WaysDialog(s: State, nav: Nav, first: FocusRequester) {
 /** A part of Manage (style.css .way-table): its ground, a little darker, its lines in it. */
 @Composable
 private fun WaysSection(content: @Composable ColumnScope.() -> Unit) {
-  val shape = RoundedCornerShape(18.dp)
+  val p = LocalPalette.current
   Column(
-    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.18f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x1FFFFFFF))
+    Modifier.fillMaxWidth().fieldsetSurface(p)
       .padding(horizontal = 14.dp, vertical = 14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
     content = content,
@@ -483,10 +466,10 @@ private fun DayLine(day: Day, bridge: Boolean) {
       listOfNotNull(if (day.spare) w.t("Spare") else null, said, day.data).joinToString(" · "),
       style = baseText().css(11.5f, 600, color).merge(TextStyle(fontFeatureSettings = "tnum")), maxLines = 1,
     )
-    Box(Modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(2.dp))) {
+    Box(Modifier.fillMaxWidth().height(4.dp).background(p.line2, RoundedCornerShape(2.dp))) {
       Box(
         Modifier.fillMaxWidth(if (spent) 1f else part).height(4.dp)
-          .background(if (spent) SolidColor(p.rose) else if (low) SolidColor(p.amber) else if (bridge) linear(90f, BridgeOrange.a, BridgeOrange.b) else linear(90f, RelayColors.a, RelayColors.b), RoundedCornerShape(2.dp)),
+          .background(if (spent) p.rose else if (low || bridge) p.amber else p.violet, RoundedCornerShape(2.dp)),
       )
     }
   }
@@ -496,14 +479,8 @@ private fun DayLine(day: Day, bridge: Boolean) {
 @Composable
 private fun KeptRow(i: Int, day: Day, bridge: Boolean, main: @Composable () -> Unit, acts: @Composable () -> Unit) {
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(14.dp)
-  val edge = when {
-    day.spent != null -> Color(0x47FF5A76)
-    day.day > 0 && day.today.toFloat() / day.day >= 0.8f -> Color(0x47FFC247)
-    else -> p.line
-  }
   Row(
-    Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.035f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, edge)
+    Modifier.fillMaxWidth().fieldsetSurface(p, p.subtle)
       .padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -826,9 +803,8 @@ private fun SignInHub(s: State, nav: Nav) {
     bridge -> w.t("Browse now without an account, through the hub's free proxies and your own Cloudflare bridge.")
     else -> w.t("Browse without an account through the hub's free proxies: it needs your own Cloudflare bridge.")
   }
-  val shape = RoundedCornerShape(18.dp)
   Column(
-    Modifier.fillMaxWidth().padding(top = 8.dp).background(WAYS_GROUND, shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, WAYS_EDGE).padding(horizontal = 16.dp, vertical = 14.dp),
+    Modifier.fillMaxWidth().padding(top = 8.dp).fieldsetSurface(p).padding(horizontal = 16.dp, vertical = 14.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -840,7 +816,7 @@ private fun SignInHub(s: State, nav: Nav) {
     }
     when {
       on -> Btn(w.t("Keep using it"), Modifier.fillMaxWidth()) { Client.fire("hideSignIn") }
-      bridge -> Btn(w.t("Connect"), Modifier.fillMaxWidth(), icon = R.drawable.ic_power, primary = true, fill = WAYS_FILL, enabled = !s.busy) { Client.fire("connectHub") }
+      bridge -> Btn(w.t("Connect"), Modifier.fillMaxWidth(), icon = R.drawable.ic_power, primary = true, enabled = !s.busy) { Client.fire("connectHub") }
       else -> Btn(w.t("Set up a bridge"), Modifier.fillMaxWidth()) { nav.setupOpen("bridge") }
     }
   }
@@ -867,10 +843,10 @@ fun GuestInvite(s: State, nav: Nav) {
     "choose" -> Triple(if (n > 0) w.t("Firefox VPN's {} locations", n) else w.t("Firefox VPN's locations"), w.t("Free with a Mozilla account: sign in to use them."), w.t("Sign in"))
     else -> Triple(w.t("Finish signing in"), w.t("Firefox VPN's locations wait for your sign-in."), w.t("Continue"))
   }
-  val shape = RoundedCornerShape(18.dp)
+  val shape = RoundedCornerShape(8.dp)
   val card = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 10.dp).fillMaxWidth()
   val text = baseText().css(12.5f, 400, p.ink3, lineHeight = 1.5f).copy(textAlign = TextAlign.Center, lineBreak = LineBreak.Heading)
-  Box(card.clip(shape).background(Color.White.copy(alpha = 0.03f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, p.line)) {
+  Box(card.clip(shape).fieldsetSurface(p)) {
     Column(
       Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 20.dp, bottom = 18.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -880,7 +856,7 @@ fun GuestInvite(s: State, nav: Nav) {
       // ringed in the sheet's dark
       val more = n > INVITE_FLAGS.size
       val count = INVITE_FLAGS.size + if (more) 1 else 0
-      val ring = Color(0xFF1A1424)
+      val ring = p.surface
       Box(Modifier.padding(bottom = 8.dp).width((39 + 24 * (count - 1)).dp).height(39.dp)) {
         INVITE_FLAGS.forEachIndexed { i, c ->
           Box(Modifier.offset(x = (24 * i).dp).size(39.dp).background(ring, CircleShape).padding(2.5.dp)) { Flag(c, 34.dp) }

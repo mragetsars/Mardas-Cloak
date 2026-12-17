@@ -34,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -478,9 +479,9 @@ private fun ColumnScope.Step(g: SetupGuide, s: State, nav: Nav, look: SetupLook)
   val taps = d.step > 0 && !d.last && !(d.step == d.codeStep && (!d.many || d.line == 1))
   val again: @Composable () -> Unit = { Tool(w.t("Back to the browser"), R.drawable.ic_external, look, primary = false) { back() } }
   val words: @Composable () -> Unit = {
-    if (d.resumed) Resumed(d, look)
+    if (d.resumed) Resumed(d)
     CssText("${d.step + 1}. ${w.t(st.title)}", style = baseText().css(17f, 740, lineHeight = 1.3f))
-    Lines(st, d, look)
+    Lines(st, d)
     if (d.step == 0) g.limits?.let { Limits(it, d) }
     when {
       d.step == 0 -> Tool(if (d.bridge) w.t("Open dash.cloudflare.com") else w.t("Open script.google.com"), R.drawable.ic_external, look, primary = !d.went) {
@@ -622,12 +623,11 @@ private fun pictures(kind: String, g: SetupGuide): androidx.compose.runtime.Stat
 
 /** Opened where it was left: it says so, and starts over if that's asked. */
 @Composable
-private fun Resumed(d: SetupDraft, look: SetupLook) {
+private fun Resumed(d: SetupDraft) {
   val w = LocalWords.current
   val p = LocalPalette.current
-  val shape = RoundedCornerShape(14.dp)
   Row(
-    Modifier.fillMaxWidth().background(look.a.copy(alpha = 0.1f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, look.b.copy(alpha = 0.28f)).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+    Modifier.fillMaxWidth().fieldsetSurface(p).padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
@@ -642,7 +642,7 @@ private fun Resumed(d: SetupDraft, look: SetupLook) {
 
 /** The step's lines (.wz-body .steps): in a step with a picture a line, the one shown lit, those before it ticked; a tap goes to one. */
 @Composable
-private fun Lines(st: HowToStep, d: SetupDraft, look: SetupLook) {
+private fun Lines(st: HowToStep, d: SetupDraft) {
   val w = LocalWords.current
   val p = LocalPalette.current
   val many = d.many
@@ -654,14 +654,14 @@ private fun Lines(st: HowToStep, d: SetupDraft, look: SetupLook) {
       if (i < intro) return@forEachIndexed
       val on = many && i == d.line
       val done = many && i < d.line
-      val shape = RoundedCornerShape(14.dp)
+      val shape = RoundedCornerShape(8.dp)
       // the one it's at stays in sight (a phone on its side shows two or so)
       val seen = remember { BringIntoViewRequester() }
       if (on && i > 0) LaunchedEffect(d.step, d.line) { seen.bringIntoView() }
       Row(
         Modifier.fillMaxWidth().bringIntoViewRequester(seen)
-          .then(if (many) Modifier.tap(14.dp) { d.go(d.step, i) } else Modifier)
-          .then(if (on) Modifier.background(look.a.copy(alpha = 0.12f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, look.a.copy(alpha = 0.45f)) else Modifier)
+          .then(if (many) Modifier.tap(8.dp) { d.go(d.step, i) } else Modifier)
+          .then(if (on) Modifier.fieldsetSurface(p, p.subtle) else Modifier)
           .then(if (many) Modifier.padding(horizontal = 10.dp, vertical = 9.dp) else Modifier)
           .graphicsLayer { alpha = if (done) 0.6f else 1f },
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -670,15 +670,15 @@ private fun Lines(st: HowToStep, d: SetupDraft, look: SetupLook) {
         Box(
           Modifier.size(26.dp).then(
             when {
-              done -> Modifier.background(p.mint, dot)
-              on || !many -> Modifier.boxShadow(dot, 6.dp, 16.dp, (-6).dp, look.a).background(look.fill, dot)
-              else -> Modifier.background(Color.White.copy(alpha = 0.08f), dot)
+              done -> Modifier.background(p.mint.copy(alpha = 0.12f), dot)
+              on || !many -> Modifier.background(p.selected, dot)
+              else -> Modifier.background(p.subtle, dot)
             },
           ),
           contentAlignment = Alignment.Center,
         ) {
-          if (done) Ico(R.drawable.ic_check, size = 14.dp, tint = Color(0xFF03150F))
-          else CssText("${i + 1 - intro}", style = baseText().css(12f, 800, if (on || !many) Color.White else p.ink3, lineHeight = 1f))
+          if (done) Ico(R.drawable.ic_check, size = 14.dp, tint = p.mint)
+          else CssText("${i + 1 - intro}", style = baseText().css(12f, 800, if (on || !many) p.ink else p.ink3, lineHeight = 1f))
         }
         Rich(lineHtml(w.t(text)), Modifier.weight(1f).padding(top = 2.dp), style = baseText().css(14f, color = if (on) p.ink else p.ink2, lineHeight = 1.5f), bold = p.ink)
       }
@@ -792,7 +792,7 @@ private fun CodeView(g: SetupGuide, key: String, look: SetupLook) {
   }
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Box(
-      Modifier.fillMaxWidth().height(220.dp).clip(shape).background(Color.Black.copy(alpha = 0.45f), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, LocalPalette.current.line)
+      Modifier.fillMaxWidth().height(220.dp).clip(shape).fieldsetSurface(LocalPalette.current, LocalPalette.current.subtle)
         .verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(12.dp),
     ) { BasicText(text, style = TextStyle(fontFamily = Mono).css(11f, 400, Color(0xFFE9E4F5), lineHeight = 1.6f), softWrap = false) }
   }
@@ -846,7 +846,7 @@ private fun Picture(bmp: ImageBitmap, name: String, caption: String?, modifier: 
   val shape = RoundedCornerShape(14.dp)
   val label = w.t("Tap to enlarge")
   Box(
-    modifier.rise(0, name).boxShadow(shape, 16.dp, 34.dp, (-18).dp, Color.Black.copy(alpha = 0.9f)).clip(shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, LocalPalette.current.line2)
+    modifier.rise(0, name).clip(shape).border(1.dp, LocalPalette.current.line2, shape)
       .semantics { contentDescription = label }
       .pointerInput(bmp) { detectTapGestures { onTap(Offset(it.x / size.width, it.y / size.height)) } },
   ) {

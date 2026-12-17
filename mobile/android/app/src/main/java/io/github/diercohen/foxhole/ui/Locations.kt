@@ -557,20 +557,18 @@ internal fun blockedHere(s: State): Boolean? {
 private fun BridgeInvite(title: String, nav: Nav) {
   val p = LocalPalette.current
   val w = LocalWords.current
-  val shape = RoundedCornerShape(18.dp)
-  Row(
+  Column(
     Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 10.dp).fillMaxWidth()
-      .background(linear(135f, Color(0x29F38020), Color(0x14FAAE40)), shape).insetShadow(shape, 0.dp, 0.dp, 1.dp, Color(0x47FAAE40))
-      .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(12.dp),
+      .fieldsetSurface(p).padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-      CssText(title, style = baseText().css(13.5f, 700))
-      CssText(w.t("Your own free Cloudflare bridge gets you through."), style = baseText().css(12.5f, 400, p.ink2, lineHeight = 1.45f))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+      Ico(R.drawable.ic_alert, tint = p.amber)
+      CssText(title, Modifier.weight(1f), style = baseText().css(14f, 650, p.ink))
     }
-    Btn(w.t("Set up a bridge"), primary = true, fill = BRIDGE_FILL, glow = BridgeOrange.a, size = 12.5f, height = 38.dp, padX = 13.dp) {
-      if (nav.tv) nav.close() // a phone's setup opens over the Locations, back there as it closes
+    Hint(w.t("Your own free Cloudflare bridge gets you through."))
+    Btn(w.t("Set up a bridge"), primary = true, wrap = true) {
+      if (nav.tv) nav.close()
       goSetUp(nav, "bridge")
     }
   }

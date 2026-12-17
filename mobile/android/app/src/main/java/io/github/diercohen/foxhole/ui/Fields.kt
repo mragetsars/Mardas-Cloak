@@ -18,6 +18,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,6 +51,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import kotlinx.coroutines.delay
+
+/** Keep a form's field readable on narrow panels and at large Android font sizes. */
+@Composable
+fun FieldActions(field: @Composable (Modifier) -> Unit, actions: @Composable RowScope.(Boolean) -> Unit) {
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    if (maxWidth < 480.dp * fontScale) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        field(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions(true) }
+      }
+    } else {
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        field(Modifier.weight(1f))
+        actions(false)
+      }
+    }
+  }
+}
 
 // A text field (style.css input), as the window's: on a phone, a field; on a TV, a control drawn as one until OK, as the
 // window keeps a TV's fields read-only till then. A focused field holds the keyboard's connection, through which the

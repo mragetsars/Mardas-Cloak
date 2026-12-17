@@ -402,18 +402,18 @@ fun TvPair(e: El, s: State, relay: Boolean, look: BlockLook, onTap: (Tap) -> Uni
   }
 }
 
-/** The code to type (.tv-code): big, in mono, glowing; in line with the steps' words, or centered on a narrow screen. */
+/** The code to type (.tv-code): in monospace; in line with the steps' words, or centered on a narrow screen. */
 @Composable
 private fun TvCode(code: String, narrow: Boolean, relay: Boolean) {
-  val glow = if (relay) Color(0xCCB76BFF) else Color(0x99FF7A1A)
+  val p = LocalPalette.current
+  val ink = if (relay) p.violet else p.ink
   CssText(
     code,
     Modifier.fillMaxWidth().padding(start = if (narrow) 0.dp else 38.dp),
     style = TextStyle(
-      fontFamily = Mono, color = Color.White,
-      shadow = androidx.compose.ui.graphics.Shadow(glow, Offset.Zero, 24f * 2.6f),
+      fontFamily = Mono, color = ink,
       textAlign = if (narrow) TextAlign.Center else TextAlign.Start,
-    ).css(40f, 800, Color.White, lineHeight = 1f, spacing = 0.14f),
+    ).css(36f, 700, ink, lineHeight = 1.2f, spacing = 0.12f),
   )
 }
 
@@ -422,17 +422,14 @@ private fun TvCode(code: String, narrow: Boolean, relay: Boolean) {
 private fun TvNet(e: El, relay: Boolean, onTap: (Tap) -> Unit) {
   val p = LocalPalette.current
   val warn = e.has("warn")
-  val shape = RoundedCornerShape(12.dp)
   val text = e.elements.firstOrNull { it.tag == "span" }?.inner ?: e.inner
   Row(
-    Modifier.fillMaxWidth()
-      .background(if (relay) Color(0x0FB76BFF) else Color.White.copy(alpha = 0.04f), shape)
-      .insetShadow(shape, 0.dp, 0.dp, 1.dp, if (relay) Color(0x33C996FF) else p.line)
+    Modifier.fillMaxWidth().fieldsetSurface(p)
       .padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Ico(R.drawable.ic_wifi, size = 18.dp, tint = if (relay) Color(0xFFD9A0FF) else p.fox)
+    Ico(R.drawable.ic_wifi, size = 18.dp, tint = if (warn) p.amber else if (relay) p.violet else p.ink3)
     Rich(text, Modifier.weight(1f), style = baseText().css(12.5f, color = if (warn) p.amber else p.ink2, lineHeight = 1.45f), bold = if (warn) Color.Unspecified else p.ink, onTap = onTap)
   }
 }
