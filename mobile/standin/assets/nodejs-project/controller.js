@@ -1,4 +1,4 @@
-// The stand-in core (NATIVE-UI.md): in place of src/application/controller.js in a test build (gradlew -Pstandin, debug only),
+// The stand-in core (docs/archive/NATIVE-UI.md): in place of src/application/controller.js in a test build (gradlew -Pstandin, debug only),
 // fixed states for the native screens and the window to be checked side by side. Never shipped.
 //
 // The states are switched from the computer, over a local port:

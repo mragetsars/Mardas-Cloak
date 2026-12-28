@@ -95,7 +95,7 @@ const sources = {
   "../src/share.ts": tagged(read("../src/share.ts")), // the page a phone opens from a QR code, in the tag controller.js gives it
   "renderer/index.html": pageWords(read("renderer/index.html")),
 };
-// the phone's native screens (mobile/NATIVE-UI.md), each file's
+// the phone's native screens (docs/archive/NATIVE-UI.md), each file's
 const kotlin = "../mobile/android/app/src/main/java/io/github/diercohen/foxhole/";
 const kotlinFiles = readdirSync(new URL(kotlin, import.meta.url), { recursive: true }).filter((f) => f.endsWith(".kt")).map((f) => kotlin + f);
 for (const f of kotlinFiles) if (f.includes("/ui/")) sources[f] = kotlinWords(read(f));

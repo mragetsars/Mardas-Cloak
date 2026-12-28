@@ -1,14 +1,14 @@
 {
   "name": "foxhole-vpn",
   "version": "2.2.8",
-  "description": "Free system-wide VPN for Linux, macOS and Windows using Firefox's built-in VPN (IP Protection): SOCKS5/HTTP proxy + TUN routing, in a terminal UI (unofficial)",
-  "homepage": "https://github.com/DierCohen/foxhole-vpn#readme",
+  "description": "Command-line interface and shared TypeScript core for the Mardas Cloak VPN and proxy client.",
+  "homepage": "https://github.com/mragetsars/Mardas-Cloak#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/DierCohen/foxhole-vpn.git"
+    "url": "git+https://github.com/mragetsars/Mardas-Cloak.git"
   },
   "bugs": {
-    "url": "https://github.com/DierCohen/foxhole-vpn/issues"
+    "url": "https://github.com/mragetsars/Mardas-Cloak/issues"
   },
   "type": "module",
   "bin": {
@@ -17,7 +17,7 @@
   },
   "files": [
     "dist",
-    "AUTH.md"
+    "docs/development/AUTH.md"
   ],
   "scripts": {
     "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc && node scripts/build-assets.mjs && node hub-key.mjs && node reports-url.mjs",

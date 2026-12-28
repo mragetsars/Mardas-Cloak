@@ -1,4 +1,4 @@
-# A version tag (git tag v1.2.3 && git push origin v1.2.3) builds the desktop app for macOS (Apple chip and Intel),
+# Pushing a version tag to the Mardas Cloak repository builds the desktop app for macOS (Apple chip and Intel),
 # Windows and Linux, and the Android app (one APK for every phone and TV), and puts them all in a draft release. Check it,
 # then Publish: that's the download for everyone, and what installed desktop apps update themselves to (src/application/updater.js
 # looks for the files by the names gui/package.json gives them).
@@ -8,23 +8,15 @@ on:
   push:
     tags: ["v*.*.*"]
 
+permissions:
+  contents: read
+
 env:
   MARDAS_RELEASE_REPOSITORY: ${{ github.repository }}
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: npm ci
-      - run: npm ci --prefix gui
-      - run: npm test
-      - run: npm test --prefix gui
-      - run: node mobile/node/main.test.mjs
-      - run: xvfb-run -a npm run test:window --prefix gui
+    uses: ./.github/workflows/verify.yml
 
   build:
     needs: verify

@@ -1,6 +1,6 @@
 # Foxhole, the full guide
 
-The short version, and the download, are in the [README](README.md).
+> Historical Foxhole VPN guide. See the [Mardas Cloak README](../../README.md) for current setup and release links.
 
 > Unofficial. Not affiliated with Mozilla. Routing all your system traffic
 > through Firefox's VPN is probably outside Mozilla's intended use; your account
@@ -11,7 +11,7 @@ The short version, and the download, are in the [README](README.md).
 - 🌍 **Free VPN servers**: US, Germany, Japan, Australia, Argentina, South Africa
 - 🚦 **Which locations work here**: Foxhole tries each location's server in the background, the way a connect does (a TLS handshake: no data counted), and Locations marks the ones this network blocks, with how quickly the others answer and how long ago it looked. **Sorted** the fastest here first, or free first (Firefox's way), or A–Z. A connect to a blocked one offers one that works, a click away (in the tray too, and in a notification when the window's behind); when none works here, it offers a [bridge](#a-bridge-for-blocked-locations-experimental) of your own. In the app, on Android and in the terminal (`c` checks again, `f` sorts, `n` takes what's offered)
 - 🚪 **More ways in**: Firefox VPN has more addresses than its list names, and a network that blocks a location's own may not block another that goes to the same place. **Fox Knocks Hub**, first in Locations, is wherever Firefox VPN's network sends you: its nearest place to you (from Iran: the Netherlands, now and then Belgium), or, through a bridge, to Cloudflare's machine, so no country is promised; it's reached by any of some 200 addresses; the **US** has one more; and **Hong Kong**, which isn't on Firefox's list, is reached by one. Foxhole knocks on them as it does on the list's servers and connects by one that answers: on an Iranian network where Thailand's was the only one of the list's 34 servers to answer, Fox Knocks Hub, the US and Hong Kong did too. On the command line, `--country hub` (`nearest`, as before, too)
-- 🛰️ **The hub**: where none of Firefox VPN's addresses for Fox Knocks Hub answer, Fox Knocks Hub goes through one of the HTTPS proxies the developer lists in [`hub.json`](hub.json) instead, signed as `hot.json` is, encrypted so that GitHub shows none of them nor their logins (the apps carry the key), and published again as proxies come and go. Firefox VPN's own come first: a hub proxy is knocked on only once they're all silent. Where the network blocks those too, your bridge, if you have one, is tried for Firefox VPN's and then for the hub's. A hub proxy needs no pass from Mozilla, only its own login. **Without a Mozilla account**, Fox Knocks Hub is in Locations too, and goes through your own [bridge](#a-bridge-for-blocked-locations-experimental): its proxies are reached through your Worker alone, so the network sees your Worker, not them (with no bridge, picking it says so and offers its setup). A connect takes one that carries the internet, and that Google doesn't refuse as it does Iran (Google Analytics' 403); and where the one in use stops working, Foxhole moves to another, its own country's first, and a notification says so. It carries the web (TCP), not UDP; it sees which sites you connect to, as Firefox VPN's servers do, and none of what HTTPS carries. The app says when you're connected through it, and so does Locations in the terminal (`hub proxy`)
+- 🛰️ **The hub**: where none of Firefox VPN's addresses for Fox Knocks Hub answer, Fox Knocks Hub goes through one of the HTTPS proxies the developer lists in [`hub.json`](../../hub.json) instead, signed as `hot.json` is, encrypted so that GitHub shows none of them nor their logins (the apps carry the key), and published again as proxies come and go. Firefox VPN's own come first: a hub proxy is knocked on only once they're all silent. Where the network blocks those too, your bridge, if you have one, is tried for Firefox VPN's and then for the hub's. A hub proxy needs no pass from Mozilla, only its own login. **Without a Mozilla account**, Fox Knocks Hub is in Locations too, and goes through your own [bridge](#a-bridge-for-blocked-locations-experimental): its proxies are reached through your Worker alone, so the network sees your Worker, not them (with no bridge, picking it says so and offers its setup). A connect takes one that carries the internet, and that Google doesn't refuse as it does Iran (Google Analytics' 403); and where the one in use stops working, Foxhole moves to another, its own country's first, and a notification says so. It carries the web (TCP), not UDP; it sees which sites you connect to, as Firefox VPN's servers do, and none of what HTTPS carries. The app says when you're connected through it, and so does Locations in the terminal (`hub proxy`)
 - 🌉 **A bridge of your own** (experimental): a location the network still blocks can be reached through a free Cloudflare Worker on your own account, which passes Foxhole's encrypted connection on to Firefox VPN's server. Foxhole uses it only where a location doesn't answer by itself, and Locations says `bridge` on those; it also reaches Mozilla and Foxhole's updates where they're blocked, before the relay. See [A bridge for blocked locations](#a-bridge-for-blocked-locations-experimental)
 - ⚡ **Fastest here**: first in Locations, it connects to whichever location answers quickest on this network, and to the next if that one's blocked by then. New installs start on it; on the command line, `--country fastest`
 - 🚧 **Blocked while you're on it**: when this network starts blocking the location in use, Foxhole looks again and says so, with **Switch to** one that works (on Android, in its notification too); through Fastest here, it moves on by itself
@@ -298,12 +298,12 @@ the code or link can use your bridge and relay. Rules for apps stay each device'
 -->
 
 <a id="fixes-without-an-update"></a>**Fixes without an update:** when the filtering changes, foxhole picks up the workaround (other addresses for
-Mozilla's servers and for the VPN's locations, more Google sites for relay mode to reach directly) and a short notice from [`hot.json`](hot.json),
+Mozilla's servers and for the VPN's locations, more Google sites for relay mode to reach directly) and a short notice from [`hot.json`](../../hot.json),
 which it checks against the developer's signing key. It fetches the file at start and every 6 hours from GitHub,
 jsDelivr and githack, through the VPN when connected and through your relay when nothing else answers. A file that
 doesn't verify, or is older than the one it has, is ignored.
 
-**The hub's proxies** come the same way, from [`hub.json`](hub.json), refreshed at start and every 6 hours, but
+**The hub's proxies** come the same way, from [`hub.json`](../../hub.json), refreshed at start and every 6 hours, but
 sealed: it's the list (each proxy as its provider lists it: `username`, `password`, `protocol` `https`, `port`,
 `addresses`, `regionDescription`…) signed with the same key as the hub's, so neither file passes for the other, then
 encrypted (AES-256-GCM) with the hub's key. No file in the repo has that key: it's `~/.foxhole-release/hub.key`
@@ -316,16 +316,16 @@ exits), then signs and seals it into `hub.json` (`--working`: only the ones that
 does it again for the proxies it has, and `--show` prints them. `FOXHOLE_HUB=$PWD/hub.json foxhole` tries a list
 before it's pushed.
 
-**The bridge's Worker** too, from [`worker.json`](worker.json): its newest code, for the day Cloudflare changes
+**The bridge's Worker** too, from [`worker.json`](../../worker.json): its newest code, for the day Cloudflare changes
 something or turns the code away. A Worker is on its user's own Cloudflare account, so nothing changes there by itself:
 Foxhole says the code's needed, has it to copy with the bridge's own key in it, and checks again once it's pasted. As
 this is code and the others are data, it has a key of its own
 (`~/.foxhole-release/worker-ed25519.pem`). `npm run build && node sign-worker.mjs` signs
-[`assets/bridge/worker.js`](assets/bridge/worker.js) into it; `--urgent` asks for the update at each start till it's
+[`assets/bridge/worker.js`](../../assets/bridge/worker.js) into it; `--urgent` asks for the update at each start till it's
 done, `--stop` leaves an older Worker unused (for one that's unsafe), and `--why` says why. The steps, and what to do
-the day bridges stop working, are at the top of [`sign-worker.mjs`](sign-worker.mjs).
+the day bridges stop working, are at the top of [`sign-worker.mjs`](../../sign-worker.mjs).
 
-**News** come the same way: posts written in [`news/`](news/README.md) (a title, a description in Markdown with
+**News** come the same way: posts written in [`news/`](../../news/README.md) (a title, a description in Markdown with
 pictures and YouTube or Aparat videos, a button that opens a site or goes to a place in Foxhole, such as Settings or
 the bridge's setup), signed with the same key and fetched from the same mirrors. Each comes up once on a device, till
 it's closed or its button is pressed, and they all stay in **Settings → News**. A post can be for Iran or Russia
@@ -344,7 +344,7 @@ fetched by the Worker, its WebSockets too. Each connection, and each request fet
 day. The rest (other ports, UDP) goes direct, as with the script. It needs the Worker's code from foxhole 2.0 or later
 (for an older one, `foxhole bridge update`, or **Copy its code** on its row in **Manage**).
 Command-line tools: `eval "$(foxhole env)"`. The script is in
-[`assets/relay/Code.gs`](assets/relay/Code.gs).
+[`assets/relay/Code.gs`](../../assets/relay/Code.gs).
 
 ### A bridge for blocked locations (experimental)
 
@@ -405,7 +405,7 @@ bridge made on a computer: its link is the Worker's address, then `/` and the `K
   terms above: it makes no account safe from being suspended.
 - `FOXHOLE_BRIDGE=<link>` uses one without keeping it; `foxhole bridge off` forgets the one kept. With several kept,
   `foxhole bridge` lists them, and `update` and `off` take one's number or address (`foxhole bridge update 2`); `off all`
-  forgets them all. The Worker's code is [`assets/bridge/worker.js`](assets/bridge/worker.js).
+  forgets them all. The Worker's code is [`assets/bridge/worker.js`](../../assets/bridge/worker.js).
 
 ## In a sandbox (Docker)
 
@@ -446,7 +446,7 @@ near-root on your computer). In Iran, add
 ## How it works
 
 foxhole reads your Firefox Account login from your Firefox profile, exchanges it
-for a short-lived proxy pass from Mozilla's Guardian API (see [AUTH.md](AUTH.md)),
+for a short-lived proxy pass from Mozilla's Guardian API (see [AUTH.md](../development/AUTH.md)),
 and runs a local SOCKS5 + HTTP proxy that tunnels through Firefox VPN's Fastly
 servers. Whole-system mode adds a TUN device (tun2socks) and routes everything into it.
 It says connected only once a page opens through the server it picked (ipify's, or Cloudflare's), so a network
@@ -465,7 +465,7 @@ reports**. Unless you choose **Share**, nothing is counted and nothing is sent.
 - **Never sent:** the sites you visit, the apps you use, anything you type, your account, your bridge or relay, your
   real IP address, your country, or the VPN location you picked.
 - **How:** only while you're connected, through the VPN, to the developer's Cloudflare Worker
-  ([its code](reports/worker.js)) and on to Google Analytics, which deletes them after 2 months. Shield's ad and
+  ([its code](../../reports/worker.js)) and on to Google Analytics, which deletes them after 2 months. Shield's ad and
   tracker list doesn't stop them, as you chose to send them; the switch does.
 - **Turning it off** stops the reports at once and deletes the ID.
 
@@ -498,7 +498,7 @@ build stops).
 
 ## License
 
-[MIT](LICENSE) © Dier Cohen. The Iranian sites list in `assets/lists` is
-bootmortis/iran-hosted-domains' (MIT, [its license](assets/lists/LICENSE-iran-hosted-domains)), and the Russian
-one v2fly/domain-list-community's (MIT, [its license](assets/lists/LICENSE-domain-list-community)); both countries'
+[MIT](../../LICENSE) © Dier Cohen. The Iranian sites list in `assets/lists` is
+bootmortis/iran-hosted-domains' (MIT, [its license](../../assets/lists/LICENSE-iran-hosted-domains)), and the Russian
+one v2fly/domain-list-community's (MIT, [its license](../../assets/lists/LICENSE-domain-list-community)); both countries'
 address ranges are ipverse/country-ip-blocks' (CC0).

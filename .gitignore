@@ -1,4 +1,16 @@
 node_modules/
 dist/
 release/
+coverage/
+*.tgz
+*.log
+
+.env
+.env.*
+!.env.example
+*.key
+*.jks
+*.p12
+*.pfx
+
 .DS_Store

@@ -1,6 +1,6 @@
 # کانفیگ و اشتراک در Mardas Cloak
 
-این راهنما رفتار فعلی بخش «کانفیگ‌های من» را شرح می‌دهد. [طرح قبلی](CONFIG-ARCHITECTURE.fa.md) شامل پیشنهادهایی هم هست که هنوز اجرا نشده‌اند.
+این راهنما رفتار فعلی بخش «کانفیگ‌های من» را شرح می‌دهد. [طرح قبلی](../archive/CONFIG-ARCHITECTURE.fa.md) شامل پیشنهادهایی هم هست که هنوز اجرا نشده‌اند.
 
 ## استفاده
 
@@ -37,7 +37,7 @@
 
 ## مرز مسئولیت‌ها
 
-[تشخیص قالب](src/profiles/import.js) و [مدل پروفایل](src/profiles/model.js) در هستهٔ مشترک قرار دارند. [انتخاب موتور](src/profiles/capabilities.js)، [ساخت تنظیمات موقت](src/application/engines.js) و [چرخهٔ پردازش](src/application/engine.js) از هم جدا هستند. [خواننده](src/application/profile-reader.js) اعتبار پیش‌نمایش، [زمان‌بند](src/application/feed-schedule.js) درخواست‌های خودکار و [سنجش](src/application/profile-diagnostics.js) نتیجه‌های شبکه را مدیریت می‌کنند. رابط نمایی محدود می‌گیرد. نشانی اشتراک و اطلاعات ورودِ ذخیره‌شده در آن نیست. نام نمایشی ورودی ممکن است به انتخاب سرویس‌دهنده شامل نشانی یا اطلاعات شخصی باشد. داده‌های موتور از ورودی استاندارد پردازش ارسال می‌شوند.
+[تشخیص قالب](../../src/profiles/import.js) و [مدل پروفایل](../../src/profiles/model.js) در هستهٔ مشترک قرار دارند. [انتخاب موتور](../../src/profiles/capabilities.js)، [ساخت تنظیمات موقت](../../src/application/engines.js) و [چرخهٔ پردازش](../../src/application/engine.js) از هم جدا هستند. [خواننده](../../src/application/profile-reader.js) اعتبار پیش‌نمایش، [زمان‌بند](../../src/application/feed-schedule.js) درخواست‌های خودکار و [سنجش](../../src/application/profile-diagnostics.js) نتیجه‌های شبکه را مدیریت می‌کنند. رابط نمایی محدود می‌گیرد. نشانی اشتراک و اطلاعات ورودِ ذخیره‌شده در آن نیست. نام نمایشی ورودی ممکن است به انتخاب سرویس‌دهنده شامل نشانی یا اطلاعات شخصی باشد. داده‌های موتور از ورودی استاندارد پردازش ارسال می‌شوند.
 
 ## ساخت و آزمون
 
@@ -68,4 +68,4 @@ node test/profiles.test.mjs
 node test/profile-loopback.mjs
 ```
 
-نسخه‌ها و اثرانگشت‌های دریافت در [فهرست Xray](scripts/artifacts.mjs) و [فهرست sing-box](scripts/optional-engine.mjs) ثبت شده‌اند. برای انتشار عمومی، شرایط مجوز، ارائهٔ کد منبع متناظر، امضا و آزمون روی سیستم‌عامل مقصد را جداگانه بررسی کنید. [Xray](https://github.com/XTLS/Xray-core/tree/v26.12.22) و [sing-box](https://github.com/SagerNet/sing-box/tree/v1.14.12) فرایندهای جداگانه‌اند. موتور دوم در بستهٔ سبک قرار نمی‌گیرد.
+نسخه‌ها و اثرانگشت‌های دریافت در [فهرست Xray](../../scripts/artifacts.mjs) و [فهرست sing-box](../../scripts/optional-engine.mjs) ثبت شده‌اند. برای انتشار عمومی، شرایط مجوز، ارائهٔ کد منبع متناظر، امضا و آزمون روی سیستم‌عامل مقصد را جداگانه بررسی کنید. [Xray](https://github.com/XTLS/Xray-core/tree/v26.12.22) و [sing-box](https://github.com/SagerNet/sing-box/tree/v1.14.12) فرایندهای جداگانه‌اند. موتور دوم در بستهٔ سبک قرار نمی‌گیرد.

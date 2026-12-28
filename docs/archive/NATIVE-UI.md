@@ -1,5 +1,7 @@
 # Android's native UI: the plan
 
+> Historical Android migration plan. See the [current architecture guide](../development/ARCHITECTURE.fa.md) for Mardas Cloak component boundaries.
+
 **Status (2026-11-21):** phases 0 to 9 done, on the `native-ui` branch: the app is native, and React Native, the
 WebView window and the iOS app are gone (what phase 9 found is under the switch-over). The release is cut from main
 once the branch is merged. The open decisions are at the end.

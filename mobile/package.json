@@ -1,7 +1,7 @@
 {
   "name": "foxhole-mobile",
   "private": true,
-  "description": "Foxhole for Android, phones and TVs: native screens (Kotlin, Compose) over the desktop app's core, in Node",
+  "description": "Native Mardas Cloak app for Android and Android TV, built with Kotlin and Jetpack Compose over the shared Node.js core.",
   "scripts": {
     "test": "npm --prefix .. run build && node node/main.test.mjs",
     "prepare-android": "node scripts/prepare.mjs",

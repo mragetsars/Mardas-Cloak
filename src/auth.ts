@@ -192,7 +192,7 @@ export async function fetchAvatar(token: string, signal?: AbortSignal): Promise<
 
 /**
  * Authenticator backed by a Mozilla account's session token: it signs FxA's `fxa-credentials` OAuth grant with it,
- * as Firefox does for its own VPN (AUTH.md). `load` reads the token (a file: Firefox's profile, or Foxhole's
+ * as Firefox does for its own VPN (docs/development/AUTH.md). `load` reads the token (a file: Firefox's profile, or Foxhole's
  * accounts); it stays in memory, nothing is logged. `expired`: what to say when the session is gone (errno 110).
  */
 export class SessionAuth implements Authenticator {
