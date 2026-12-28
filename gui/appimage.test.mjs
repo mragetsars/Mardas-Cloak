@@ -47,10 +47,14 @@ const readable = (f) => {
     return false;
   }
 };
+// Give the fixture only standard streams before Bash sets up the simulated mount descriptors.
+const isolatedBash = `import subprocess, sys
+sys.exit(subprocess.call(["bash", *sys.argv[1:]], close_fds=True))`;
+
 // how long the writer was held: till the child went, or till what it started did too
 const run = (keep) => {
   const out = join(root, `released-${keep}`);
-  const r = spawnSync("bash", ["-c", `python3 -I -c "$1" "$2" | { exec 40<&0 0</dev/null; exec 41< <(:); exec 42>/proc/self/fd/41 1023<"$3"; exec "$4" "$5"; }`,
+  const r = spawnSync("python3", ["-I", "-c", isolatedBash, "-c", `python3 -I -c "$1" "$2" | { exec 40<&0 0</dev/null; exec 41< <(:); exec 42>/proc/self/fd/41 1023<"$3"; exec "$4" "$5"; }`,
     "-", watcher, out, appDir, process.execPath, child], { encoding: "utf8", env: { ...process.env, APPDIR: appDir, KEEP: keep ? "1" : "0" } });
   assert.equal(r.status, 0, r.stderr);
   for (const start = Date.now(); !readable(out) && Date.now() - start < 8000; ) spawnSync("sleep", ["0.1"]);
