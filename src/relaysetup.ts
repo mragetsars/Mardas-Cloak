@@ -115,11 +115,11 @@ export const STEPS = [
     short: "Finish",
     lines: [
       "Google now shows a **Deployment ID** and a web app URL. Click **Copy** under either one.",
-      "Paste it below. Foxhole keeps it and your key, and uses the relay only when Mozilla can't be reached directly.",
+      "Paste it below. Mardas Cloak keeps it and your key, and uses the relay only when Mozilla can't be reached directly.",
     ],
     phone: [
       "Google now shows a **Deployment ID** and a web app URL. Tap **Copy** under either one.",
-      "Paste it below. Foxhole keeps it and your key, and uses the relay only when Mozilla can't be reached directly.",
+      "Paste it below. Mardas Cloak keeps it and your key, and uses the relay only when Mozilla can't be reached directly.",
     ],
     shots: ["step-5.png"],
   },

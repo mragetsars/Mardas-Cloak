@@ -128,7 +128,7 @@ const android = {
     verifyExitIp: async () => (through ? "1.2.3.4" : null),
   }),
 };
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 (await import("./dist/guardian.js")).useDirect((url, init) => fetch(url, init)); // Mozilla, directly: the fetch() stood in for above
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} }, android, connectLimit: 5000 });
 const { logLines } = await import("./dist/log.js");
@@ -279,10 +279,10 @@ assert.equal(c.state().active, "DE");
 vpn = "silent";
 let moving = c.connect("DE");
 assert.ok(await until(() => c.state().busy && c.state().connecting === "DE" && held > 0), "connecting, at its look");
-let since = Date.now();
+let since = performance.now();
 await c.power();
 await moving;
-assert.ok(Date.now() - since < 1000, "stopped at once");
+assert.ok(performance.now() - since < 1000, "stopped at once");
 assert.equal(c.state().busy, false);
 assert.equal(c.state().connecting, null);
 assert.equal(c.state().active, "DE", "the connection there was carries on");
@@ -295,9 +295,9 @@ await moving;
 assert.equal(c.state().active, null, "disconnected");
 assert.equal(c.state().proxy, null);
 assert.equal(text(), "disconnected");
-since = Date.now();
+since = performance.now();
 await c.connect("DE");
-assert.ok(Date.now() - since > 4500 && Date.now() - since < 8000, `in its time (${Date.now() - since} ms)`);
+assert.ok(performance.now() - since > 4500 && performance.now() - since < 8000, `in its time (${performance.now() - since} ms)`);
 assert.equal(c.state().active, null);
 assert.equal(c.state().busy, false);
 assert.equal(text(), "connect failed: no answer within 5 s, while checking the internet through 127.0.0.1");

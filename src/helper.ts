@@ -279,7 +279,7 @@ export const WIN_ALLOWED = [
   String.raw`^netsh interface ipv4 set interface interface=foxhole0 metric=1 dadtransmits=0\z`,
   String.raw`^netsh advfirewall firewall add rule name=foxhole-vpn dir=out action=block protocol=any remoteip=2000::/3\z`,
   String.raw`^netsh advfirewall firewall add rule name=foxhole-vpn dir=out action=block protocol=UDP remoteport=443\z`,
-  String.raw`^netsh advfirewall firewall delete rule name=foxhole-vpn\z`,
+  String.raw`^netsh advfirewall firewall delete rule name=foxhole-vpn(?: protocol=UDP remoteport=443)?\z`,
   String.raw`^taskkill /F /IM tun2socks\.exe\z`,
   // the kill switch (killswitch.ts winKillSwitchPlan): Foxhole's own block rules, put in or taken away, and no allow rule
   String.raw`^netsh advfirewall firewall add rule name=foxhole-ks-[ab] dir=out action=block protocol=any localip=${NOT_TUN} remoteip=${RANGE}(,${RANGE})*\z`,

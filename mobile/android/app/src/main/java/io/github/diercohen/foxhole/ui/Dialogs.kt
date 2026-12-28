@@ -325,8 +325,8 @@ fun tvPanel(s: State, w: Words, tv: Boolean): String {
     else w.t("""<div class="tv-net">{}<span>This {} is on <b>{}</b> · {}{}. The other device must be on it too.</span></div>""", on[0], device(w, tv), on[1], on[2], on[3])
   }
   val qr = if (t.qr != null) "<x-qr></x-qr>" else ""
-  val where = if (tv) w.t("""<li><span>On your phone or computer, open <b>Foxhole</b>, then <b>Settings</b> → <b>Sign in a TV or phone</b>.</span></li>""")
-  else w.t("""<li><span>On your computer, or a phone or TV that's signed in, open <b>Foxhole</b>, then <b>Settings</b> → <b>Sign in a TV or phone</b>.</span></li>""")
+  val where = if (tv) w.t("""<li><span>On your phone or computer, open <b>Mardas Cloak</b>, then <b>Settings</b> → <b>Sign in a TV or phone</b>.</span></li>""")
+  else w.t("""<li><span>On your computer, or a phone or TV that's signed in, open <b>Mardas Cloak</b>, then <b>Settings</b> → <b>Sign in a TV or phone</b>.</span></li>""")
   val relayToo = if (tv) w.t("""<p class="fine relay-note">Where this network blocks Mozilla or Firefox VPN's locations, the bridge and VPN relay on your phone or computer come along with the sign-in.</p>""")
   else w.t("""<p class="fine relay-note">Where this network blocks Mozilla or Firefox VPN's locations, the other device's bridge and VPN relay come along with the sign-in.</p>""")
   val remote = if (tv) w.t("""<p class="fine">Or <span class="link" data-act="addAccount" data-arg="mozilla">sign in on the TV, with the remote</span>.</p>""") else ""
@@ -345,7 +345,7 @@ fun tvPanel(s: State, w: Words, tv: Boolean): String {
 fun relayPanel(s: State, w: Words, tv: Boolean, way: String): String {
   val t = s.tvWait?.takeIf { it.want == "relay" }
   val name = if (way == "relay") w.t("Relay") else w.t("Bridge") // as its part of Settings is there
-  val intro = w.t("""<p>Make it on a computer, in Foxhole there: <b>Settings</b> → <b>{}</b>. Then send it here from that computer, or from a phone that has it.</p>""", name)
+  val intro = w.t("""<p>Make it on a computer, in Mardas Cloak there: <b>Settings</b> → <b>{}</b>. Then send it here from that computer, or from a phone that has it.</p>""", name)
   if (t?.error != null) return """$intro<div class="err-box">${esc(t.error)}</div>"""
   if (t == null) return intro + w.t("""<div class="waiting"><span class="spin"></span>Getting a code…</div>""")
   val net = if (t.host != null) {
@@ -355,7 +355,7 @@ fun relayPanel(s: State, w: Words, tv: Boolean, way: String): String {
   return intro + w.t(
     """<div class="tvpair">{}<div class="tv-how">
     <ol class="steps">
-      <li><span>On that computer or phone, open <b>Foxhole</b>, then <b>Settings</b> → <b>{}</b> → <b>Send to a TV or phone</b>.</span></li>
+      <li><span>On that computer or phone, open <b>Mardas Cloak</b>, then <b>Settings</b> → <b>{}</b> → <b>Send to a TV or phone</b>.</span></li>
       <li><span>Scan this QR code, or type this code:</span></li>
     </ol>
     <div class="tv-code">{} {}</div>
@@ -522,7 +522,7 @@ private fun ColumnScope.Wifi(nav: Nav) {
   Title(w.t("Show your Wi-Fi's name?"), BlockLook.DIALOG)
   val text = blockText(BlockLook.DIALOG, null).copy(textAlign = TextAlign.Center)
   CssText(w.t("{} shows apps the Wi-Fi's name only if they're allowed Location, as a Wi-Fi's name can tell where you are.", "Android"), style = text)
-  CssText(w.t("Foxhole reads only the name, to show it here, so you can see which network you're on. It never reads where you are, and the name stays on this device."), style = text)
+  CssText(w.t("Mardas Cloak reads only the name, to show it here, so you can see which network you're on. It never reads where you are, and the name stays on this device."), style = text)
   CssText(w.t("Android asks you once: choose Precise and While using the app. You can change it any time in Android's settings."), style = text)
   note?.let { (color, said) -> CssText(said, style = baseText().css(12.5f, 600, color).copy(textAlign = TextAlign.Center)) }
   Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -607,8 +607,8 @@ private fun ColumnScope.Blocked(s: State, nav: Nav) {
     style = text,
   )
   CssText(
-    if (LocalTv.current) w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Foxhole's updates past the block. It's made on a computer, then brought here.")
-    else w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Foxhole's updates past the block. Setting it up takes a few minutes, and Foxhole shows you each click."),
+    if (LocalTv.current) w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Mardas Cloak's updates past the block. It's made on a computer, then brought here.")
+    else w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Mardas Cloak's updates past the block. Setting it up takes a few minutes, and Mardas Cloak shows you each click."),
     style = text,
   )
   WrapActions(
@@ -633,13 +633,13 @@ private fun ColumnScope.Trust(s: State, nav: Nav) {
   val yt = s.trustAsk == "youtube"
   val text = blockText(BlockLook.DIALOG, null).copy(textAlign = TextAlign.Center)
   LockOrb(R.drawable.ic_lock, relay = !yt)
-  Title(w.t("One more step: trust Foxhole's certificate"), BlockLook.DIALOG)
+  Title(w.t("One more step: trust Mardas Cloak's certificate"), BlockLook.DIALOG)
   CssText(
-    if (yt) w.t("To take out YouTube's ads, Foxhole opens YouTube's encryption here, with certificates from its own authority: made here, and never sent anywhere.")
-    else w.t("The relay can only fetch web pages, so Foxhole opens each site's encryption on this computer to carry it, with certificates from its own authority: made on this computer, and never sent anywhere."),
+    if (yt) w.t("To take out YouTube's ads, Mardas Cloak opens YouTube's encryption here, with certificates from its own authority: made here, and never sent anywhere.")
+    else w.t("The relay can only fetch web pages, so Mardas Cloak opens each site's encryption on this computer to carry it, with certificates from its own authority: made on this computer, and never sent anywhere."),
     style = text,
   )
-  CssText(w.t("Android has you install it yourself: Foxhole opens the screen for it and says what to tap there. Chrome trusts it then; most other apps don't."), style = text)
+  CssText(w.t("Android has you install it yourself: Mardas Cloak opens the screen for it and says what to tap there. Chrome trusts it then; most other apps don't."), style = text)
   Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     Btn(w.t("Not now"), Modifier.weight(1f)) { DialogId.TRUST.dismiss(nav) }
     Btn(w.t("Trust it"), Modifier.weight(1f), icon = R.drawable.ic_shield, primary = true, relay = !yt) { Client.fire("trustCa") }
@@ -659,7 +659,7 @@ private fun ColumnScope.RelayIntro(s: State, nav: Nav) {
   CssText(w.t("For when Firefox VPN can't be used at all: a free script on your own Google account fetches web pages for you. It's slow, opens web pages only, sites still see your IP, and heavy use puts your Google account at risk."), style = text)
   val bridged = bridgeKept(s)
   if (!bridged) CssText(w.t("Where Firefox VPN is blocked, set up your own Cloudflare bridge instead: it carries Firefox VPN itself, for every app."), style = text)
-  CssText(w.t("Setting either up takes a few minutes, and Foxhole shows you each click."), style = text)
+  CssText(w.t("Setting either up takes a few minutes, and Mardas Cloak shows you each click."), style = text)
   val relayBtn: @Composable (Modifier) -> Unit = {
     Btn(if (bridged) w.t("Set up Relay") else w.t("Relay anyway"), it, icon = if (bridged) R.drawable.ic_spark else null, primary = bridged, relay = bridged) {
       nav.hide(DialogId.RELAY_INTRO)

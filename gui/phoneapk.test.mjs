@@ -54,7 +54,7 @@ await new Promise((r) => gh.listen(0, "127.0.0.1", r));
 
 process.env.FOXHOLE_RELEASES = `https://127.0.0.1:${gh.address().port}/releases`;
 const { PhoneApk } = await import("./phoneapk.js");
-const { ASSET } = await import("./updater.js");
+const { ASSET } = await import("./dist/application/updater.js");
 
 const direct = { via: "direct" };
 const dead = { via: "vpn", proxy: { host: "127.0.0.1", port: 1 } }; // Firefox VPN's proxy, down: the next way takes it

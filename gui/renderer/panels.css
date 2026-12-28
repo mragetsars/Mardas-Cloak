@@ -45,16 +45,16 @@ body[data-logs-over] #sheet-logs { width: min(760px,100%); }
 .sheet .scroll > .group:has(> .card:only-child) { padding-block: 6px; }
 .sheet .group .card { width: 100%; padding-inline: 8px; border-radius: var(--radius); }
 .sheet .group .seg button { padding-inline: 5px; font-size: 13px; }
-#sheet-settings .scroll > :is(.group,.relay-zone) { padding-block: 15px; gap: 10px; }
+:is(#sheet-settings,#sheet-account) .scroll > :is(.group,.relay-zone) { padding-block: 15px; gap: 10px; }
 #sheet-settings .label .i { display: none; }
 #sheet-settings .row-line { gap: 12px; }
 #sheet-settings .row-line .switch { align-self: flex-start; }
-#sheet-settings .scroll > h3 {
+:is(#sheet-settings,#sheet-account) .scroll > h3 {
   margin-inline: calc(-1 * var(--rail-pad)); padding: 8px var(--rail-pad);
   background: var(--panel); font-size: 12px; font-weight: 500; line-height: 20px;
   color: var(--ink-3); letter-spacing: normal; border-bottom: 1px solid var(--line);
 }
-#sheet-settings .scroll > h3:not(:first-child) { margin-top: -1px; border-top: 1px solid var(--line); }
+:is(#sheet-settings,#sheet-account) .scroll > h3:not(:first-child) { margin-top: -1px; border-top: 1px solid var(--line); }
 #sheet-settings .scroll > .group:has(> .card:only-child) { padding-block: 4px; }
 .sheet .scroll > .fine { margin-top: 12px; }
 .sheet .hint:empty { display: none; }

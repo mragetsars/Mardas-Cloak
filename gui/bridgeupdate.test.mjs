@@ -41,7 +41,7 @@ const settings = (lang) => writeFileSync(join(dir, "settings.json"), JSON.string
 settings("fa");
 
 await import("./renderer/fa.js");
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const copied = [];
 const until = async (what, ok) => {
   for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 50));

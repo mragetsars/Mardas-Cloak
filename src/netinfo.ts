@@ -200,9 +200,32 @@ export const publicExit = (proxy?: ProxyAddress, tries = 3, signal?: AbortSignal
     return ip ? { ip, country: locIn(text) } : null;
   }, signal);
 
+/** After routing starts, a single slow IP service shouldn't hold up a working
+ * personal tunnel. A quick ipify response still uses just one request. */
+export async function tunnelExitIp(): Promise<string | null> {
+  const stop = new AbortController();
+  const { signal } = stop;
+  const requireIp = (ip: string | null) => {
+    if (!ip) throw new Error("No exit IP");
+    return ip;
+  };
+  try {
+    const primary = publicIp(undefined, 3, false, signal).then(requireIp);
+    const backup = delay(1500, undefined, { signal }).then(async () => {
+      const text = await askOnce(undefined, "https-trace", signal);
+      return requireIp(text && ipIn(text, true));
+    });
+    return await Promise.any([primary, backup]);
+  } catch {
+    return null;
+  } finally {
+    stop.abort();
+  }
+}
+
 async function asked<T>(proxy: ProxyAddress | undefined, tries: number, plain: boolean, read: (text: string) => T | null, signal?: AbortSignal): Promise<T | null> {
   for (let i = 1; !signal?.aborted; i++) {
-    const text = await askOnce(proxy, plain, signal);
+    const text = await askOnce(proxy, plain ? "http-trace" : "ipify", signal);
     if (signal?.aborted) return null;
     const got = text === null ? null : read(text);
     if (got || i >= tries) return got;
@@ -218,15 +241,16 @@ async function asked<T>(proxy: ProxyAddress | undefined, tries: number, plain: b
 // A trace is a few hundred bytes. Bound both the decoded response and the whole
 // attempt, including a peer that trickles data without ever going idle.
 const MAX_REPLY = 8192;
-async function askOnce(proxy: ProxyAddress | undefined, plain: boolean, signal?: AbortSignal): Promise<string | null> {
+async function askOnce(proxy: ProxyAddress | undefined, source: "ipify" | "https-trace" | "http-trace", signal?: AbortSignal): Promise<string | null> {
   const stop = new AbortController();
   const cancel = () => stop.abort();
   const timer = setTimeout(cancel, 8000);
   signal?.addEventListener("abort", cancel, { once: true });
   try {
-    const [host, path] = plain ? [TRACE_HOST, "/cdn-cgi/trace"] : [IP_HOST, "/"];
+    if (signal?.aborted) return null;
+    const [host, path] = source !== "ipify" ? [TRACE_HOST, "/cdn-cgi/trace"] : [IP_HOST, "/"];
     if (!proxy) {
-      const res = await fetch(`${plain ? "http" : "https"}://${host}${path}`, { signal: stop.signal });
+      const res = await fetch(`${source === "http-trace" ? "http" : "https"}://${host}${path}`, { signal: stop.signal });
       if (!res.ok || !res.body) {
         await res.body?.cancel();
         return null;

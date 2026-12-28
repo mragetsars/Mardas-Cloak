@@ -40,3 +40,10 @@ export async function verifiedPair(exe: string): Promise<boolean> {
   const pins = windowsTools();
   return await matchesFile(exe, pins.exe) && await matchesFile(join(dirname(exe), "wintun.dll"), pins.dll);
 }
+
+/**
+ * Before a script whose answer is read: its output in UTF-8, as it's read here. Else it's in the console's own code
+ * page, where a name of other letters (an adapter's, "Беспроводная сеть") comes as "????". Not in ps(): the network
+ * helper (helper.ts) knows its commands by their every letter.
+ */
+export const UTF8_OUT = "try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch {}; ";

@@ -168,10 +168,10 @@ export async function serveShare(opts: { name: string; version?: string; apk: st
     } catch {
       /* gone: updated meanwhile */
     }
-    const file = size && apk.version ? `/Foxhole-${apk.version}.apk` : null;
+    const file = size && apk.version ? `/Mardas-Cloak-${apk.version}.apk` : null;
     if (req.method !== "GET") return void res.writeHead(405).end();
     if (file && path === file) {
-      res.writeHead(200, { "content-type": "application/vnd.android.package-archive", "content-length": size, "content-disposition": `attachment; filename="Foxhole-${apk.version}.apk"` });
+      res.writeHead(200, { "content-type": "application/vnd.android.package-archive", "content-length": size, "content-disposition": `attachment; filename="Mardas-Cloak-${apk.version}.apk"` });
       return void createReadStream(apk.file as string).on("error", () => res.destroy()).pipe(res);
     }
     if (path !== "/") return void res.writeHead(404).end();
@@ -191,39 +191,39 @@ export async function serveShare(opts: { name: string; version?: string; apk: st
 function page(o: { name: string; apk: ApkNow; href: string | null; size: number; computer: boolean; t: Words; lang: string }): string {
   const { apk, t } = o;
   const from = o.name.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
-  const there = `<b>${from || "Foxhole"}</b>`;
+  const there = `<b>${from || "Mardas Cloak"}</b>`;
   const mb = Math.round(o.size / 1e6);
   // a computer's: the app's still on its way to it, or it couldn't get it; the page asks again every few seconds
   const wait = !o.href && o.computer;
   const get = o.href && o.computer
-    ? `<a class="btn" href="${o.href}">${t`Download Foxhole ${apk.version}`}</a>
+    ? `<a class="btn" href="${o.href}">${t`Download Mardas Cloak ${apk.version}`}</a>
 <ol>${t`<li>Chrome warns before it downloads an app from outside Google Play: tap <b>Keep</b>, then <b>Download anyway</b>.</li>`}
 ${t`<li>Open it, and let Chrome install apps when Android asks. Then tap <b>Install</b>.</li>`}
-${t`<li>Open Foxhole and tap <b>Sign in from another device</b>: ${there} signs it in.</li>`}</ol>
+${t`<li>Open Mardas Cloak and tap <b>Sign in from another device</b>: ${there} signs it in.</li>`}</ol>
 <p class="fine">${t`For Android phones and TVs · ${mb} MB, from ${there} over this Wi-Fi: no internet needed.`}</p>`
     : o.href
-      ? `<a class="btn" href="${o.href}">${t`Download Foxhole ${apk.version}`}</a>
+      ? `<a class="btn" href="${o.href}">${t`Download Mardas Cloak ${apk.version}`}</a>
 <p class="fine">${t`For Android phones and TVs · ${mb} MB. Chrome warns before it downloads an app from outside Google Play: tap <b>Keep</b>, then <b>Download anyway</b>. Let it install apps when Android asks, install, then come back here.`}</p>`
       : wait && apk.error && !apk.getting
-        ? `<p>${t`${there} couldn't get Foxhole for this phone. See why there, and try again: this page follows.`}</p>`
+        ? `<p>${t`${there} couldn't get Mardas Cloak for this phone. See why there, and try again: this page follows.`}</p>`
         : wait
-          ? `<p class="wait"><i></i>${apk.progress != null ? t`${there} is getting Foxhole for this phone: ${apk.progress}%` : t`${there} is getting Foxhole for this phone…`}</p>
+          ? `<p class="wait"><i></i>${apk.progress != null ? t`${there} is getting Mardas Cloak for this phone: ${apk.progress}%` : t`${there} is getting Mardas Cloak for this phone…`}</p>
 <p class="fine">${t`This page shows its download as soon as it's there.`}</p>`
-          : `<p>${t`Foxhole for Android, Windows, Mac and Linux is on <a href="https://github.com/DierCohen/foxhole-vpn/releases/latest">GitHub</a>; or get it from a phone that has it, on the same Wi-Fi: <b>Settings → Share Foxhole</b>.`}</p>`;
+          : `<p>${t`Mardas Cloak for Android, Windows, Mac and Linux is on <a href="https://github.com/DierCohen/foxhole-vpn/releases/latest">GitHub</a>; or get it from a phone that has it, on the same Wi-Fi: <b>Settings → Share Mardas Cloak</b>.`}</p>`;
   // no iPhone app: what a computer's Foxhole can do for one
-  const ios = o.computer ? `<p id="ios" hidden>${t`There's no Foxhole for iPhone. Foxhole on ${there} can still open blocked sites on it: there, <b>Settings → Smart DNS for a TV or console</b>.`}</p>` : "";
+  const ios = o.computer ? `<p id="ios" hidden>${t`There's no Mardas Cloak for iPhone. Mardas Cloak on ${there} can still open blocked sites on it: there, <b>Settings → Smart DNS for a TV or console</b>.`}</p>` : "";
   return `<!doctype html><html lang="${o.lang === "fa" || o.lang === "ru" ? o.lang : "en"}"${o.lang === "fa" ? ' dir="rtl"' : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Foxhole</title><style>body{font:17px/1.5 system-ui,sans-serif;background:#07060c;color:#f6f3fb;margin:0;padding:32px 24px;text-align:center}
-.btn{display:inline-block;margin:14px 0;padding:14px 26px;border-radius:14px;background:#ff7a1a;color:#fff;font-weight:700;text-decoration:none;border:0;font:inherit}
+<title>Mardas Cloak</title><style>body{font:17px/1.5 system-ui,sans-serif;background:#07060c;color:#f6f3fb;margin:0;padding:32px 24px;text-align:center}
+.btn{display:inline-block;margin:14px 0;padding:14px 26px;border-radius:14px;background:#742bf4;color:#fff;font-weight:700;text-decoration:none;border:0;font:inherit}
 p{color:#cfc8dc}.fine{font-size:14px;color:#9d95ad}a{color:#ffb070}h3{margin-top:36px}b{unicode-bidi:isolate}
 ol{max-width:30em;margin:6px auto;padding-inline-start:1.4em;text-align:start;color:#cfc8dc;font-size:15px}li{margin:6px 0}
-.wait i{display:inline-block;width:14px;height:14px;margin-inline-end:10px;border:2px solid #ff7a1a;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.wait i{display:inline-block;width:14px;height:14px;margin-inline-end:10px;border:2px solid #742bf4;border-right-color:transparent;border-radius:50%;vertical-align:-2px;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
 input{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #3a3346;background:#15121d;color:#f6f3fb;font:13px ui-monospace,monospace;direction:ltr}</style></head>
-<body><h2>${from ? t`Foxhole from ${from}` : "Foxhole"}</h2><p>${t`Firefox's free VPN, on this device too.`}</p>
+<body><h2>${from ? t`Mardas Cloak from ${from}` : "Mardas Cloak"}</h2><p>${t`Firefox's free VPN, on this device too.`}</p>
 <div id="get">${get}</div>${ios}
-<div id="s" hidden><h3>${t`Settings from ${from || "Foxhole"}`}</h3><p>${t`Their bridge, VPN relay or split tunneling, for Foxhole here.`}</p>
-<a class="btn" id="open" hidden>${t`Open in Foxhole`}</a>
-<p class="fine">${t`Or copy this link, then in Foxhole: <b>Settings → Import settings</b>.`}</p>
+<div id="s" hidden><h3>${t`Settings from ${from || "Mardas Cloak"}`}</h3><p>${t`Their bridge, VPN relay or split tunneling, for Mardas Cloak here.`}</p>
+<a class="btn" id="open" hidden>${t`Open in Mardas Cloak`}</a>
+<p class="fine">${t`Or copy this link, then in Mardas Cloak: <b>Settings → Import settings</b>.`}</p>
 <input id="link" readonly><button class="btn" id="copy" type="button">${t`Copy the link`}</button></div>
 <script>var ios=${o.computer}&&/iPhone|iPad|iPod/.test(navigator.userAgent);if(ios){document.getElementById("get").hidden=true;document.getElementById("ios").hidden=false}
 else if(${wait})setTimeout(function(){location.reload()},3000);

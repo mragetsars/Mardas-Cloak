@@ -18,7 +18,7 @@ object Links {
     "relay" to "$REPO#where-vpnmozillaorg-is-blocked-eg-iran",
     "gas" to "https://script.google.com/home",
     "cloudflare" to "https://dash.cloudflare.com/",
-    "telegram" to "https://t.me/FoxKnocks", // Foxhole's channel: its news and new versions
+    "telegram" to "https://t.me/FoxKnocks", // Mardas Cloak's channel: its news and new versions
     "privacy" to "https://$PRIVACY", "privacy-fa" to "https://$PRIVACY#fa", "privacy-ru" to "https://$PRIVACY#ru", // what usage reports are
   )
   private val TELEGRAM = Regex("""^tg://socks\?server=127\.0\.0\.1&port=\d{1,5}$""")

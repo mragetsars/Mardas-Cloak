@@ -1,3 +1,4 @@
+import { UTF8_OUT } from "./windows-tools.js";
 // Windows global routing. Same plan as the Linux/macOS paths, with Windows tools:
 // tun2socks creates a Wintun adapter, `netsh` gives it an address and steers
 // traffic (0/1 + 128/1 beat the default route without replacing it), an NRPT
@@ -18,8 +19,10 @@ import { readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startDnsForwarder, type DnsForwarder } from "./dns.js";
-import { PRIVATE_CIDRS, DOH_HOST, stopProcess, directPriv, OtherVpnError, runningVpnApps, SPLIT_ROUTES, addressOf, guardianAddress, type GlobalSessionOptions, type Priv, type Rerouter } from "./global.js";
+import { DOH_HOST, startDnsForwarder, type DnsForwarder } from "./dns.js";
+import { PRIVATE_CIDRS, addressOf, guardianAddress, type GlobalSessionOptions, type Rerouter, type Priv } from "./routing.js";
+import { stopProcess, directPriv } from "./routing-process.js";
+import { OtherVpnError, runningVpnApps, SPLIT_ROUTES } from "./vpn-detection.js";
 import { pinGuardian } from "./guardian.js";
 import { WIN_KS_RULES } from "./killswitch.js";
 import { logStream } from "./log.js";
@@ -36,13 +39,6 @@ const TAG = "foxhole-vpn"; // names our firewall rules and NRPT rule, for cleanu
 export const ps = (script: string): string[] => [
   "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script,
 ];
-
-/**
- * Before a script whose answer is read: its output in UTF-8, as it's read here. Else it's in the console's own code
- * page, where a name of other letters (an adapter's, "Беспроводная сеть") comes as "????". Not in ps(): the network
- * helper (helper.ts) knows its commands by their every letter.
- */
-export const UTF8_OUT = "try { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) } catch {}; ";
 
 async function psOut(script: string): Promise<string> {
   const [cmd, ...args] = ps(UTF8_OUT + script);
@@ -515,10 +511,10 @@ export class WindowsRouting implements Rerouter<WinWatch> {
 
     // a door's is its own, a bridged one's its bridge's (serverlist.ts). Guardian too, while DNS still works: renewing
     // the pass must not need the tunnel.
-    const [serverIp, guardianIp] = await Promise.all([addressOf(server), guardianAddress()]);
+    const [serverIp, guardianIp] = await Promise.all([addressOf(server), server.personal ? null : guardianAddress()]);
     server.ip = serverIp;
-    pinGuardian(guardianIp);
-    this.#pinnedIps = [...new Set([serverIp, guardianIp])];
+    if (guardianIp) pinGuardian(guardianIp);
+    this.#pinnedIps = guardianIp ? [...new Set([serverIp, guardianIp])] : [serverIp];
     this.#orig = up;
 
     const step = async (add: string[], del: string[]) => {
@@ -566,7 +562,7 @@ export class WindowsRouting implements Rerouter<WinWatch> {
     const delFw = ["netsh", "advfirewall", "firewall", "delete", "rule", `name=${TAG}`];
     try {
       await step(fw(["protocol=any", "remoteip=2000::/3"]), delFw);
-      await priv.run(fw(["protocol=UDP", "remoteport=443"]));
+      await this.quicPolicy(!!server.personal);
       const profiles = await exec("reg", ["query", FIREWALL_KEY, "/s", "/v", "EnableFirewall"], { windowsHide: true }).then((r) => r.stdout, () => "");
       if (firewallOff(profiles)) dns += " · Windows Firewall is off: IPv6 NOT blocked, may bypass the VPN";
     } catch {
@@ -596,6 +592,16 @@ export class WindowsRouting implements Rerouter<WinWatch> {
         /* route already present */
       });
     }
+  }
+
+  #quicBlocked = false;
+  async quicPolicy(personal: boolean): Promise<void> {
+    if (this.#quicBlocked === !personal) return;
+    const action = personal ? ["delete", "rule", "name=" + TAG] : ["add", "rule", "name=" + TAG, "dir=out", "action=block"];
+    try {
+      await this.#o.priv.run(["netsh", "advfirewall", "firewall", ...action, "protocol=UDP", "remoteport=443"]);
+      this.#quicBlocked = !personal;
+    } catch { /* Older helpers may not support selective rule removal. */ }
   }
 
   /** Pins one more VPN server (a country switch), kept across re-pins. */

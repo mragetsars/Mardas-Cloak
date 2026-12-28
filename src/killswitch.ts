@@ -10,7 +10,7 @@
 // (which beat any allow rule, Store apps' and Windows' own too). On Linux and macOS the root script makes the rules
 // itself from addresses it checks (helper.ts); on Windows the helper's allow-list matches each command whole.
 import { isIPv4 } from "node:net";
-import { PRIVATE_CIDRS, type Priv } from "./global.js";
+import { PRIVATE_CIDRS, type Priv } from "./routing.js";
 
 // The local network, let out but for DNS: the private ranges, link-local, multicast and DHCP's broadcast. A function:
 // global.ts imports this file, so PRIVATE_CIDRS isn't there yet as it loads.

@@ -303,8 +303,8 @@ private fun Brand(phone: Boolean, word: Boolean, bounds: MutableState<Rect?>? = 
     modifier = modifier.onGloballyPositioned { bounds.value = it.boundsInRoot() }.tap(8.dp, label = w.t("Version"), onClick = onTap)
   }
   Row(modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    Image(painterResource(R.drawable.fox), null, Modifier.size(if (phone) 24.dp else 28.dp))
-    if (word) Line(w.t("Foxhole Minimal"), baseText().css(15f, 650, p.ink, lineHeight = 1.2f))
+    Image(painterResource(R.drawable.ic_cloak), null, Modifier.size(if (phone) 24.dp else 28.dp))
+    if (word) Line(w.t("Mardas Cloak"), baseText().css(15f, 650, p.ink, lineHeight = 1.2f))
   }
 }
 
@@ -391,9 +391,9 @@ private fun AccountChip(s: State, phone: Boolean, nav: Nav) {
   // signed out (controller.js #guest), it brings the sign-in screen up, as its "?" asks (app.js "account")
   val guest = s.guest != null
   Chip(
-    if (guest) w.t("Sign in") else w.t("Account and settings"), start = 8.dp, end = if (name) 12.dp else 8.dp,
-    active = if (guest) null else nav.sheet == SheetId.ACCOUNT,
-    onClick = { if (guest) Client.fire("showSignIn") else nav.toggle(SheetId.ACCOUNT) },
+    w.t("Account"), start = 8.dp, end = if (name) 12.dp else 8.dp,
+    active = nav.sheet == SheetId.ACCOUNT,
+    onClick = { nav.toggle(SheetId.ACCOUNT) },
   ) {
     Avatar(s.email)
     if (name) Line(s.email ?: if (guest) w.t("Sign in") else w.t("Mozilla account"), baseText().css(13f, 600, p.ink2), Modifier.widthIn(max = 150.dp))
@@ -525,7 +525,7 @@ private fun UpdateTip(s: State, nav: Nav, pill: Rect?, toasting: Boolean, aside:
   val last = remember { arrayOfNulls<Update>(1) }
   if (now != null) last[0] = now
   val up = last[0] ?: return
-  val title = w.t("Foxhole {} is out", up.version)
+  val title = w.t("Mardas Cloak {} is out", up.version)
   val action = updateWords(up, w, w.t("Update now"))
   Popover(
     pill, on, k,
@@ -577,7 +577,7 @@ private fun VersionTip(s: State, nav: Nav, brand: Rect?, open: MutableState<Bool
       .padding(horizontal = 14.dp, vertical = 9.dp),
   ) {
     Column {
-      CssText(w.t("Foxhole Minimal"), style = baseText().css(13.5f, 700, p.ink, lineHeight = 1.3f))
+      CssText(w.t("Mardas Cloak"), style = baseText().css(13.5f, 700, p.ink, lineHeight = 1.3f))
       CssText(w.t("Version {}", s.version), style = baseText().css(12.5f, 650, p.ink2, lineHeight = 1.3f).merge(TextStyle(fontFeatureSettings = "tnum")), maxLines = 1)
     }
   }
@@ -680,14 +680,33 @@ private fun DrawScope.tipArrow(edge: Color, surface: Color) {
 }
 
 @Composable
+private fun Cable(connected: Boolean, height: Dp) {
+  val travel by animateFloatAsState(
+    if (connected) 1f else 0f, tween(if (Motion.still) 0 else 320), label = "cable"
+  )
+  // Both layers occupy the same 240 × 140 viewport. Keep physical left/right in RTL.
+  Box(Modifier.size(height * (240f / 140f), height)) {
+    Image(
+      painterResource(if (connected) R.drawable.cable_plug_on else R.drawable.cable_plug_off),
+      null, Modifier.fillMaxSize().graphicsLayer { translationX = size.width * (23f / 240f) * travel },
+    )
+    Image(
+      painterResource(if (connected) R.drawable.cable_socket_on else R.drawable.cable_socket_off),
+      null, Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * (23f / 240f) * travel },
+    )
+  }
+}
+
+@Composable
 private fun Hero(s: State, nav: Nav, orbFocus: FocusRequester, toasting: MutableState<Boolean>? = null) {
   val screen = LocalScreen.current
   val m = remember(screen) { HomeSize(screen) }
   val phase = s.phase
-  val country = s.country(s.connecting ?: s.global ?: s.active ?: s.paused?.code ?: s.selected)
+  val target = s.connecting ?: s.global ?: s.active ?: s.paused?.code ?: s.selected
+  val country = s.country(target)
   val (title, sub, label) = heroWords(s, phase, country, screen.tv)
   val busy = phase == Phase.BUSY || s.restoring
-  val awake = !busy && s.lost == null && (phase == Phase.ON || phase == Phase.GLOBAL)
+  val awake = !busy && s.lost == null && !s.profiles.stopped && (phase == Phase.ON || phase == Phase.GLOBAL)
 
   Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
     Column(
@@ -696,12 +715,13 @@ private fun Hero(s: State, nav: Nav, orbFocus: FocusRequester, toasting: Mutable
     ) {
       Toast(s, nav, toasting, orbFocus)
       Spacer(Modifier.height(if (screen.short) 8.dp else 16.dp))
-      Image(
+      if (target?.startsWith("cfg-") == true) Cable(awake, m.face)
+      else Image(
         painterResource(if (awake) R.drawable.connection_awake else R.drawable.connection_asleep),
         null, Modifier.size(m.face),
       )
       Spacer(Modifier.height(12.dp))
-      Status(title, sub, active = awake, busy = busy, warning = s.lost != null)
+      Status(title, sub, active = awake, busy = busy, warning = s.lost != null || s.profiles.stopped, config = target?.startsWith("cfg-") == true)
       if (awake && !s.ipChecking && !s.relayOn && s.ip != null) {
         val p = LocalPalette.current
         val w = LocalWords.current
@@ -735,12 +755,13 @@ private fun heroWords(s: State, ph: Phase, c: Country?, tv: Boolean): Triple<Str
   return when {
     s.restoring -> Triple(w.t("Restoring…"), w.t("Putting your routes and DNS back"), w.t("Wait"))
     ph == Phase.BUSY -> Triple(if (s.connecting != null) w.t("Connecting…") else w.t("Working…"), s.message?.text ?: "", if (s.cancellable) w.t("Cancel") else w.t("Wait"))
+    s.profiles.stopped -> Triple(w.profile("stopped"), w.profile("retry"), w.t("Disconnect"))
     s.lost != null -> {
       val cut = s.lost == "cut"
       Triple(
         if (cut) w.t("International internet looks cut off") else w.t("You're offline"),
-        if (s.relayOn) (if (cut) w.t("Foxhole reconnects through your relay by itself once it's back") else w.t("Foxhole reconnects through your relay by itself once you're back online"))
-        else if (cut) w.t("Foxhole reconnects to {} by itself once it's back", where) else w.t("Foxhole reconnects to {} by itself once you're back online", where),
+        if (s.relayOn) (if (cut) w.t("Mardas Cloak reconnects through your relay by itself once it's back") else w.t("Mardas Cloak reconnects through your relay by itself once you're back online"))
+        else if (cut) w.t("Mardas Cloak reconnects to {} by itself once it's back", where) else w.t("Mardas Cloak reconnects to {} by itself once you're back online", where),
         w.t("Disconnect"),
       )
     }
@@ -748,6 +769,11 @@ private fun heroWords(s: State, ph: Phase, c: Country?, tv: Boolean): Triple<Str
     ph == Phase.ON && s.relayOn -> Triple(
       w.t("Relay on"),
       w.t("Through your Google script · apps set to use the proxy"),
+      w.t("Disconnect"),
+    )
+    ph == Phase.GLOBAL && (s.splitSummary != null || s.split.push) -> Triple(
+      w.t("Connected"),
+      listOfNotNull(whereOn, s.splitSummary, w.t("Notifications around the VPN").takeIf { s.split.push }).joinToString(" · "),
       w.t("Disconnect"),
     )
     ph == Phase.GLOBAL -> Triple(w.t("Fully protected"), w.t("{} · all of this {}'s traffic", whereOn, device), w.t("Disconnect"))
@@ -769,10 +795,10 @@ private fun heroWords(s: State, ph: Phase, c: Country?, tv: Boolean): Triple<Str
 }
 
 @Composable
-private fun Status(title: String, sub: String, active: Boolean, busy: Boolean, warning: Boolean) {
+private fun Status(title: String, sub: String, active: Boolean, busy: Boolean, warning: Boolean, config: Boolean) {
   val p = LocalPalette.current
   val color = when {
-    active -> p.mint
+    active -> if (config) p.cloak else p.mint
     busy || warning -> p.amber
     else -> p.ink4
   }
@@ -817,7 +843,7 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
   val small = baseText().css(12f, 400, p.ink3)
   val lists = s.shield.lists.filter { it.on }
   val names = listsShown()
-  val forWhat = w.t("for the whole system") // off too: Android has no Proxy only (main.mjs whole())
+  val forWhat = if (s.splitSummary != null || s.split.push) w.t("Tap to change") else w.t("for the whole system")
   val location: @Composable (Modifier) -> Unit = { mod ->
     Box(mod) {
       rememberMinute() // "Fastest here"'s line says how long ago it was heard
@@ -825,8 +851,8 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
       val fast = s.country(FASTEST)
       val l = if (s.selected == FASTEST && fast != null && c != null && c.code == fast.to) fast else c
       Card(
-        { if (l != null) Flag(l.code, 28.dp) else CardIcon(R.drawable.ic_globe) },
-        w.t("Location"),
+        { if (l?.code?.startsWith("cfg-") == true) CardIcon(R.drawable.ic_plug) else if (l != null) Flag(l.code, 28.dp) else CardIcon(R.drawable.ic_globe) },
+        if (l?.code?.startsWith("cfg-") == true) w.profile("mine") else w.t("Location"),
         { Line(l?.name ?: w.t("Pick a location"), v, maxLines = 2) },
         // the one picked is blocked here (ServerCheck), said before it's tried: not once it's connected. "Fastest here":
         // where it goes now (Locations.kt fastestLine)
@@ -873,8 +899,8 @@ private fun Cards(s: State, c: Country?, nav: Nav, m: HomeSize) {
       Card(
         { CardIcon(R.drawable.ic_split) },
         w.t("Split tunneling"),
-        { Line(sum ?: w.t("Off"), if (sum != null) v else v.merge(TextStyle(color = p.ink3)), maxLines = 2) },
-        { Line(if (sum != null) forWhat else w.t("everything through the {}", if (s.relayOn) w.t("relay") else "VPN"), small) },
+        { Line(sum ?: if (s.split.push) w.t("Notifications around the VPN") else w.t("Off"), if (sum != null || s.split.push) v else v.merge(TextStyle(color = p.ink3)), maxLines = 2) },
+        { Line(if (sum != null || s.split.push) forWhat else w.t("everything through the {}", if (s.relayOn) w.t("relay") else "VPN"), small) },
         Modifier.fillMaxSize(), onClick = { nav.open(SheetId.SPLIT) }, end = { Chevron() },
       )
     }

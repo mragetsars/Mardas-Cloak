@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const home = (process.env.HOME = process.env.USERPROFILE = mkdtempSync(join(tmpdir(), "foxhole-gui-motion-"))); // userHome()
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const make = () => new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 const settingsFile = join(home, ".config", "foxhole-vpn", "settings.json");
 const settings = () => (existsSync(settingsFile) ? JSON.parse(readFileSync(settingsFile, "utf8")) : {});

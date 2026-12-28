@@ -180,7 +180,7 @@ fun ColumnScope.BridgeSum(s: State, nav: Nav) {
   val tv = LocalTv.current
   val st = s.settings
   IconLabel(R.drawable.ic_shield, w.t("Bridge"), tint = BridgeOrange.ink)
-  Hint(w.t("Your own Cloudflare Worker carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Foxhole's updates where they're blocked. It's tried first."))
+  Hint(w.t("Your own Cloudflare Worker carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Mardas Cloak's updates where they're blocked. It's tried first."))
   Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
     WaySumRow(
       R.drawable.ic_cloudflare, w.t("Cloudflare Bridge"),
@@ -198,7 +198,7 @@ fun ColumnScope.BridgeSum(s: State, nav: Nav) {
   val old = st.bridges.firstOrNull { it.old }
   val spent = st.bridges.isNotEmpty() && st.bridges.all { it.day.spent != null }
   val warn = when {
-    now?.need == "stop" -> w.t("{}'s Worker must be updated before Foxhole uses it again: open Manage.", now.host)
+    now?.need == "stop" -> w.t("{}'s Worker must be updated before Mardas Cloak uses it again: open Manage.", now.host)
     now != null -> w.t("{}'s Worker must be updated now: open Manage.", now.host)
     bad != null -> w.t("{} doesn't work: {}.", bad.host, w.tr(bad.fault) ?: "")
     old != null -> w.t("{}'s Worker is an older one: update it in Manage.", old.host)
@@ -232,8 +232,8 @@ fun ColumnScope.RelaySum(s: State, nav: Nav) {
   IconLabel(R.drawable.ic_relay, w.t("Relay"), tint = RelayColors.ink)
   // a TV has no Relay row: nothing of Locations
   Hint(
-    if (tv) w.t("Your own Google script reaches Mozilla for Foxhole where neither Mozilla nor the bridge answers.")
-    else w.t("Your own Google script reaches Mozilla for Foxhole where neither Mozilla nor the bridge answers, and is a location of its own while it's on."),
+    if (tv) w.t("Your own Google script reaches Mozilla for Mardas Cloak where neither Mozilla nor the bridge answers.")
+    else w.t("Your own Google script reaches Mozilla for Mardas Cloak where neither Mozilla nor the bridge answers, and is a location of its own while it's on."),
   )
   Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
     WaySumRow(
@@ -363,8 +363,8 @@ fun ColumnScope.WaysDialog(s: State, nav: Nav, first: FocusRequester) {
     Column(Modifier.weight(1f)) {
       CssText(if (bridge) w.t("Cloudflare Bridge") else w.t("Google Relay"), style = baseText().css(19f, 650, lineHeight = 1.25f), maxLines = 2)
       CssText(
-        if (bridge) w.t("A free Worker on your own Cloudflare account carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Foxhole's updates where they're blocked.")
-        else w.t("A free Apps Script on your own Google account reaches Mozilla for Foxhole where neither Mozilla nor the bridge answers, or Mozilla refuses your country."),
+        if (bridge) w.t("A free Worker on your own Cloudflare account carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Mardas Cloak's updates where they're blocked.")
+        else w.t("A free Apps Script on your own Google account reaches Mozilla for Mardas Cloak where neither Mozilla nor the bridge answers, or Mozilla refuses your country."),
         Modifier.padding(top = 2.dp), style = baseText().css(12.5f, 400, p.ink3),
       )
     }
@@ -372,7 +372,7 @@ fun ColumnScope.WaysDialog(s: State, nav: Nav, first: FocusRequester) {
   }
   // what it gives, and getting one here (.way-intro): in the way's colors, where the two ways' cards were
   val points = if (bridge) listOf(w.t("All of Firefox VPN, for every app: no certificate"), w.t("Firefox VPN's connection stays encrypted through it"), w.t("100,000 free requests a day for each account"))
-  else listOf(w.t("Web pages only, through Foxhole's own certificate"), w.t("Your script reads the pages it carries"), w.t("About 20,000 free fetches a day for each account"))
+  else listOf(w.t("Web pages only, through Mardas Cloak's own certificate"), w.t("Your script reads the pages it carries"), w.t("About 20,000 free fetches a day for each account"))
   val list: @Composable (Modifier) -> Unit = { m ->
     Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) {
       for (pt in points) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -558,8 +558,8 @@ private fun BridgeTable(s: State, nav: Nav) {
           }
           if (b.fault != null) CssText(w.t("It doesn't work: {}.", w.tr(b.fault) ?: ""), style = baseText().css(11.5f, 500, p.rose))
           if (b.now) CssText(
-            (if (!tv) (if (b.need == "stop") w.t("Its Worker must be updated before Foxhole uses it again: copy its code, and paste it over the old one at Cloudflare.") else w.t("Its Worker must be updated now: copy its code, and paste it over the old one at Cloudflare."))
-            else if (b.need == "stop") w.t("Its Worker must be updated before Foxhole uses it again: update it on the computer it was made on (Settings → Bridge there, or <b>foxhole bridge update</b>). The link stays the same.")
+            (if (!tv) (if (b.need == "stop") w.t("Its Worker must be updated before Mardas Cloak uses it again: copy its code, and paste it over the old one at Cloudflare.") else w.t("Its Worker must be updated now: copy its code, and paste it over the old one at Cloudflare."))
+            else if (b.need == "stop") w.t("Its Worker must be updated before Mardas Cloak uses it again: update it on the computer it was made on (Settings → Bridge there, or <b>foxhole bridge update</b>). The link stays the same.")
             else w.t("Its Worker must be updated now: update it on the computer it was made on (Settings → Bridge there, or <b>foxhole bridge update</b>). The link stays the same.")).let(::plain),
             style = baseText().css(11.5f, 600, p.amber),
           )
@@ -609,7 +609,7 @@ private fun BridgeTable(s: State, nav: Nav) {
     }
     (d.linkWhy ?: liveWhy)?.let { NoteLine(Note("error", it)) }
     AccountsTip(kept.map { it.account ?: it.host }.toSet().size)
-    Hint("${w.t("This device's requests and data through each today. Cloudflare gives each account 100,000 requests a day, from midnight UTC: with several, Foxhole shares the work between them.")} ${w.t("Cloudflare's terms don't allow a VPN or proxy on its services: the account is yours, and so is the call.")}", size = 12f)
+    Hint("${w.t("This device's requests and data through each today. Cloudflare gives each account 100,000 requests a day, from midnight UTC: with several, Mardas Cloak shares the work between them.")} ${w.t("Cloudflare's terms don't allow a VPN or proxy on its services: the account is yours, and so is the call.")}", size = 12f)
   }
 }
 
@@ -769,7 +769,7 @@ private fun RelayTable(s: State, nav: Nav) {
       d.relayWhy?.let { NoteLine(Note("error", it)) }
     }
     RelayCheck(s, nav.settings)
-    Hint(w.t("This device's fetches and data through each today. Google gives each account about 20,000 fetches a day: with several, Foxhole shares the sites between them, and of three or more keeps the last as a spare."), size = 12f)
+    Hint(w.t("This device's fetches and data through each today. Google gives each account about 20,000 fetches a day: with several, Mardas Cloak shares the sites between them, and of three or more keeps the last as a spare."), size = 12f)
   }
 }
 
@@ -928,9 +928,9 @@ private fun BridgeNote(hub: Boolean, guest: Boolean, close: () -> Unit) {
       CssText(w.t("Why through the bridge?"), style = baseText().css(13.5f, 700, Color(0xFFFFE2C4), lineHeight = 1.3f))
       CssText(
         when {
-          !hub -> w.t("This network blocks Firefox VPN's servers for this location. Foxhole reaches them through your bridge, your own Cloudflare Worker, which the network lets through.")
+          !hub -> w.t("This network blocks Firefox VPN's servers for this location. Mardas Cloak reaches them through your bridge, your own Cloudflare Worker, which the network lets through.")
           guest -> w.t("Without a Mozilla account, Fox Knocks Hub's proxies go through your bridge, your own Cloudflare Worker: the network sees it, not them.")
-          else -> w.t("This network blocks Firefox VPN's servers and the hub's proxies here. Foxhole reaches the hub's through your bridge, your own Cloudflare Worker, which the network lets through.")
+          else -> w.t("This network blocks Firefox VPN's servers and the hub's proxies here. Mardas Cloak reaches the hub's through your bridge, your own Cloudflare Worker, which the network lets through.")
         },
         style = baseText().css(12f, 500, p.ink2, lineHeight = 1.45f),
       )

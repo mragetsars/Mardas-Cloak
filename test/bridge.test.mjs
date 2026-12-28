@@ -292,7 +292,7 @@ assert.match(await checkBridge(LINK.replace(KEY, "another-key-000")), /doesn't t
 assert.match(await checkBridge(`https://127.0.0.1:${closedPort}/${KEY}`), /can't be reached \(ECONNREFUSED\)/);
 {
   const page = https.createServer(keys, (_, res) => res.end("<html>a site</html>"));
-  assert.match(await checkBridge(`https://127.0.0.1:${await listen(page)}/${KEY}`), /isn't a Foxhole bridge \(it answered 200\)/);
+  assert.match(await checkBridge(`https://127.0.0.1:${await listen(page)}/${KEY}`), /isn't a Mardas Cloak bridge \(it answered 200\)/);
   page.close();
   const mute = tls.createServer(keys, (s) => s.on("error", () => {}));
   assert.match(await checkBridge(`https://127.0.0.1:${await listen(mute)}/${KEY}`, 300), /doesn't answer on this network/);
@@ -311,8 +311,8 @@ assert.match(await checkBridge(`https://127.0.0.1:${closedPort}/${KEY}`), /can't
   assert.deepEqual(notABridge(at, 500, "error code: 1101"), { fault: "code", why: "its Worker fails at Cloudflare (error 1101): paste its code there again" });
   assert.match(notABridge(at, 403, "error code: 1020").why, /^Cloudflare answers in its Worker's place \(error 1020\)/);
   assert.match(notABridge(at, 530, "").why, /\(530\): it may be blocked there$/);
-  assert.match(notABridge(at, 200, "<html>").why, /isn't a Foxhole bridge \(it answered 200\)/);
-  assert.match(notABridge("https://example.com/the-key-0123456789", 503, "error code: 1101").why, /isn't a Foxhole bridge \(it answered 503\)/, "a domain of the user's own doesn't say it's Cloudflare's");
+  assert.match(notABridge(at, 200, "<html>").why, /isn't a Mardas Cloak bridge \(it answered 200\)/);
+  assert.match(notABridge("https://example.com/the-key-0123456789", 503, "error code: 1101").why, /isn't a Mardas Cloak bridge \(it answered 503\)/, "a domain of the user's own doesn't say it's Cloudflare's");
   // one whose day is spent, and one that isn't there, told apart
   assert.equal((await askBridge(`https://127.0.0.1:${closedPort}/${KEY}`)).fault, "silent");
 }

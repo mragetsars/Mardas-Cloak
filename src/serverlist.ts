@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { isIPv4 } from "node:net";
 import { mozillaFetch } from "./guardian.js";
 import { hot } from "./hot.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import { bridgeFor, bridgeHost, parseBridge, useBridges } from "./bridge.js";
 import { bridgesOf, loadSettings } from "./settings.js";
 import { hubProxies, type HubProxy } from "./hub.js";
@@ -16,7 +16,17 @@ export const SERVERLIST_URL =
 // Reserved code for the anycast "recommended" entry; not a real country: it's the "Fox Knocks Hub" location's own (withDoors).
 const RECOMMENDED_CODE = "REC";
 
+export interface PersonalTransport {
+  meter?: { datagram(bytes: number): void; bytes(): number };
+  dial(target: { host: string; port: number }): Promise<import("node:net").Socket>;
+  associate(): Promise<{ socket: import("node:net").Socket; port: number }>;
+  check(): Promise<void>;
+  close(): void;
+  alive(): boolean;
+}
+
 export interface Server {
+  personal?: PersonalTransport;
   hostname: string;
   port: number;
   quarantined: boolean;

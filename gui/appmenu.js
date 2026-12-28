@@ -31,8 +31,8 @@ const str = (s) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/\r/g,
 /** The menu entry for the AppImage `file`, started with `args`. */
 export const menuEntry = (file, args = []) => `[Desktop Entry]
 Type=Application
-Name=Foxhole Minimal
-Comment=Foxhole VPN's desktop app: Firefox's free VPN for your whole system (unofficial)
+Name=Mardas Cloak
+Comment=Mardas Cloak VPN's desktop app: Firefox's free VPN for your whole system (unofficial)
 Exec=${[file, ...args].map(execArg).join(" ")}
 TryExec=${str(file)}
 Icon=foxhole-desktop
@@ -101,7 +101,7 @@ export function syncAppMenu({ appImage = null, appDir = null, args = [], state, 
   };
 
   const system = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":").filter((d) => d && d !== dataHome);
-  if (system.some((d) => existsSync(join(d, "applications", DESKTOP_FILE)))) return kind === "ours" ? takeOut("the system's Foxhole is in the menu") : null;
+  if (system.some((d) => existsSync(join(d, "applications", DESKTOP_FILE)))) return kind === "ours" ? takeOut("the system's Mardas Cloak is in the menu") : null;
   if (!appImage || kind === "user's") return null;
   let others = [];
   try {
@@ -110,7 +110,7 @@ export function syncAppMenu({ appImage = null, appDir = null, args = [], state, 
   if (others.some((n) => read(join(apps, n))?.toString().includes(appImage))) return kind === "ours" ? takeOut("another entry starts this AppImage") : null;
   if (kind === "none" && existsSync(state)) return null; // the user took it out
   const on = kind === "none" ? null : program(entry);
-  if (on && on !== appImage && runnable(on)) return null; // on another AppImage of Foxhole's, still there
+  if (on && on !== appImage && runnable(on)) return null; // on another AppImage of Mardas Cloak's, still there
 
   // the icons first: the menu shows the entry as soon as it's there
   const icons = [];

@@ -1,8 +1,9 @@
+import { installExtra } from "../../scripts/optional-engine.mjs";
 // Gets the Android app ready to build: Foxhole's core built (npm run build at the top) and copied into the app's files
 // with the screens' words, and the native parts fetched (and checked) into native/: Node for the phone
 // (nodejs-mobile), and the tunnel whole-system mode sends apps' connections through (hev-socks5-tunnel).
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { engineRelease, verifiedFile } from "../../scripts/artifacts.mjs";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -22,30 +23,16 @@ const TUNNEL = {
   sha256: "15ec8ed121663b562c99caa5bb602d1009f24e5b09e733438b81988f12feaaab",
 };
 
-/** Downloads `url` to `file` unless the file expected is there already, and checks it's that file. */
-async function fetchChecked({ url, sha256 }, file) {
-  const ok = () => existsSync(file) && createHash("sha256").update(readFileSync(file)).digest("hex") === sha256;
-  if (ok()) return;
-  console.log(`downloading ${url}`);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  if (!ok()) {
-    rmSync(file);
-    throw new Error(`${url} isn't the file expected: try again`);
-  }
-}
-
 mkdirSync(native, { recursive: true });
-await fetchChecked(TUNNEL, join(native, "hev-socks5-tunnel.aar"));
+await verifiedFile(TUNNEL, join(native, "hev-socks5-tunnel.aar"));
 if (!existsSync(join(native, "nodejs-mobile/bin"))) {
   const zip = join(native, "nodejs-mobile.zip");
-  await fetchChecked(NODE, zip);
+  await verifiedFile(NODE, zip);
   execFileSync("unzip", ["-q", "-o", zip, "bin/*", "-d", join(native, "nodejs-mobile")], { stdio: "inherit" });
   rmSync(zip);
 }
 
-// The core, as the desktop app has it (gui/: controller.js and updater.js over dist/)
+// The complete shared runtime, including the application layer.
 execFileSync("npm", ["run", "build"], { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
 
 rmSync(assets, { recursive: true, force: true });
@@ -53,8 +40,9 @@ const project = join(assets, "nodejs-project");
 const { version } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 mkdirSync(project, { recursive: true });
 writeFileSync(join(project, "package.json"), JSON.stringify({ name: "foxhole-core", version, type: "module" }, null, 2));
-for (const f of ["controller.js", "updater.js"]) cpSync(join(root, "gui", f), join(project, f));
+cpSync(join(mobile, "node/runtime.mjs"), join(project, "runtime.mjs"));
 for (const f of ["fa.js", "ru.js"]) cpSync(join(root, "gui/renderer", f), join(project, f)); // the notification's words
+cpSync(join(mobile, "node/profiles.mjs"), join(project, "profiles.mjs"));
 cpSync(join(mobile, "node/main.mjs"), join(project, "main.mjs"));
 cpSync(join(root, "gui/signinpage.js"), join(assets, "signinpage.js")); // Foxhole's part in Mozilla's sign-in page (ui/SignIn.kt Fxa.part): the desktop window's own
 cpSync(join(root, "dist"), join(project, "dist"), { recursive: true, filter: (src) => !src.endsWith(".png") }); // the screenshots, below
@@ -73,6 +61,19 @@ for (const kind of ["bridge", "relay"]) cpSync(join(root, "assets", kind), join(
 // Keep the notices for the variable Geist fonts bundled as native resources.
 const licenses = join(assets, "licenses");
 mkdirSync(licenses, { recursive: true });
+// Android extracts these verified PIE executables into the read-only native library directory.
+for (const [abi, arch] of [["arm64-v8a", "arm64-v8a"], ["x86_64", "amd64"]]) {
+  const release = engineRelease("android-" + arch);
+  const zip = join(native, release.file);
+  await verifiedFile(release, zip);
+  const dest = join(native, "engines", abi);
+  mkdirSync(dest, { recursive:true });
+  const extract = name => execFileSync("unzip", ["-p",zip,name], { maxBuffer:64 * 1024 * 1024 });
+  writeFileSync(join(dest, "libxray.so"), extract("xray"), { mode:0o755 });
+  writeFileSync(join(licenses, "Xray-LICENSE.txt"), extract("LICENSE"));
+  writeFileSync(join(licenses, "Xray-SOURCE.txt"), release.notice);
+  await installExtra(native, dest, licenses, "android", abi === "arm64-v8a" ? "arm64" : "amd64");
+}
 for (const file of ["geist-OFL.txt", "geist-mono-OFL.txt"]) {
   cpSync(join(root, "gui/renderer/fonts", file), join(licenses, file));
 }

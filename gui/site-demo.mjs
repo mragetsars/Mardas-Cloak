@@ -5,7 +5,6 @@
 //
 // Run it again after the window changes: npm run build && node gui/site-demo.mjs
 import fs from "node:fs";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -14,33 +13,20 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
 const out = path.join(root, "docs", "app");
 
-// The stand-in core, on a free port (7787 may be taken by an emulator's adb forward); its .js isn't marked a module
-const port = await new Promise((resolve) => {
-  const s = net.createServer().listen(0, "127.0.0.1", () => {
-    const { port } = s.address();
-    s.close(() => resolve(port));
-  });
-});
-const src = fs.readFileSync(path.join(root, "mobile/standin/assets/nodejs-project/controller.js"), "utf8");
-if (!src.includes("const PORT = 7787;")) throw new Error("the stand-in core's PORT line has changed: update gui/site-demo.mjs");
+// Exercise the same state builder as the Android debug overlay, without a network listener.
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foxhole-site-"));
-const dist = pathToFileURL(path.join(root, "dist")).href; // the core's build (npm run build), which the stand-in has beside it in the app
-fs.writeFileSync(path.join(tmp, "controller.mjs"), src.replace("const PORT = 7787;", `const PORT = ${port};`).replaceAll('from "./dist/', `from "${dist}/`));
-const { Controller } = await import(pathToFileURL(path.join(tmp, "controller.mjs")).href);
-const core = new Controller();
+let core;
+try {
+  fs.copyFileSync(path.join(root, "mobile/standin/assets/nodejs-project/controller.js"), path.join(tmp, "controller.mjs"));
+  fs.symlinkSync(path.join(root, "dist"), path.join(tmp, "dist"), "junction");
+  const { Controller } = await import(pathToFileURL(path.join(tmp, "controller.mjs")).href);
+  core = new Controller({ listen: false });
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
 
-/** The stand-in's state after `line` (its states' names, then JSON laid over them), as switch.mjs sets it. */
-async function stateOf(line) {
-  const reply = await new Promise((resolve, reject) => {
-    const sock = net.connect(port, "127.0.0.1", () => sock.write(`${line}\n`));
-    let buf = "";
-    sock.setEncoding("utf8");
-    sock.on("data", (d) => {
-      buf += d;
-      if (buf.includes("\n")) sock.end(), resolve(buf.trim());
-    });
-    sock.on("error", reject);
-  });
+function stateOf(line) {
+  const reply = core.switchState(line);
   if (!reply.startsWith("now:")) throw new Error(`stand-in: ${reply}`);
   return core.state();
 }
@@ -50,7 +36,7 @@ async function stateOf(line) {
 const version = JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8")).version;
 // no motion: the website's window follows the visitor's own reduced motion (app.js renderMotion), as nothing there looks at the device
 const common = { version, platform: "linux", badges: {}, news: null, posts: null, update: null, motion: undefined };
-// Each with the mode picked, the one shown while off (wantGlobal): the desktop core's (gui/controller.js), not the
+// Each with the mode picked, the one shown while off (wantGlobal): the desktop core's (src/application/controller.js), not the
 // stand-in's, as Android has only the whole system
 const STATES = {
   off: ["fastest", true],
@@ -61,7 +47,7 @@ const STATES = {
   offProxy: ["fastest", false],
 };
 const states = {};
-for (const [name, [line, wantGlobal]] of Object.entries(STATES)) states[name] = { ...(await stateOf(line)), ...common, wantGlobal };
+for (const [name, [line, wantGlobal]] of Object.entries(STATES)) states[name] = { ...stateOf(line), ...common, wantGlobal };
 // What the desktop core's state has over the stand-in's, a phone's: the kill switch (on, guarding whole-system mode) and
 // "Fox Knocks Hub", under Fastest here (controller.js #shownRows). And a bridge kept, as the window offers one where so few
 // locations answer: those this network blocks answer through it ("via Bridge")
@@ -133,6 +119,4 @@ html =
   '<script src="../tour.js" defer></script>\n' +
   html.slice(last);
 fs.writeFileSync(path.join(out, "index.html"), html);
-fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`docs/app: the window ${version}, ${Object.keys(states).length} states`);
-process.exit(0); // the stand-in's port listens on

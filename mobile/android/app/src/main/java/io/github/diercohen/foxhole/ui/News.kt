@@ -551,7 +551,7 @@ fun NewsCard(n: Posts, nav: Nav) {
 @Composable
 fun ColumnScope.News(s: State, nav: Nav) {
   val w = LocalWords.current
-  SheetHead(R.drawable.ic_news, w.t("News"), w.t("From Foxhole's developer, the newest first."), nav)
+  SheetHead(R.drawable.ic_news, w.t("News"), w.t("From Mardas Cloak's developer, the newest first."), nav)
   LaunchedEffect(nav.opened, s.posts?.at, s.settings.lang) { Client.posts()?.let { nav.postList = it } } // not got: the ones here stay
   SheetBody {
     Group(line = false) {

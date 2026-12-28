@@ -92,7 +92,10 @@ export const relayStats = { relayed: 0, fronted: 0, fetched: 0 }; // fetched: by
 let notice = (msg: string) => console.error(msg);
 let said = "", saidAt = 0;
 /** Where relay problems the user can fix go (the TUI's status line, the app's toast). */
-export const onRelayNotice = (fn: (msg: string) => void): void => void (notice = fn);
+export const onRelayNotice = (fn: (msg: string) => void) => {
+  notice = fn;
+  return () => { if (notice === fn) notice = msg => console.error(msg); };
+};
 
 /** The user-facing reason for a relay failure, or null when it's just this request. Pure. */
 export function relayProblem(msg: string): string | null {
@@ -548,7 +551,10 @@ export const setDirectDial = (fn: typeof directDial): void => void (directDial =
 
 let saveSplit = (_split: Split): void => {};
 /** Where the bot-check page's button saves a site as Direct: the TUI's and the app's Split tunneling. */
-export const onRelaySplit = (fn: (split: Split) => void): void => void (saveSplit = fn);
+export const onRelaySplit = (fn: (split: Split) => void) => {
+  saveSplit = fn;
+  return () => { if (saveSplit === fn) saveSplit = () => {}; };
+};
 
 /** Why `host` doesn't open from the user's own connection (the censor's reset or block page, no answer), or null when it does. */
 async function opensDirectly(conn: Conn, host: string): Promise<string | null> {
@@ -755,7 +761,7 @@ server.on("clientError", (err: Error & { code?: string }, sock: net.Socket) => {
   if (/alert (unknown ca|bad certificate|certificate unknown)/i.test(err.message)) {
     const host = ctxOf.get(sock)?.host ?? "a site";
     log(`relay: an app refused Foxhole's certificate for ${host}`);
-    tell("Relay: an app refused Foxhole's certificate. Trust it once: Settings → Relay → Manage → Relay certificate.");
+    tell("Relay: an app refused Mardas Cloak's certificate. Trust it once: Settings → Relay → Manage → Relay certificate.");
   }
   sock.destroy();
 });
@@ -1146,8 +1152,8 @@ async function test(conn: Conn, progress: (r: RelayReport) => void): Promise<Rel
     c === "old"
       ? "Update the script step by step, so sites open through it."
       : warned
-        ? "Foxhole uses it, but it may fail now and then, or be slow."
-        : "Foxhole reaches Mozilla through it where neither Mozilla nor the bridge answers, and Relay is in Locations.",
+        ? "Mardas Cloak uses it, but it may fail now and then, or be slow."
+        : "Mardas Cloak reaches Mozilla through it where neither Mozilla nor the bridge answers, and Relay is in Locations.",
     c === "old",
   );
 }

@@ -116,7 +116,7 @@ writeFileSync(join(dir, "accounts.json"), JSON.stringify({ current: null, firefo
 writeFileSync(join(dir, "settings.json"), JSON.stringify({ port: PORT, lang: "fa", bridge: LINK, welcomed: true }));
 
 await import("./renderer/fa.js");
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const { logLines } = await import("./dist/log.js");
 // Android's VPN stands in for whole-system mode (no root here): the addresses it lets out
 const pinned = [];
@@ -193,8 +193,8 @@ down.add("hub-2");
 skew += 11 * 60_000;
 for (let i = 0; i < 3; i++) await load();
 assert.ok(await until(() => notes.length === 3));
-assert.deepEqual(notes[2], { title: FA["Fox Knocks Hub lost its connection"], body: FA["None of its proxies works right now: Foxhole keeps looking for one that does."] });
-assert.equal(text(), "Fox Knocks Hub lost its connection: Foxhole keeps looking for a proxy that works");
+assert.deepEqual(notes[2], { title: FA["Fox Knocks Hub lost its connection"], body: FA["None of its proxies works right now: Mardas Cloak keeps looking for one that does."] });
+assert.equal(text(), "Fox Knocks Hub lost its connection: Mardas Cloak keeps looking for a proxy that works");
 assert.deepEqual([c.state().active, c.state().globalOn, c.state().message.tone], ["HUB", true, "error"], "still on: nothing goes around it");
 skew += 60_000; // and looked for again, as its connections fail
 for (let i = 0; i < 3; i++) await load();

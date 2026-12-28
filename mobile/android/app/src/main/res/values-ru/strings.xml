@@ -1,10 +1,11 @@
 <resources>
-    <string name="app_name">Foxhole Minimal</string>
+    <string name="app_name">Mardas Cloak</string>
     <!-- on a phone set to Russian, disguise mode's name in the launcher: its own calculator's -->
     <string name="calculator">Калькулятор</string>
     <!-- Foxhole in Russian (Settings → Language, or a phone set to Russian): the tile, widget and notification -->
+    <string name="vpn_interrupted">Соединение прервано</string>
     <string name="widget_off">Выкл.</string>
-    <string name="widget_description">Остаток трафика VPN за этот месяц и состояние Foxhole</string>
+    <string name="widget_description">Остаток трафика VPN за этот месяц и состояние Mardas Cloak</string>
     <string name="connecting">Подключение…</string>
     <string name="on_at">Вкл. · %1$s</string>
     <string name="paused">Пауза</string>
@@ -14,7 +15,7 @@
     <string name="starting">Запуск…</string>
     <string name="channel">Подключение</string>
     <string name="alerts">Оповещения</string>
-    <string name="allow_installs">Включите здесь Foxhole, затем вернитесь</string>
+    <string name="allow_installs">Включите здесь Mardas Cloak, затем вернитесь</string>
     <string name="connect">Подключить</string>
     <string name="cancel">Отмена</string>
     <string name="vpn_disconnected">VPN отключён</string>
@@ -25,7 +26,7 @@
     <string name="rate_per_second">%1$s/с</string>
     <string name="quick_settings">Быстрые настройки</string>
     <string name="tile_add">Добавить в быстрые настройки</string>
-    <string name="tile_help">Чтобы добавить плитку вручную, откройте быстрые настройки, нажмите «Изменить» и переместите Foxhole Minimal в активные плитки.</string>
-    <string name="tile_available">Foxhole Minimal доступен в быстрых настройках.</string>
+    <string name="tile_help">Чтобы добавить плитку вручную, откройте быстрые настройки, нажмите «Изменить» и переместите Mardas Cloak в активные плитки.</string>
+    <string name="tile_available">Mardas Cloak доступен в быстрых настройках.</string>
     <string name="tile_description">%1$s · %2$s</string>
 </resources>

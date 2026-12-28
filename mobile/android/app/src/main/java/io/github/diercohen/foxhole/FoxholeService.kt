@@ -56,7 +56,7 @@ class FoxholeService : VpnService() {
     running = this
     val action = intent?.action
     val state = Status.read(this)
-    val startShortcut = action == QUICK_CONNECT && shortcut == null && !state.busy && !state.on
+    val startShortcut = action == QUICK_CONNECT && shortcut == null && !state.phase.disconnectable
     if (startShortcut) shortcut = Any()
     if (action == VPN_ON) starts++
     ServiceCompat.startForeground(this, NOTE_ID, notification(this, note, rates, starting = note == null), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -181,7 +181,7 @@ class FoxholeService : VpnService() {
     try {
       tunnelOff()
       val builder = Builder()
-        .setSession("Foxhole")
+        .setSession("Mardas Cloak")
         .setMtu(8500)
         .addAddress("198.18.0.1", 32)
         .addRoute("0.0.0.0", 0)
@@ -194,7 +194,7 @@ class FoxholeService : VpnService() {
       val allowed = (only - packageName).count { pkg -> installed { builder.addAllowedApplication(pkg) } }
       if (allowed == 0) for (pkg in skip + packageName) installed { builder.addDisallowedApplication(pkg) }
       if (Build.VERSION.SDK_INT >= 29) builder.setMetered(false) // as metered as the network under it (Android 10+)
-      val fd = builder.establish() ?: error("Android didn't let Foxhole start its VPN")
+      val fd = builder.establish() ?: error("Android didn't let Mardas Cloak start its VPN")
       val config = File(filesDir, "tunnel.yml").apply { writeText(tunnelConfig(port)) }
       // the tunnel uses the descriptor but leaves closing it to us (tunnelOff)
       if (!TProxyService.TProxyStartService(config.path, fd.fd)) {
@@ -209,7 +209,7 @@ class FoxholeService : VpnService() {
       }
       tunnelGeneration++
       tun = fd
-      Core.answer(id, null)
+      Core.answer(id, allowed > 0)
     } catch (e: Exception) {
       Log.w("foxhole", "VPN: $e")
       Core.fail(id, e.message ?: "$e")
@@ -308,7 +308,7 @@ class FoxholeService : VpnService() {
         .apply {
           if (switch != null) addAction(0, n?.switchLabel ?: n?.switchTo, switch)
           if (idle) {
-            val connect = if (Status.read(ctx).signedIn && VpnService.prepare(ctx) == null) action(ctx, QUICK_CONNECT) else openApp(ctx)
+            val connect = if (Status.read(ctx).canConnect && VpnService.prepare(ctx) == null) action(ctx, QUICK_CONNECT) else openApp(ctx)
             addAction(0, w.getString(R.string.connect), connect)
           } else {
             if (n != null && !n.connecting) {

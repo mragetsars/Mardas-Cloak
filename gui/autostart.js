@@ -26,7 +26,7 @@ const plist = (label, command) => `<?xml version="1.0" encoding="UTF-8"?>
 export const execArg = (a) => `"${a.replace(/[\\"`$]/g, "\\$&")}"`.replace(/\\/g, "\\\\").replace(/%/g, "%%");
 const desktopEntry = (command) => `[Desktop Entry]
 Type=Application
-Name=Foxhole Minimal
+Name=Mardas Cloak
 Exec=${command.map(execArg).join(" ")}
 Terminal=false
 `;

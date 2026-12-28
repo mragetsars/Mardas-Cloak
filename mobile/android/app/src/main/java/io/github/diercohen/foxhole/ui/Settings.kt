@@ -140,12 +140,7 @@ fun ColumnScope.Settings(s: State, nav: Nav) {
     Group(line = !share, bottom = if (share) 0.dp else 18.dp) { Port(d) }
     if (share) Group { Login(d) }
     if (!tv) Group { Disguise(s, d) }
-    SettingsSection(w.t("Connection methods"))
-    Group { BridgeSum(s, nav) }
-    Group { RelaySum(s, nav) }
     NoteLine(s.settingsNote)
-    SettingsSection(w.t("Account"))
-    Group { Accounts(s, nav, d) }
     s.reports?.let { r -> Group { UsageReports(r) } }
     SettingsSection(w.t("About"))
     Group { Channel() }
@@ -180,6 +175,10 @@ fun ColumnScope.Account(s: State, nav: Nav) {
   SheetHead(R.drawable.ic_user, w.t("Account"), "", nav)
   SheetBody {
     Group(line = false) { Accounts(s, nav, nav.settings) }
+    SettingsSection(w.t("Connection methods"))
+    Group { BridgeSum(s, nav) }
+    Group { RelaySum(s, nav) }
+    NoteLine(s.settingsNote)
   }
 }
 
@@ -215,7 +214,7 @@ private fun UsageReports(r: ReportsState) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     SwitchLine(
       { IconLabel(R.drawable.ic_chart, w.t("Share usage reports")) },
-      w.t("Foxhole's version, your device and system, which features you use, how often and for how long, and how well it works, sent to Google Analytics through the VPN with a random ID. Turning this off deletes the ID."),
+      w.t("Mardas Cloak's version, your device and system, which features you use, how often and for how long, and how well it works, sent to Google Analytics through the VPN with a random ID. Turning this off deletes the ID."),
       r.on, w.t("Share usage reports"),
     ) { Client.fire("setReports", !r.on) }
     if (LocalTv.current) Hint(Links.PRIVACY) // most TVs have no browser: to be opened on a phone
@@ -247,11 +246,11 @@ private fun ColumnScope.Net(s: State) {
   IconLabel(R.drawable.ic_wifi, w.t("On this network"))
   val hint = when {
     net == null -> w.t("Not on a network.")
-    !known -> w.t("Foxhole can't see this Wi-Fi's name, so it can't tell it from another.{}", if (net.endsWith("name hidden")) w.t(""" · <span class="link" data-wifi>Show the name</span>""") else "")
+    !known -> w.t("Mardas Cloak can't see this Wi-Fi's name, so it can't tell it from another.{}", if (net.endsWith("name hidden")) w.t(""" · <span class="link" data-wifi>Show the name</span>""") else "")
     else -> "<b>${esc(w.tr(net))}</b>: " + when (rule) {
-      "connect" -> w.t("Foxhole connects when this {} joins it, in the mode last picked.", dev)
-      "pause" -> w.t("Foxhole disconnects when this {} joins it, and connects again as before when it leaves.", dev)
-      else -> w.t("Foxhole can connect by itself when this {} joins it, or pause here (say, at home, where the router has a VPN) and connect again when it leaves.", dev)
+      "connect" -> w.t("Mardas Cloak connects when this {} joins it, in the mode last picked.", dev)
+      "pause" -> w.t("Mardas Cloak disconnects when this {} joins it, and connects again as before when it leaves.", dev)
+      else -> w.t("Mardas Cloak can connect by itself when this {} joins it, or pause here (say, at home, where the router has a VPN) and connect again when it leaves.", dev)
     }
   }
   Hint(hint)
@@ -429,11 +428,11 @@ private fun ColumnScope.Disguise(s: State, d: SettingsDraft) {
   val code = s.disguise
   IconLabel(R.drawable.ic_calc, w.t("Look like a calculator"))
   Hint(
-    d.disguiseError ?: if (code != null) w.t("On: once you leave Foxhole, it's <b>Calculator</b> among your apps, and works as one. To open Foxhole, type <b>{}</b> in it, then <b>=</b>. While connected, Android still shows Foxhole's VPN, so disconnect before a search, and remove Foxhole's widget and tile if you added them. Forgot the code? Clearing Foxhole's storage in Android's Settings ends this, and signs you out.", esc(code))
-    else w.t("For when your phone may be searched: Foxhole's icon and name become a calculator's, one that works, and the code you pick here, then =, opens Foxhole. Android's own Settings still list Foxhole."),
+    d.disguiseError ?: if (code != null) w.t("On: once you leave Mardas Cloak, it's <b>Calculator</b> among your apps, and works as one. To open Mardas Cloak, type <b>{}</b> in it, then <b>=</b>. While connected, Android still shows Mardas Cloak's VPN, so disconnect before a search, and remove Mardas Cloak's widget and tile if you added them. Forgot the code? Clearing Mardas Cloak's storage in Android's Settings ends this, and signs you out.", esc(code))
+    else w.t("For when your phone may be searched: Mardas Cloak's icon and name become a calculator's, one that works, and the code you pick here, then =, opens Mardas Cloak. Android's own Settings still list Mardas Cloak."),
   )
   if (code != null) {
-    Btn(w.t("Show Foxhole again"), Modifier.fillMaxWidth()) { Client.fire("disguise", null) }
+    Btn(w.t("Show Mardas Cloak again"), Modifier.fillMaxWidth()) { Client.fire("disguise", null) }
     return
   }
   fun go() {
@@ -535,7 +534,7 @@ fun ColumnScope.Cert(s: State) {
   val p = LocalPalette.current
   val ok = s.caOk == true
   IconLabel(R.drawable.ic_lock, w.t("Relay certificate"), tint = RelayColors.ink)
-  Hint(page("The relay can only fetch web pages, so Foxhole opens each site's encryption on this computer, with certificates from its own authority: made here, and never sent anywhere. Browsers and apps trust it once."))
+  Hint(page("The relay can only fetch web pages, so Mardas Cloak opens each site's encryption on this computer, with certificates from its own authority: made here, and never sent anywhere. Browsers and apps trust it once."))
   Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     CssText(
       if (ok) w.t("Trusted on this {}", deviceWord()) else w.t("Not trusted yet: sites won't open through the relay"),
@@ -583,7 +582,7 @@ private fun Channel() {
     { Image(painterResource(R.drawable.ic_telegram_logo), null, Modifier.size(28.dp)) },
     "Telegram",
     { Line("Fox Knocks", baseText().css(15f, 680)) },
-    { Line(w.t("Foxhole's news and new versions"), baseText().css(12f, 400, p.ink3)) },
+    { Line(w.t("Mardas Cloak's news and new versions"), baseText().css(12f, 400, p.ink3)) },
     Modifier.fillMaxWidth(), onClick = { Client.open("telegram") }, end = { Chevron() },
   )
 }
@@ -621,7 +620,7 @@ private fun About(s: State, nav: Nav) {
   }
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
     Image(
-      painterResource(R.drawable.fox), null,
+      painterResource(R.drawable.ic_cloak), null,
       // drop-shadow(0 6px 16px), the fox's shape's: a little inside its box
       Modifier.size(40.dp).dropShadow(CircleShape) {
         radius = 16.dp.toPx()
@@ -635,7 +634,7 @@ private fun About(s: State, nav: Nav) {
       // in Persian too
       CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Row {
-          CssText("Foxhole ", Modifier.alignByBaseline(), style = baseText().css(14f, 700, p.ink))
+          CssText("Mardas Cloak ", Modifier.alignByBaseline(), style = baseText().css(14f, 700, p.ink))
           CssText(s.version, Modifier.alignByBaseline(), style = baseText().css(12.5f, 700, p.ink3))
         }
       }

@@ -12,7 +12,7 @@ import { log } from "./log.js";
 
 /** What's said of them, by a notification: `t`, the language's tag (gui/renderer/fa.js foxholeWords; the terminal's, English); `place`: where it comes out now. */
 export function hubNote(what: "moved" | "lost" | "back", place: string | null = null, t: (s: TemplateStringsArray, ...v: unknown[]) => string = String.raw): { title: string; body: string } {
-  if (what === "lost") return { title: t`Fox Knocks Hub lost its connection`, body: t`None of its proxies works right now: Foxhole keeps looking for one that does.` };
+  if (what === "lost") return { title: t`Fox Knocks Hub lost its connection`, body: t`None of its proxies works right now: Mardas Cloak keeps looking for one that does.` };
   if (what === "back") return { title: t`Fox Knocks Hub works again`, body: t`Its proxy carries the internet again.` };
   return { title: t`Fox Knocks Hub moved to another proxy`, body: place ? t`The last one stopped working. Your new location: ${place}.` : t`The last one stopped working.` };
 }

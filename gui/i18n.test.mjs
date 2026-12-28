@@ -81,14 +81,14 @@ function pageWords(html) {
 
 // kept as they are in Persian too: names, words that are the same, and Android's own settings, which fa.js keeps in
 // English as it does the systems' words (fa.js may have one, for tr() to translate its {}, or for ru.js to have it)
-const SAME = new Set(["Foxhole", "VPN", "English", "SOCKS5 + HTTP", "SOCKS5 + HTTP{}", "Telegram", "Fox Knocks", "DNS", "IP", "Firefox", "GitHub", "Google Apps Script", "Deployment ID", "Ctrl+Shift+J", "ABC 234", "ads.example.com", "IR", "{} · {}", "LAN {}", "Foxhole · {}", "IP {}", "VPN · {}", "1 Worker", "{} Workers",
+const SAME = new Set(["Mardas Cloak", "Mardas Cloak · {}", "Foxhole", "VPN", "English", "SOCKS5 + HTTP", "SOCKS5 + HTTP{}", "Telegram", "Fox Knocks", "DNS", "IP", "Firefox", "GitHub", "Google Apps Script", "Deployment ID", "Ctrl+Shift+J", "ABC 234", "ads.example.com", "IR", "{} · {}", "LAN {}", "Foxhole · {}", "IP {}", "VPN · {}", "1 Worker", "{} Workers",
   "Device Preferences → Security & restrictions → Unknown sources", "Settings → Apps → Special app access → Install unknown apps"]);
 
 const sources = {
   "renderer/app.js": tagged(read("renderer/app.js")),
   "tray.js": tagged(read("tray.js")),
   "main.js": tagged(read("main.js")),
-  "controller.js": tagged(read("controller.js")), // its notification's words, in the tag it's given
+  "../src/application/controller.js": tagged(read("../src/application/controller.js")), // its notification's words, in the tag it's given
   "signinwindow.js": tagged(read("signinwindow.js")), // the sign-in window's own words, over Mozilla's page
   "../mobile/node/main.mjs": tagged(read("../mobile/node/main.mjs")),
   "../src/hubkeep.ts": tagged(read("../src/hubkeep.ts")), // the hub's notifications, as share.ts's
@@ -111,7 +111,7 @@ assert.deepEqual([...missing(RU)], [], "every text has its Russian in renderer/r
 assert.deepEqual(Object.keys(FA).filter((k) => !(k in RU)), [], "ru.js has all fa.js has");
 assert.deepEqual(Object.keys(RU).filter((k) => !(k in FA)), [], "fa.js has all ru.js has");
 // Russian that's all names
-const KEPT_RU = new Set(["Foxhole Minimal", "Wi-Fi", "Wi-Fi · {}", "Android's VPN", "Fox Knocks Hub {}/{}…"]);
+const KEPT_RU = new Set(["Wi-Fi", "Wi-Fi · {}", "Android's VPN", "Fox Knocks Hub {}/{}…"]);
 
 // each translation has its English's values: {} as many, in order, or {0}, {1}… each one there is (some may go)
 const tags = (s) => (s.match(/<[^>]+>/g) ?? []).map((m) => m.replace(/\s(title|aria-label)="[^"]*"/g, "")).sort(); // those two are read, so translated
@@ -127,7 +127,7 @@ for (const [table, letters] of [[FA, /[؀-ۿ]|^[^A-Za-z]*$/], [RU, /[а-яё]|^[
 
 // no text that's gone: each piece of a key between its {} is in the code (the core's words too: controller.js, updater.js, src/, and
 // the phone's Kotlin), a list's ", " beside a {} aside
-const code = ["renderer/app.js", "renderer/index.html", "controller.js", "updater.js", "phoneapk.js", "tray.js", "main.js", "signinwindow.js", "../mobile/node/main.mjs"]
+const code = ["renderer/app.js", "renderer/index.html", "../src/application/controller.js", "../src/application/updater.js", "phoneapk.js", "tray.js", "main.js", "signinwindow.js", "../mobile/node/main.mjs"]
   .concat(readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith(".ts")).map((f) => `../src/${f}`))
   .map((f) => norm(read(f)))
   .concat(kotlinFiles.map((f) => norm(read(f).replace(/\\(["\\$'])/g, "$1")))) // a Kotlin string's \" as the text has it

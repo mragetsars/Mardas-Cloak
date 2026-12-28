@@ -242,7 +242,7 @@ fun LinkPill(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
 /** Static A3 mark for sign-in and recovery. */
 @Composable
 fun FoxHero(size: Dp = 104.dp, modifier: Modifier = Modifier) {
-  Image(painterResource(R.drawable.fox), null, modifier.size(size))
+  Image(painterResource(R.drawable.ic_cloak), null, modifier.size(size))
 }
 
 /** The blocks rise in, one after another (.overlay.on .box > *): 70 ms apart, the sixth and on together. */

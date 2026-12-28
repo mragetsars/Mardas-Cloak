@@ -102,16 +102,16 @@ const server = await serveShare({ name: "Sara's <phone>", version: "9.8.7", apk,
 const home = await fetch(`http://127.0.0.1:${server.port}/`);
 const html = await home.text();
 assert.equal(home.status, 200);
-assert.match(html, /Foxhole from Sara&#39;s &#60;phone&#62;/, "its name, escaped");
-assert.match(html, /href="\/Foxhole-9\.8\.7\.apk">Download Foxhole 9\.8\.7/);
+assert.match(html, /Mardas Cloak from Sara&#39;s &#60;phone&#62;/, "its name, escaped");
+assert.match(html, /href="\/Mardas-Cloak-9\.8\.7\.apk">Download Mardas Cloak 9\.8\.7/);
 assert.match(html, /3 MB/);
-assert.match(html, /intent:\/\/settings\?d="\+d\+"#Intent;scheme=foxhole;package=io\.github\.diercohen\.foxhole;/, "Android opens Foxhole with the settings");
+assert.match(html, /intent:\/\/settings\?d="\+d\+"#Intent;scheme=foxhole;package=io\.github\.diercohen\.foxhole;/, "Android opens Mardas Cloak with the settings");
 assert.doesNotMatch(html, /id="ios"/, "a phone's page has no word for an iPhone");
 assert.match(html, /else if\(false\)setTimeout/, "nor asks again");
 assert.match(html, /<html lang="en">/);
-const got = await fetch(`http://127.0.0.1:${server.port}/Foxhole-9.8.7.apk`);
+const got = await fetch(`http://127.0.0.1:${server.port}/Mardas-Cloak-9.8.7.apk`);
 assert.equal(got.headers.get("content-type"), "application/vnd.android.package-archive");
-assert.match(got.headers.get("content-disposition"), /filename="Foxhole-9\.8\.7\.apk"/);
+assert.match(got.headers.get("content-disposition"), /filename="Mardas-Cloak-9\.8\.7\.apk"/);
 assert.equal((await got.arrayBuffer()).byteLength, 3_000_000);
 assert.equal((await fetch(`http://127.0.0.1:${server.port}/base.apk`)).status, 404, "only by its name");
 assert.equal((await fetch(`http://127.0.0.1:${server.port}/`, { method: "POST" })).status, 405);
@@ -119,9 +119,9 @@ server.close();
 
 const desktop = await serveShare({ name: "", version: "9.8.7", apk: null, port: 0, host: "127.0.0.1" });
 const page = await (await fetch(`http://127.0.0.1:${desktop.port}/`)).text();
-assert.doesNotMatch(page, /Download Foxhole/, "a computer has no APK to give");
+assert.doesNotMatch(page, /Download Mardas Cloak/, "a computer has no APK to give");
 assert.match(page, /releases\/latest/);
-assert.equal((await fetch(`http://127.0.0.1:${desktop.port}/Foxhole-9.8.7.apk`)).status, 404);
+assert.equal((await fetch(`http://127.0.0.1:${desktop.port}/Mardas-Cloak-9.8.7.apk`)).status, 404);
 desktop.close();
 
 // A computer's page for a phone (the desktop app's "Foxhole on your phone"): the APK as it is at each ask, on its way to
@@ -130,22 +130,22 @@ let now = { file: null, version: null, getting: true, progress: null };
 const forPhone = await serveShare({ name: "Dier's laptop", apk: () => now, computer: true, port: 0, host: "127.0.0.1" });
 const at = async () => (await fetch(`http://127.0.0.1:${forPhone.port}/`)).text();
 let p = await at();
-assert.match(p, /<b>Dier&#39;s laptop<\/b> is getting Foxhole for this phone…/, "the page waits while the computer gets it");
+assert.match(p, /<b>Dier&#39;s laptop<\/b> is getting Mardas Cloak for this phone…/, "the page waits while the computer gets it");
 assert.match(p, /else if\(true\)setTimeout\(function\(\)\{location\.reload\(\)\},3000\)/, "asking again every few seconds");
 now = { file: null, version: "9.9.9", getting: true, progress: 42 };
-assert.match(await at(), /is getting Foxhole for this phone: 42%/, "how far it's come");
+assert.match(await at(), /is getting Mardas Cloak for this phone: 42%/, "how far it's come");
 now = { file: null, version: null, getting: false, error: "the disk is full" };
-assert.match(await at(), /<b>Dier&#39;s laptop<\/b> couldn't get Foxhole for this phone\. See why there/, "or that it couldn't");
+assert.match(await at(), /<b>Dier&#39;s laptop<\/b> couldn't get Mardas Cloak for this phone\. See why there/, "or that it couldn't");
 now = { file: apk, version: "9.9.9" };
 p = await at();
-assert.match(p, /href="\/Foxhole-9\.9\.9\.apk">Download Foxhole 9\.9\.9/, "then its download");
-assert.match(p, /<li>Open Foxhole and tap <b>Sign in from another device<\/b>: <b>Dier&#39;s laptop<\/b> signs it in\.<\/li>/, "and how the phone signs in after");
+assert.match(p, /href="\/Mardas-Cloak-9\.9\.9\.apk">Download Mardas Cloak 9\.9\.9/, "then its download");
+assert.match(p, /<li>Open Mardas Cloak and tap <b>Sign in from another device<\/b>: <b>Dier&#39;s laptop<\/b> signs it in\.<\/li>/, "and how the phone signs in after");
 assert.match(p, /3 MB, from <b>Dier&#39;s laptop<\/b> over this Wi-Fi/);
 assert.match(p, /else if\(false\)setTimeout/, "no more asking");
-assert.match(p, /<p id="ios" hidden>There's no Foxhole for iPhone\./, "an iPhone's told what works for it");
-assert.equal((await (await fetch(`http://127.0.0.1:${forPhone.port}/Foxhole-9.9.9.apk`)).arrayBuffer()).byteLength, 3_000_000);
+assert.match(p, /<p id="ios" hidden>There's no Mardas Cloak for iPhone\./, "an iPhone's told what works for it");
+assert.equal((await (await fetch(`http://127.0.0.1:${forPhone.port}/Mardas-Cloak-9.9.9.apk`)).arrayBuffer()).byteLength, 3_000_000);
 now = { file: join(dir, "gone.apk"), version: "9.9.9" };
-assert.equal((await fetch(`http://127.0.0.1:${forPhone.port}/Foxhole-9.9.9.apk`)).status, 404, "a file gone meanwhile isn't given");
+assert.equal((await fetch(`http://127.0.0.1:${forPhone.port}/Mardas-Cloak-9.9.9.apk`)).status, 404, "a file gone meanwhile isn't given");
 forPhone.close();
 
 // in the app's language: its words (fa.js foxholeWords's tag; a stand-in here), and Persian right to left
@@ -154,7 +154,7 @@ const loud = (strings, ...values) => strings.map((s, i) => (i ? String(values[i 
 const persian = await serveShare({ name: "Dier", apk: () => now, computer: true, t: loud, lang: "fa", port: 0, host: "127.0.0.1" });
 p = await (await fetch(`http://127.0.0.1:${persian.port}/`)).text();
 assert.match(p, /<html lang="fa" dir="rtl">/);
-assert.match(p, />DOWNLOAD FOXHOLE 9\.9\.9</, "the page's words by the tag");
+assert.match(p, />DOWNLOAD MARDAS CLOAK 9\.9\.9</, "the page's words by the tag");
 assert.match(p, /: <b>Dier<\/b> SIGNS IT IN\./, "with their values as they are");
 assert.match(p, /this\.textContent="COPIED"/, "the script's too");
 persian.close();

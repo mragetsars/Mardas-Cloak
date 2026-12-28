@@ -6,7 +6,7 @@ import net from "node:net";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { writePrivateFile } from "./storage.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import { siteOf } from "./smart.js";
 import type { Via } from "./split.js";
 

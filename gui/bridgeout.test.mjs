@@ -35,7 +35,7 @@ writeFileSync(join(dir, "accounts.json"), JSON.stringify({ current: null, firefo
 writeFileSync(join(dir, "settings.json"), JSON.stringify({ port: 18_765, lang: "fa", bridge: links[0], moreBridges: [links[1]] }));
 
 await import("./renderer/fa.js");
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const { openBridge } = await import("./dist/bridge.js");
 const { nextUtcMidnight, spentUntil } = await import("./dist/usage.js");
 const said = [];
@@ -51,11 +51,11 @@ assert.deepEqual(said, [], "its day isn't spent: nothing said");
 spent = [true, false];
 assert.equal(await dial(), "the bridge can't reach the server", "the next one's answer");
 assert.deepEqual(said, [
-  { title: FA["Cloudflare bridge ran out"], body: FA["Your bridge {} has spent its 100,000 requests for today: Foxhole goes on through {}."].replace("{}", at[0]).replace("{}", at[1]), until: spentUntil(`cf:${at[0]}`) },
+  { title: FA["Cloudflare bridge ran out"], body: FA["Your bridge {} has spent its 100,000 requests for today: Mardas Cloak goes on through {}."].replace("{}", at[0]).replace("{}", at[1]), until: spentUntil(`cf:${at[0]}`) },
 ], "in Persian, as Settings has it");
 assert.equal(said[0].until, nextUtcMidnight(), "till midnight UTC");
 assert.equal(c.state().message.tone, "warn", "the window's toast too");
-assert.equal(c.state().message.text, `Your bridge ${at[0]} has spent its 100,000 requests for today: Foxhole goes on through ${at[1]}.`, "in English: the window puts it in its own language");
+assert.equal(c.state().message.text, `Your bridge ${at[0]} has spent its 100,000 requests for today: Mardas Cloak goes on through ${at[1]}.`, "in English: the window puts it in its own language");
 
 // ── asked again, it's the next one's alone: not said twice
 await dial();

@@ -1,7 +1,9 @@
-import { dirname, join } from "node:path";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { writePrivateFile } from "./storage.js";
 import { createHash, createHmac, hkdfSync, randomBytes } from "node:crypto";
-import { userHome, type AccountState } from "./profile.js";
+import { type AccountState } from "./profile.js";
+import { userHome } from "./paths.js";
 import { mozillaFetch } from "./guardian.js";
 
 /**
@@ -70,9 +72,7 @@ function keepToken(key: string, t: AccessToken | null): void {
   if (t) all[key] = t;
   else delete all[key];
   try {
-    mkdirSync(dirname(tokensFile()), { recursive: true, mode: 0o700 });
-    writeFileSync(`${tokensFile()}.tmp`, JSON.stringify(all) + "\n", { mode: 0o600 });
-    renameSync(`${tokensFile()}.tmp`, tokensFile());
+    writePrivateFile(tokensFile(), JSON.stringify(all) + "\n");
   } catch {}
 }
 

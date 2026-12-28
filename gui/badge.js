@@ -1,17 +1,13 @@
-// The app's own icon shows the state, as the tray's does: an amber dot with dots in turn while it connects or works,
-// mint with a plug on the proxy, pink with a screen for the whole system. In the Dock on macOS, on the window's icon
-// (the taskbar button's) on Windows and Linux. A dock that draws an app's own icon instead (Windows' for a pinned app,
-// Ubuntu's) keeps it: Windows' overlay badge shows there, smaller and softer, as Windows enlarges it from 16 px.
-import { app, nativeImage, screen, shell } from "electron";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
+// Windows uses its native multi-resolution icon plus an independent status overlay.
+// On macOS and Linux, draw the status onto the Dock or window icon itself.
+import { app, nativeImage, screen } from "electron";
+import { connectionIcon, dotColors } from "./connection-icon.js";
 
-// busy: the window's amber; on and global: the tray icons' dots
-// relay mode: the window's purples
-const COLORS = { busy: [0xff, 0xc2, 0x47], on: [0x2d, 0xf1, 0xaf], global: [0xfe, 0x4c, 0x7c], relay: [0xb7, 0x6b, 0xff], relayGlobal: [0xd3, 0x5c, 0xff] };
-const INK = { busy: [0x1d, 0x12, 0x00], on: [0x03, 0x15, 0x0f], global: [0xff, 0xff, 0xff], relay: [0x1a, 0x03, 0x26], relayGlobal: [0xff, 0xff, 0xff] }; // the glyph's, as on the window's mode switch
-const RING = [0x07, 0x06, 0x0c]; // the app's dark, between the dot and the icon
-const LABEL = { busy: "Working", on: "Connected", global: "Whole system", relay: "Relay", relayGlobal: "Relay, whole system" }; // Windows reads an overlay out
+const COLORS = Object.fromEntries(Object.entries(dotColors).filter(([, color]) => color)
+  .map(([name, color]) => [name, [...Buffer.from(color.slice(1), "hex")]]));
+const INK = [0x10, 0x10, 0x10];
+const RING = [0x09, 0x08, 0x0d];
+const LABEL = { busy: "Working", error: "Connection interrupted", on: "Connected", global: "Whole system", relay: "Relay", relayGlobal: "Relay, whole system" };
 // One red pixel: where its byte lands gives this platform's channel order in bitmaps (BGRA on macOS and Windows)
 const RED = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
 let rgb = null; // where red, green and blue sit in a pixel
@@ -30,6 +26,7 @@ const frame = (x, y, x0, y0, x1, y1, rr) => { // a rounded rectangle's outline
 const cup = (x, y, cx, cy, r) => // a circle's lower half
   y >= cy ? Math.abs(Math.hypot(x - cx, y - cy) - r) : Math.min(Math.hypot(x - cx + r, y - cy), Math.hypot(x - cx - r, y - cy));
 const GLYPHS = {
+  error: (x, y) => Math.min(seg(x, y, 12, 4, 12, 13), Math.hypot(x - 12, y - 19) - 0.6),
   // three dots, the f-th the biggest
   busy: (x, y, f) => Math.min(...[6.5, 12, 17.5].map((cx, i) => Math.hypot(x - cx, y - 12) - (i === f ? 1.5 : 0.6))),
   on: (x, y) => Math.min(seg(x, y, 9, 3, 9, 7), seg(x, y, 15, 3, 15, 7), seg(x, y, 6, 7, 18, 7), seg(x, y, 6, 7, 6, 10.5),
@@ -57,7 +54,7 @@ export function withDot(img, key, cx, cy, r, f = 0) {
       over(i, RING, cover(outer - d));
       const lit = Math.max(0, 1 - Math.hypot(u + r * 0.35, v + r * 0.4) / (r * 1.15)) ** 1.5;
       over(i, COLORS[key].map((c) => c + (255 - c) * lit * 0.55), cover(r - d));
-      over(i, INK[key], cover(stroke / 2 - GLYPHS[key](u / unit + 12, v / unit + 12, f) * unit) * cover(r - d));
+      over(i, INK, cover(stroke / 2 - GLYPHS[key](u / unit + 12, v / unit + 12, f) * unit) * cover(r - d));
     }
   return nativeImage.createFromBitmap(px, { width: w, height: h });
 }
@@ -74,43 +71,33 @@ export function overlayDot(key, f = 0, size = 16) {
   return key === "off" ? null : withDot(nativeImage.createFromBitmap(Buffer.alloc(size * size * 4), { width: size, height: size }), key, size / 2, size / 2, size * 0.39, f);
 }
 
-// Windows keeps the shortcuts of apps pinned to the taskbar here
-const PINS = process.platform === "win32" ? join(process.env.APPDATA ?? "", "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar") : "";
-/** Whether this app is pinned to the Windows taskbar: its button then shows the pin's icon, whatever the window's. */
-function pinned() {
-  try {
-    return readdirSync(PINS).some((f) => f.endsWith(".lnk") && shell.readShortcutLink(join(PINS, f)).target?.toLowerCase() === process.execPath.toLowerCase());
-  } catch {
-    return false;
-  }
-}
-
 /** Keeps the app's icon in step with the state (controller.js state()): update(state) on each change. */
 export function createBadge(win, file) {
-  const icon = nativeImage.createFromPath(file); // 1024 px, its tile from 100 to 923
+  const windows = process.platform === "win32";
+  const icon = windows ? null : nativeImage.createFromPath(file);
   const made = new Map();
   const once = (id, make) => (made.has(id) ? made.get(id) : made.set(id, make()).get(id));
-  let key = null, f = 0, pin = false, timer = null;
+  let key = null, f = 0, timer = null;
   win.once("closed", () => clearInterval(timer));
   const apply = () => {
     if (win.isDestroyed()) return clearInterval(timer); // quit while busy (whole-system mode being undone): the next frame's error would hold the quit in its dialog
     // The Dock draws up to 256 px: its frames at that, quick to swap 3 times a second (at 1024 px, one takes 80 ms)
     if (process.platform === "darwin") return app.dock?.setIcon(once(`dock ${key} ${f}`, () => badgedIcon(icon, key, f, FRAMES[key] ? 256 : 512)));
-    const shown = pin ? "off" : key; // pinned, the window's icon goes unseen: the overlay shows the state
-    win.setIcon(once(`icon ${shown} ${shown === key ? f : 0}`, () => badgedIcon(icon, shown, f, 256, true)));
-    if (process.platform !== "win32") return;
+    if (!windows) return win.setIcon(once(`icon ${key} ${f}`, () => badgedIcon(icon, key, f, 256, true)));
     const n = Math.round(16 * screen.getDisplayMatching(win.getBounds()).scaleFactor);
-    win.setOverlayIcon(pin ? once(`overlay ${key} ${f} ${n}`, () => overlayDot(key, f, n)) : null, pin ? LABEL[key] ?? "" : "");
+    win.setOverlayIcon(once(`overlay ${key} ${f} ${n}`, () => overlayDot(key, f, n)), LABEL[key] ?? "");
   };
-  // Windows drops the overlay with the taskbar button when the window hides (to the tray); pinning shows on the next
-  if (process.platform === "win32") win.on("show", () => key && ((pin = pinned()), apply()));
+  // Windows discards the overlay when the window hides to the tray.
+  if (windows) win.on("show", () => key && apply());
   return {
     update(s) {
-      const next = s.busy || s.restoring ? "busy" : s.globalOn ? (s.relayOn ? "relayGlobal" : "global") : s.active ? (s.relayOn ? "relay" : "on") : "off";
-      if (next === key) return;
-      [key, f, pin] = [next, 0, process.platform === "win32" && pinned()];
+      const next = connectionIcon(s);
+      // A pending network or a partial connection can last indefinitely.
+      const animate = !!(FRAMES[next] && (s.busy || s.connecting || s.restoring));
+      if (next === key && animate === !!timer) return;
+      [key, f] = [next, 0];
       clearInterval(timer);
-      timer = FRAMES[key] ? setInterval(() => ((f = (f + 1) % FRAMES[key]), apply()), 350) : null;
+      timer = animate ? setInterval(() => ((f = (f + 1) % FRAMES[key]), apply()), 350) : null;
       apply();
     },
   };

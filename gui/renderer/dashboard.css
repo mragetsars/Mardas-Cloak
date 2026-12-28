@@ -17,9 +17,8 @@ body[data-inactive] .titlebar > * { opacity: .7; }
 .titlebar :is(.icon-btn,.chip)[aria-expanded=true] { color: var(--ink); background: var(--pressed); }
 .brand, .brand-btn { display: flex; align-items: center; gap: 8px; }
 .titlebar .brand-btn:disabled { cursor: default; -webkit-app-region: drag; }
-.brand .logo { width: 18px; height: 18px; }
+.brand .logo { width: 21px; height: 21px; }
 .word { white-space: nowrap; font-size: 13px; font-weight: 600; letter-spacing: -.025em; }
-.ver { font: 400 11px/16px var(--mono); color: var(--ink-3); direction: ltr; }
 .chip { height: 26px; padding: 0 7px; font-size: 12px; gap: 7px; }
 .chip .txt { display: flex; gap: 5px; align-items: baseline; }
 .chip .k { color: var(--ink-3); font-weight: 400; }
@@ -35,7 +34,7 @@ body[data-inactive] .titlebar > * { opacity: .7; }
 .pill.update.busy .wave { display: block; position: absolute; inset-inline-start: 0; bottom: 0; width: var(--p); height: 2px; background: currentColor; }
 .pill.update.down .i { rotate: 180deg; }
 .pill.update.wait .i { animation: spin 1s linear infinite; }
-.titlebar.tight :is(.word,.ver), .titlebar.tighter .data .txt, .titlebar.tightest :is(.account .name,.pill span) { display: none; }
+.titlebar.tight .word, .titlebar.tighter .data .txt, .titlebar.tightest :is(.account .name,.pill span) { display: none; }
 .tighter .data, .tightest .account { min-width: 26px; padding: 0 3px; }
 @media (max-width: 600px) {
   .titlebar { gap: 3px; padding-inline: 0; padding-left: calc(var(--left) + 10px); padding-right: calc(var(--right) + 6px); }
@@ -93,9 +92,25 @@ body:is([data-phase=on],[data-phase=global]):not([data-lost],[data-blocking]) .c
   .fox-asleep { display: none; }
   .fox-awake { display: inline; }
 }
+/* The cable follows the selected endpoint, independently of the open sidebar. */
+body[data-config] .connection-fox, body:not([data-config]) .connection-cable { display: none; }
+.connection-cable {
+  height: clamp(108px,18.5vh,184px); aspect-ratio: 240 / 140; max-width: 90%; flex: none;
+  --case: #999; --metal: #bdbdbd; --rim: #737373; --wire: #828282; --shine: #ededed;
+}
+.connection-cable g { transition: transform 320ms cubic-bezier(.22,.78,.28,1); }
+.connection-cable :is(path,rect) { transition: fill 200ms, stroke 200ms; }
+body:is([data-phase=on],[data-phase=global]):not([data-lost],[data-blocking]) .connection-cable {
+  --case: var(--cloak); --wire: var(--cloak); --rim: #5620b6; --shine: #ede5ff;
+  .plug { transform: translateX(23px); }
+  .socket { transform: translateX(-23px); }
+}
+body[data-config]:is([data-phase=on],[data-phase=global]):not([data-lost],[data-blocking]) #status-title::before {
+  background: var(--cloak); box-shadow: 0 0 0 4px var(--violet-soft);
+}
 /* Leave the connection button and inspector in reach when an alert is present. */
 .toast.on + .connection { gap: 12px; padding-block: 10px 24px; }
-.toast.on + .connection .connection-fox { height: clamp(88px,15vh,146px); }
+.toast.on + .connection :is(.connection-fox,.connection-cable) { height: clamp(88px,15vh,146px); }
 .status { text-align: center; max-width: 490px; overflow-wrap: anywhere; }
 .status p { margin-top: 7px; min-height: 20px; color: var(--ink-3); text-wrap: pretty; }
 .status p .i { vertical-align: -.16em; margin-inline-end: 5px; color: var(--fox); }
@@ -277,13 +292,13 @@ body:is([data-lost],[data-blocking]) .row.active .state-dot { background: var(--
 }
 @media (max-height: 690px) {
   .connection { gap: 12px; padding-block: 12px 24px; }
-  .connection-fox { height: clamp(90px,17vh,124px); }
+  :is(.connection-fox,.connection-cable) { height: clamp(90px,17vh,124px); }
   .inspector { margin-bottom: 18px; }
   .mode-row { padding-top: 16px; }
 }
 @media (max-height: 650px) {
   .connection { gap: 10px; padding-block: 10px 16px; }
-  .connection-fox { height: clamp(80px,15vh,96px); }
+  :is(.connection-fox,.connection-cable) { height: clamp(80px,15vh,96px); }
   .mode-row { padding-top: 12px; }
   .inspector { margin-bottom: 12px; }
 }
@@ -294,5 +309,5 @@ body:is([data-lost],[data-blocking]) .row.active .state-dot { background: var(--
   #c-loc { display: flex; border-bottom: 1px solid var(--line); }
   .loc-head .close { display: inline-flex; }
   .connection { gap: 12px; padding-block: 16px 24px; }
-  .connection-fox { height: clamp(92px,17vh,148px); }
+  :is(.connection-fox,.connection-cable) { height: clamp(92px,17vh,148px); }
 }

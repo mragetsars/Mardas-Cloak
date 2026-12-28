@@ -23,7 +23,7 @@ globalThis.fetch = async (url) => {
   await sleep(TOKEN_MS);
   return Response.json({ access_token: "at", expires_in: 86400 });
 };
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const { PageSignIn } = await import("./dist/fxalogin.js");
 (await import("./dist/guardian.js")).useDirect((url, init) => fetch(url, init)); // Mozilla, directly: the fetch() stood in for above
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });

@@ -144,7 +144,7 @@ export const smartDnsHost = (lan: string | null): string | null => (process.plat
 
 /** Why Smart DNS couldn't start, for people. Pure. */
 export function smartDnsProblem(err: NodeJS.ErrnoException & { port?: number }): string {
-  if (err.code === "EACCES") return "Linux keeps ports 53, 80 and 443 for root. To let Foxhole have them: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53";
+  if (err.code === "EACCES") return "Linux keeps ports 53, 80 and 443 for root. To let Mardas Cloak have them: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53";
   if (err.code === "EADDRINUSE") return `Port ${err.port ?? 53} is taken by another app here (a DNS server, Internet Sharing, a web server): quit it, then turn this on again.`;
   return err.message;
 }

@@ -1,15 +1,17 @@
-// Foxhole's core on Android: the desktop app's Controller (gui/controller.js) in the Node the app starts (Core.kt), its
+import { actionsFor, reportableAction } from "./dist/commands.js";
+// Foxhole's core on Android: the shared application controller in the Node the app starts (Core.kt), its
 // screens native (ui/, Compose). One socket to the app carries lines of JSON both ways: the screens' actions and their
 // answers, the state and the log out; and what only the phone does (its VPN, clipboard, sign-in page), asked of the app.
+import { initProfiles, profileUsage } from "./profiles.mjs";
 import net from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { Controller } from "./controller.js";
-import { Updater } from "./updater.js";
+import { deviceStatus } from "./dist/session-state.js";
+import { Controller, Updater } from "./runtime.mjs";
 import { publicIp } from "./dist/netinfo.js";
 import { caPem, loadCa } from "./dist/mitm.js";
 import { useFastlyFallback } from "./dist/dns.js";
-import { currentSplit, appOf } from "./dist/split.js";
+import { currentSplit, appOf, setVpnAppsOnly } from "./dist/split.js";
 import { PageSignIn } from "./dist/fxalogin.js";
 import { log } from "./dist/log.js";
 import "./fa.js"; // foxholeCountry, foxholeWords: for Settings → Language (prepare.mjs copies them from gui/renderer)
@@ -20,18 +22,7 @@ const FASTEST = "FASTEST"; // "Fastest here" (servercheck.ts FASTEST_CODE): whic
 net.setDefaultAutoSelectFamilyAttemptTimeout(3000); // as cli.ts: far VPN servers take 600-900 ms to answer
 useFastlyFallback(); // where the network drops Fastly's addresses Mozilla's hosts get (dns.ts)
 
-// What the screens may ask for: what the desktop window may (gui/main.js), less the desktop's own (relaunch, an update
-// to install by hand, the mode: Android has no Proxy only, see whole())
-const ACTIONS = new Set([
-  "update", "restartToUpdate",
-  "state", "power", "connect", "disconnect", "retryOffline", "cancelOffline", "connectAnyway",
-  "setShare", "setLang", "setPort", "setLogin", "setRelay", "setRelays", "setRelayOn", "checkRelay", "setBridge", "bridgeCode", "bridgeSetup", "bridgeFinish", "setupStep", "checkBridges", "closeRelayTest", "relaySetup", "openSettings", "openSplit", "appIcons", "traffic", "hideSite", "setCounting", "motionEnv", "setReduceMotion", "motionNoticeSeen", "setReports", "opened", "noticeSeen", "setSplitDefault", "setSmart", "setPush", "checkSite", "shareOpen", "importCheck", "importSettings", "newsShown", "posts", "postImages", "postSeen", "postQr", "badgesSeen", "badgeClicked", "setNetRule", "addRule", "toggleRule", "removeRule",
-  "setBlockList", "addBlockRule", "toggleBlockRule", "removeBlockRule", "setYoutubeAds",
-  "logs", "copy", "copyLogs", "reloadList", "checkServers", "checkServersAgain", "setSort",
-  "addAccount", "useAccount", "removeAccount", "refreshAccounts", "avatars", "dismissLow", "retrySignIn", "hideSignIn", "showSignIn", "connectRelay", "connectHub", "checkEntitled", "tvWait", "tvFind", "tvSend", "showWifiName",
-  "trustCa", "untrustCa", "dismissTrust",
-  "disguise", // the phone's own: Look like a calculator
-]);
+const ACTIONS = actionsFor("android");
 
 const app = new net.Socket({ fd: Number(process.argv[2]), readable: true, writable: true });
 const send = (msg) => app.write(`${JSON.stringify(msg)}\n`);
@@ -64,11 +55,17 @@ let vpn = null; // whole-system mode's session while Android's VPN is up: told w
 function globalSession({ proxyPort }) {
   let exited = () => {};
   let apps = "";
+  let revision = 0;
   const up = async () => {
-    apps = JSON.stringify(vpnApps(currentSplit()));
+    const version = ++revision;
+    const next = vpnApps(currentSplit());
+    apps = JSON.stringify(next);
     await ask("vpnAllow"); // Android's question, the first time: answered however it ends (Phone.kt vpnAllow)
     // given up on, the controller's stop (vpnStop) keeps it from coming up after (FoxholeService tunnelOn)
-    await ask("vpnStart", { port: proxyPort, ...JSON.parse(apps) }, VPN_MS);
+    if (version !== revision) return;
+    if (next.only.length) setVpnAppsOnly(true);
+    const allowed = await ask("vpnStart", { port: proxyPort, ...next }, VPN_MS);
+    if (version === revision) setVpnAppsOnly(!!allowed);
   };
   const session = {
     async start() {
@@ -76,19 +73,23 @@ function globalSession({ proxyPort }) {
       vpn = session;
     },
     async stop() {
+      revision++;
       if (vpn === session) vpn = null;
-      await ask("vpnStop", {}, VPN_MS);
+      try { await ask("vpnStop", {}, VPN_MS); } finally { if (!vpn) setVpnAppsOnly(false); }
     },
     onExit: (cb) => (exited = cb),
     onNetworkChange() {}, // Android moves the VPN to the new network itself
+    async quicPolicy() {}, // UDP is handled by the shared proxy
     async addServer() {}, // the proxy's own connections are outside the VPN: nothing to pin
     // direct sites go direct from the proxy, outside the VPN; a change of apps needs Android's VPN made again
     splitChanged() {
-      if (vpn === session && JSON.stringify(vpnApps(currentSplit())) !== apps) void up().catch((err) => log(`apps: ${err.message}`));
+      if (vpn === session && JSON.stringify(vpnApps(currentSplit())) !== apps) void up().catch((err) => { if (vpn === session) session.exit("apps"); log(`apps: ${err.message}`); });
     },
     // through the proxy: this app's own connections don't go through its VPN
     verifyExitIp: (relay) => publicIp({ host: "127.0.0.1", port: proxyPort }, 3, relay),
     exit(why) {
+      revision++;
+      setVpnAppsOnly(false);
       vpn = null;
       exited(why);
     },
@@ -140,7 +141,7 @@ const updater = new Updater({ dir: join(homedir(), "update"), downloads: join(ho
 const controller = new Controller({
   copy: (text) => void ask("copy", { text }).catch(() => {}),
   updates: updater,
-  words: (lang) => foxholeWords(lang), // Share Foxhole's page, in the phone's Settings → Language
+  words: (lang) => foxholeWords(lang), // Share Mardas Cloak's page, in the phone's Settings → Language
   android: { // the phone's part, and a TV's
     get tv() {
       return !!device.tv;
@@ -203,7 +204,7 @@ async function connect(code) {
 function view() {
   const s = controller.state();
   if (s.active) paused = null; // connected again: by Resume, or in the app
-  return { ...s, paused, disguise: device.disguise ?? null };
+  return { ...s, usage:profileUsage(s), paused, disguise: device.disguise ?? null };
 }
 
 /** Settings → Look like a calculator (Disguise.kt): disguised, opened with `code`; or null, Foxhole again. */
@@ -225,7 +226,7 @@ function push() {
   const t = foxholeWords(s.settings?.lang);
   // in the language Settings has (no Intl here for country names: fa.js and ru.js have them); the relay's row is "Relay"
   const place = (code) =>
-    code === FASTEST ? t`Fastest here` : foxholeCountry(s.settings?.lang, code) || (s.countries.find((c) => c.code === code)?.name ?? "");
+    s.configs?.rows.find(r => r.code === code)?.name ?? (code === FASTEST ? t`Fastest here` : foxholeCountry(s.settings?.lang, code) || (s.countries.find((c) => c.code === code)?.name ?? ""));
   // what's on, and Fox Knocks Hub's with where it comes out while it's connected (controller.js #hubExitView): the
   // tray's words (tray.js withExit), for the notification, the tile and the widget
   const placeOn = (code) => {
@@ -238,17 +239,20 @@ function push() {
   const moved = s.active && a?.kind === "connect" && a.from === s.active && a.code !== s.active ? a.code : null;
   // with no internet: connected, it carries on by itself once it's back (s.lost); a connect waits for it (s.offline),
   // kept running meanwhile, its Resume a Try again and its Disconnect a Cancel
+  const health = deviceStatus(s);
+  const canConnect = s.canConnect ?? (s.auth?.stage === "ready");
+  const stopped = health.interrupted && s.configStopped;
   const note = s.active
     ? JSON.stringify({
         // what's on: Android's VPN, or on its way (Android's question up, maybe), or, for a moment on the way off, the proxy
-        title: `${s.globalOn ? t`Whole system` : s.busy ? t`Connecting…` : t`Proxy`} · ${s.busy ? place(s.global ?? s.active) : placeOn(s.global ?? s.active)}`,
-        text: s.lost === "cut" ? t`International internet cut off · reconnects by itself once it's back` : s.lost ? t`Offline · reconnects by itself once you're back online`
+        title: stopped ? t`Config stopped` : `${s.globalOn ? t`Whole system` : s.busy ? t`Connecting…` : t`Proxy`} · ${s.busy ? place(s.global ?? s.active) : placeOn(s.global ?? s.active)}`,
+        text: stopped ? place(s.active) : s.lost === "cut" ? t`International internet cut off · reconnects by itself once it's back` : s.lost ? t`Offline · reconnects by itself once you're back online`
           : moved ? t`Blocked on this network · ${place(moved)} works here` : s.proxy ? `${s.proxy.addr} · SOCKS5 + HTTP` : "",
-        live: s.globalOn && !s.busy && !s.lost,
+        live: health.on,
         connecting: !!s.busy,
         location: s.global ?? s.active,
-        pingMs: s.globalOn && !s.busy && !s.lost ? controller.activeLatency() : null,
-        ...(moved && { switchTo: moved, switchLabel: t`Switch to ${place(moved)}` }),
+        pingMs: health.on ? controller.activeLatency() : null,
+        ...(!stopped && moved && { switchTo: moved, switchLabel: t`Switch to ${place(moved)}` }),
       })
     : s.offline
       ? JSON.stringify({
@@ -268,13 +272,12 @@ function push() {
   if (process.platform === "android") {
     const u = s.usage;
     const status = JSON.stringify({
-      on: !!s.active,
-      busy: !!s.busy || !!s.connecting || !!s.offline, // waiting for the internet to connect: a tap cancels it
+      ...health,
       paused: !!paused,
       where: s.active ? placeOn(s.global ?? s.active) : place(s.connecting ?? s.offline?.code ?? paused?.code),
       left: !u ? "" : u.unlimited ? t`Unlimited` : t`${u.left} left`,
       fraction: !u ? -1 : u.unlimited ? 1 : u.fraction,
-      signedIn: s.auth?.stage === "ready",
+      canConnect,
       lang: s.settings?.lang ?? "en", // the tile's, widget's and notification buttons' own words (Status.kt words)
     });
     if (status !== told) {
@@ -283,7 +286,7 @@ function push() {
     }
   }
   // Keep the native status card present when disconnected, without running a foreground service.
-  const shade = note || JSON.stringify({ off: true, lang: s.settings?.lang ?? "en", signedIn: s.auth?.stage === "ready", disguise: !!device.disguise });
+  const shade = note || JSON.stringify({ off: true, lang: s.settings?.lang ?? "en", canConnect, disguise: !!device.disguise });
   if (shade !== kept) {
     kept = shade;
     void ask("keepAlive", JSON.parse(shade)).catch((err) => {
@@ -346,7 +349,11 @@ function handle(msg) {
           if ((msg.name === "power" || msg.name === "connect") && !controller.state().active) return connect(args[0]);
           return controller[msg.name](...args);
         })
-        .then((v) => (controller.did(msg.name, Array.isArray(msg.args) ? msg.args : [], v), v)) // counted, with usage reports on (src/reports.ts)
+        .then((v) => {
+          const args = Array.isArray(msg.args) ? msg.args : [];
+          if (reportableAction(msg.name, args)) controller.did(msg.name, args, v);
+          return v;
+        })
         .then((v) => send({ t: "reply", id: msg.id, v: v ?? null }), (err) => send({ t: "reply", id: msg.id, error: err.message }));
     case "answer": {
       const a = asked.get(msg.id);
@@ -435,6 +442,9 @@ app.on("error", (err) => log(`app: ${err.message}`));
 process.on("uncaughtException", (err) => log(`error: ${err.stack ?? err.message}`));
 process.on("unhandledRejection", (err) => log(`error: ${err?.stack ?? err}`));
 
-const started = deviceKnown.then(() => controller.start()); // signed in, and the locations listed
+const started = deviceKnown.then(async () => {
+  if (process.platform === "android") await initProfiles(controller, ask);
+  return controller.start();
+}); // signed in, and the locations listed
 started.catch((err) => log(`couldn't start: ${err.stack ?? err.message}`));
 updater.start();

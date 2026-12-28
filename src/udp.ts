@@ -9,9 +9,9 @@ import http2 from "node:http2";
 import net from "node:net";
 import tls from "node:tls";
 import type { Connection } from "./connection.js";
-import type { Server } from "./serverlist.js";
+import type { PersonalTransport, Server } from "./serverlist.js";
 import { nameOf } from "./dns.js";
-import { route } from "./split.js";
+import { route, appsOn, routeVersion } from "./split.js";
 import { shieldBlocks } from "./blocker.js";
 import { count } from "./traffic.js";
 import { log } from "./log.js";
@@ -251,15 +251,63 @@ function vpnFlow(conn: Conn, host: string, port: number, back: (data: Buffer) =>
   return flow;
 }
 
+// Keep the control socket open for this flow. Queue only while establishing
+// the local association. Never fall back to a direct datagram on failure.
+function personalFlow(engine: PersonalTransport, host: string, port: number, back: (b: Buffer) => void, done: (failed: boolean) => void, site = host): Flow {
+  const udp = dgram.createSocket("udp4");
+  let control: net.Socket | undefined;
+  let closed = false;
+  let queue: Buffer[] | null = [];
+  const send = (data: Buffer) => {
+    udp.send(udpReply(host, port, data));
+    engine.meter?.datagram(data.length);
+    count(site, "vpn", data.length);
+  };
+  const flow: Flow = {
+    at: Date.now(),
+    close() {
+      if (closed) return;
+      closed = true;
+      control?.destroy();
+      udp.close();
+      done(!!queue);
+    },
+    send(data) {
+      flow.at = Date.now();
+      if (!queue) send(data);
+      else if (queue.length < QUEUE) queue.push(data);
+    },
+  };
+  udp.on("error", flow.close).on("message", msg => {
+    const reply = parseUdpRequest(msg);
+    if (!reply || closed) return;
+    flow.at = Date.now();
+    engine.meter?.datagram(reply.data.length);
+    count(site, "vpn", reply.data.length);
+    back(reply.data);
+  });
+  void engine.associate().then(({ socket, port: relay }) => {
+    if (closed) return void socket.destroy();
+    control = socket;
+    socket.once("close", flow.close).resume();
+    udp.connect(relay, "127.0.0.1", () => {
+      if (closed) return;
+      for (const data of queue ?? []) send(data);
+      queue = null;
+    });
+  }).catch(flow.close);
+  return flow;
+}
+
 /** How a direct datagram to `ip` gets past whole-system mode's tun ({} where nothing's needed), or null if it can't. */
-export type PastTun = (ip: string) => Promise<{ localAddress?: string } | null>;
+export type PastTun = (ip: string) => Promise<{ localAddress?: string; ip?: string } | null>;
 
 /**
  * Serves one SOCKS5 UDP ASSOCIATE: a relay socket on the address `client` reached us on, its datagrams each to the VPN
  * (a flow per destination) or direct, as the split rules say; answers come back the same way. It ends with `client`'s
  * connection, as RFC 1928 has it.
  */
-export async function udpAssociate(client: net.Socket, conn: Conn, pastTun: PastTun): Promise<void> {
+export async function udpAssociate(client: net.Socket, conn: Conn, pastTun: PastTun, app?: string): Promise<void> {
   const local = client.localAddress?.replace(/^::ffff:/, "") ?? "127.0.0.1";
   const peerIp = client.remoteAddress?.replace(/^::ffff:/, "");
   const relay = dgram.createSocket(net.isIPv6(local) ? "udp6" : "udp4");
@@ -270,6 +318,7 @@ export async function udpAssociate(client: net.Socket, conn: Conn, pastTun: Past
 
   let peer: { address: string; port: number } | null = null; // where the client sends from, and gets its answers
   const flows = new Map<string, Flow>();
+  let policy = routeVersion();
   const direct: Partial<Record<"udp4" | "udp6", dgram.Socket>> = {};
   const toClient = (host: string, p: number, data: Buffer) => peer && relay.send(udpReply(host, p, data), peer.port, peer.address);
 
@@ -295,6 +344,14 @@ export async function udpAssociate(client: net.Socket, conn: Conn, pastTun: Past
     const d = parseUdpRequest(msg);
     if (!d || !d.port) return;
     const key = `${d.host} ${d.port}`;
+    const now = routeVersion();
+    if (now !== policy) {
+      // A long-lived QUIC flow must not keep the old route after a rule edit.
+      policy = now;
+      const old = [...flows.values()];
+      flows.clear();
+      for (const f of old) f.close();
+    }
     const flow = flows.get(key);
     if (flow && !(flow.retryAt && flow.retryAt <= Date.now())) return flow.send(d.data);
     if (flows.size >= MAX_FLOWS && !flow) return;
@@ -302,7 +359,10 @@ export async function udpAssociate(client: net.Socket, conn: Conn, pastTun: Past
     const name = ip ? nameOf(ip) : d.host;
     if (ip && /^198\.1[89]\./.test(ip)) return; // the tun's own range: Windows' NetBIOS broadcasts on it, with no one there
     if (shieldBlocks(name, ip)) return; // Shield: dropped (QUIC's browser then asks over TCP, refused there too)
-    const via = route(name, ip);
+    // On desktop, browsers can fall back to TCP where we can identify the
+    // process and read the site name, even on shared CDN addresses.
+    if (!app && process.platform !== "android" && appsOn() && (d.port === 443 || d.port === 80)) return;
+    const via = route(name, ip, app);
     if (via === "direct") {
       let how: ReturnType<PastTun> | null = null; // asked once: on macOS it routes the address around the tun
       const f: Flow = {
@@ -311,20 +371,23 @@ export async function udpAssociate(client: net.Socket, conn: Conn, pastTun: Past
         send: (data) => {
           f.at = Date.now();
           void (how ??= pastTun(ip ?? d.host)).then((past) => {
-            if (!past) return;
-            directSocket(net.isIPv6(ip ?? "") ? "udp6" : "udp4", past.localAddress).send(data, d.port, d.host);
-          });
+            if (!past || flows.get(key) !== f) return;
+            directSocket(net.isIPv6(ip ?? "") ? "udp6" : "udp4", past.localAddress).send(data, d.port, past.ip ?? d.host);
+          }).catch(() => f.close());
         },
       };
       flows.set(key, f);
       return f.send(d.data);
     }
-    if (!udpPortOk(d.port)) {
+    const engine = conn.server?.personal;
+    if (engine && d.host === conn.server?.ip) return;
+    if (!engine && !udpPortOk(d.port)) {
       // QUIC (browsers then use TCP) or a port the VPN refused lately: dropped, and looked at again after a while
       const at = Date.now();
       return void flows.set(key, { at, retryAt: at + RETRY_MS, close: () => flows.delete(key), send: () => {} });
     }
-    const f = vpnFlow(conn, d.host, d.port, (data) => toClient(d.host, d.port, data), (failed) => {
+    const make = engine ? personalFlow.bind(null, engine) : vpnFlow.bind(null, conn);
+    const f = make(d.host, d.port, (data) => toClient(d.host, d.port, data), (failed) => {
       if (flows.get(key) !== f) return;
       if (!failed) return void flows.delete(key);
       const at = Date.now();

@@ -1086,6 +1086,7 @@ ${bold("Usage:")} foxhole [command] [options]
 
 ${bold("Commands:")}
   ${dim("(no command)")}         Launch the interactive TUI
+  profiles             Inspect profiles from stdin offline (format, protocols and engines only)
   countries            List available countries (free vs paid)
   usage                Show remaining data this month
   status | doctor      Check Firefox login, server list, entitlement, data
@@ -1146,6 +1147,16 @@ async function main() {
   if (process.argv[2] === UNINSTALL_CMD) {
     setTimeout(() => process.exit(0), 150_000).unref(); // the uninstaller waits for this: never for good
     return process.platform === "win32" ? winUninstall() : undefined;
+  }
+  if (process.argv[2] === "profiles") {
+    const { inspectProfiles } = await import("./profiles/inspect.js");
+    try {
+      console.log(JSON.stringify(await inspectProfiles(process.stdin), null, 2));
+    } catch {
+      console.error("Invalid, unsupported or oversized profile input");
+      process.exitCode = 1;
+    }
+    return;
   }
   if (process.argv[2] === "env") {
     // for a shell to read, at once: no update check

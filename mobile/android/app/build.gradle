@@ -40,7 +40,14 @@ android {
             universalApk true // and one with all of them: the release's
         }
     }
-    packaging { jniLibs { useLegacyPackaging true } } // compressed in the APK
+    sourceSets.main.jniLibs.srcDir(file("../../native/engines"))
+    packaging {
+        jniLibs {
+            useLegacyPackaging true
+            keepDebugSymbols += ["**/libxray.so", "**/libsingbox.so"]
+            excludes += ["**/x86/**", "**/armeabi-v7a/**"]
+        }
+    } // compressed in the APK
     buildFeatures { compose true } // the screens (ui/)
     // -Pstandin: a test build whose core is the stand-in (../../standin), fixed states switched over a local port, for
     // checking the screens in each of them. Never shipped: debug builds only.

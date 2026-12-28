@@ -4,6 +4,7 @@
 // process (relay.ts), told the settings on its stdin. The lists are got at runtime, never shipped (HaGeZi's are
 // GPL-3.0), and kept as sorted 52-bit hashes of their names, 8 bytes a name: a name is blocked when it, or a domain it's
 // under, is on a list that's on. Only the app's main process gets them (refreshBlocker); others only read the files.
+import { subscribe } from "./subscriptions.js";
 import net from "node:net";
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -163,12 +164,15 @@ const fileOf = (id: ListId) => join(folder(), `block-${id}.bin`);
 const loaded = new Map<ListId, Float64Array | null>();
 
 /** Where the settings come from, read live; `listsDir`: the lists' folder, read again from there (macOS's DNS relay). */
-export function useBlocker(get: () => Blocker, listsDir?: string): void {
+export function useBlocker(get: () => Blocker, listsDir?: string): () => void {
   current = get;
   if (listsDir) {
     dir = listsDir;
     loaded.clear();
   }
+  return () => {
+    if (current === get) current = () => OFF;
+  };
 }
 
 /** The Shield settings in force now. */
@@ -238,7 +242,7 @@ const RECENT_MAX = 50;
 const recent = new Map<string, { at: number; ip?: string }>(); // site → when last, and its address (a rule may block that), the newest last
 const seen = new Set<number>(); // every site stopped since Foxhole started, by hash: how many
 const SEEN_MAX = 100_000;
-const stopListeners: ((site: string) => void)[] = [];
+const stopListeners = new Set<(site: string) => void>();
 
 /** Notes `site` (at `ip`) as just stopped. */
 function noteStopped(site: string, ip?: string): void {
@@ -258,7 +262,7 @@ export function shieldBlocks(name?: string, ip?: string): ListId | "rule" | null
 }
 
 /** Calls `cb` with each site Shield stops (macOS's DNS relay sends them on to the app). */
-export const onStopped = (cb: (site: string) => void): void => void stopListeners.push(cb);
+export const onStopped = (cb: (site: string) => void) => subscribe(stopListeners, cb);
 
 /**
  * The sites stopped lately that Shield still blocks, the newest first, with what blocks each now: one let through since
@@ -307,10 +311,10 @@ const getting = new Set<ListId>();
 const failed = new Set<ListId>(); // the last try didn't get it
 let refreshing: Promise<void> | null = null;
 let retry: NodeJS.Timeout | undefined;
-const listeners: ((written: boolean) => void)[] = [];
+const listeners = new Set<(written: boolean) => void>();
 
 /** Calls `cb` when a list's state changes; `written`: a list's file is new (macOS's DNS relay reads it again then). */
-export const onBlockerChange = (cb: (written: boolean) => void): void => void listeners.push(cb);
+export const onBlockerChange = (cb: (written: boolean) => void) => subscribe(listeners, cb);
 const changed = (written: boolean) => listeners.forEach((cb) => cb(written));
 
 /** A list's file's age in ms, or null when there's none. */

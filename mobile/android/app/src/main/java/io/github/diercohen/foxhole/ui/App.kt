@@ -135,6 +135,8 @@ enum class Layer {
 @Stable
 class Nav(val tv: Boolean = false) {
   /** The sheet open; null: the home screen. */
+  var profileTab = 0
+  var profiles by mutableStateOf<Boolean?>(null)
   var sheet by mutableStateOf<SheetId?>(null)
     private set
 
@@ -301,7 +303,8 @@ class Nav(val tv: Boolean = false) {
     sheet = id
     opened++
     if (Client.state.value?.reports?.on == true) Client.fire("opened", id.name.lowercase()) // counted (reports.ts)
-    if (id == SheetId.SETTINGS || id == SheetId.ACCOUNT) Client.fire("openSettings")
+    if (id == SheetId.SETTINGS) Client.fire("openSettings")
+    if (id == SheetId.ACCOUNT) Client.fire("refreshAccounts")
     if (id == SheetId.SPLIT) Client.fire("openSplit")
     if (id == SheetId.LOCATIONS) Client.fire("checkServers") // which of them answer here, if not looked at lately
   }

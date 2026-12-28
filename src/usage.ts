@@ -4,9 +4,10 @@
 // The bytes through each are counted too: several ways share the day's work by both (balance.ts). A way found spent
 // (Cloudflare's 1027, Google's "invoked too many times") is left out till it's back, and its work goes to the user's
 // others (bridge.ts nextBridge, httprelay.ts withSpares). Kept in usage.json, so a restart keeps it all.
+import { subscribe } from "./subscriptions.js";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 /** A way in the counts: "cf:" and its Worker's host (bridge.ts bridgeWay), or "gs:" and its script's Deployment ID (httprelay.ts relayWay). */
 export type WayKey = string;
@@ -46,7 +47,7 @@ const numbers = (v: unknown): Record<string, number> =>
 let kept: Kept | null = null;
 let dirty = false;
 let timer: NodeJS.Timeout | null = null;
-const listeners: ((e: UsageEvent) => void)[] = [];
+const listeners = new Set<(e: UsageEvent) => void>();
 
 /** The counts as they are now: today's (a new day's start from none), the spent marks that are past dropped. */
 function now(): Kept {
@@ -91,8 +92,8 @@ process.once("exit", saveUsage);
 const tell = (e: UsageEvent): void => listeners.forEach((fn) => fn(e));
 
 /** Calls `fn` as a way's counted, runs low (once a day) or is found spent. */
-export function onUsage(fn: (e: UsageEvent) => void): void {
-  listeners.push(fn);
+export function onUsage(fn: (e: UsageEvent) => void): () => void {
+  return subscribe(listeners, fn);
 }
 
 /** `n` more requests through `key` today; said when that takes it past NEAR of its day. */

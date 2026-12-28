@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import net from "node:net";
-import { UTF8_OUT } from "./global-win32.js";
+import { UTF8_OUT } from "./windows-tools.js";
 
 const exec = promisify(execFile);
 
@@ -105,6 +105,22 @@ function table(since: number): Promise<TcpConn[]> {
 /** foxhole's own connections, and tun2socks' (global mode's, handing apps' connections to the proxy): no app of the user's. */
 const SELF = appName(process.execPath); // "Foxhole" in the desktop app: its macOS DNS relay too
 const ours = (c: TcpConn) => !c.app || c.pid === process.pid || c.app === SELF || /^tun2socks/i.test(c.app);
+/** Match the actual proxy peer first. For tun2socks the original source port is
+ * gone. Never borrow another app's rule when owners of an endpoint disagree. */
+export function ownerOf(conns: TcpConn[], me: string, proxy: string, to: string | null): string | undefined {
+  const client = conns.find(c => c.local === me && c.remote === proxy);
+  if (!client) return;
+  if (!ours(client)) return client.app;
+  if (!to || !/^tun2socks/i.test(client.app)) return;
+  let owner: string | undefined;
+  for (const c of conns) {
+    if (c.remote !== to || ours(c)) continue;
+    if (owner && owner.toLowerCase() !== c.app.toLowerCase()) return;
+    owner = c.app;
+  }
+  return owner;
+}
+
 const LOOPBACK = /^(127\.|::1$|::ffff:127\.)/;
 
 /**
@@ -120,10 +136,7 @@ export async function appFor(peer: Pick<net.Socket, "remoteAddress" | "remotePor
   // a table read lately, then (not found: the connection is newer) one read since it came
   for (const since of [t0 - 500, t0]) {
     const conns = await table(since);
-    const client = conns.find((c) => c.local === me && c.remote === proxy);
-    if (client && !ours(client)) return client.app;
-    // ponytail: two apps on the same address and port at once can't be told apart; the first one found wins
-    const app = to && conns.find((c) => c.remote === to && !ours(c))?.app;
+    const app = ownerOf(conns, me, proxy, to);
     if (app) return app;
   }
   return undefined;

@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import org.json.JSONArray
 import org.json.JSONObject
 
-// The core's state (gui/controller.js state(), with node/main.mjs view()'s paused and disguise), read into
+// The core's state (src/application/controller.js state(), with node/main.mjs view()'s paused and disguise), read into
 // immutable classes: Compose compares them by value, so a screen is drawn again only when what it shows changed (as
 // app.js's section() does). Only what the screens show is read.
 
@@ -352,6 +352,7 @@ data class State(
   val update: Update?,
   val auth: Auth,
   val email: String?,
+  val profiles: Profiles,
   val countries: List<Country>,
   val servers: Servers?, // which of the countries' servers answer here: the Locations' head
   val listError: String?,
@@ -427,7 +428,7 @@ data class State(
 
   val signedIn: Boolean get() = auth.stage == "ready"
 
-  fun country(code: String?): Country? = code?.let { c -> countries.find { it.code == c } }
+  fun country(code: String?): Country? = code?.let { c -> countries.find { it.code == c } ?: profiles.rows.find { it.id == c }?.let { Country(c, it.name, it.name, false, true) } }
 
   companion object {
     fun parse(o: JSONObject): State {
@@ -457,6 +458,7 @@ data class State(
         },
         auth = Auth(auth.optString("stage", "checking"), auth.err("error"), auth.str("email"), auth.str("id"), auth.str("blocked"), auth.str("net")),
         email = o.str("email"),
+        profiles = Profiles.parse(o),
         countries = o.optJSONArray("countries").map { c ->
           Country(
             c.optString("code"), c.optString("name"), c.optString("name"), c.optBoolean("locked"), c.optBoolean("available"),

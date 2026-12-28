@@ -1,5 +1,6 @@
+import { actionsFor, reportableAction } from "./dist/commands.js";
 // Foxhole's desktop app: one window and a tray icon over the Controller, which runs the VPN in this (main) process.
-import { app, session, ipcMain, clipboard, dialog, shell, nativeImage, Notification, powerMonitor } from "electron";
+import { app, safeStorage, session, ipcMain, clipboard, dialog, shell, nativeImage, Notification, powerMonitor } from "electron";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
 import net from "node:net";
 import { homedir } from "node:os";
@@ -7,12 +8,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPanel } from "./panel.js";
 import { dashboardClock, logStream } from "./updates.js";
-import { Controller } from "./controller.js";
+import { Configs } from "./dist/application/configs.js";
+import { launch, enginesFor } from "./dist/application/engine.js";
+import { Controller } from "./dist/application/controller.js";
 import { createTray } from "./tray.js";
 import "./renderer/fa.js"; // foxholeWords: for Settings → Language
 import "./renderer/ru.js";
 import { createBadge } from "./badge.js";
-import { Updater, afterExit } from "./updater.js";
+import { Updater, afterExit, RELEASES } from "./dist/application/updater.js";
 import { PhoneApk } from "./phoneapk.js";
 import { AUTOSTART_FLAG, loginItem } from "./autostart.js";
 import { appMenu } from "./appmenu.js";
@@ -38,9 +41,9 @@ useFastlyFallback(); // where the network drops Fastly's addresses Mozilla's hos
 
 const TELEGRAM = /^tg:\/\/socks\?server=127\.0\.0\.1&port=\d{1,5}$/;
 const LINKS = {
-  repo: REPO_URL, releases: `${REPO_URL}/releases`, firefox: "https://www.mozilla.org/firefox/new/",
+  repo: REPO_URL, releases: RELEASES, firefox: "https://www.mozilla.org/firefox/new/",
   privacy: PRIVACY_URL, "privacy-fa": `${PRIVACY_URL}#fa`, "privacy-ru": `${PRIVACY_URL}#ru`, // what usage reports are
-  telegram: "https://t.me/FoxKnocks", // Foxhole's channel: its news and new versions
+  telegram: "https://t.me/FoxKnocks", // Mardas Cloak's channel: its news and new versions
   relay: `${REPO_URL}#where-vpnmozillaorg-is-blocked-eg-iran`,
   gas: "https://script.google.com/home", // Google Apps Script, for the relay's setup
   cloudflare: "https://dash.cloudflare.com/", // Cloudflare's dashboard, for the bridge's setup
@@ -48,15 +51,7 @@ const LINKS = {
   // Location, which shows apps the Wi-Fi's name (app.js wifi-modal)
   location: "ms-settings:privacy-location",
 };
-// What the window may ask for: the Controller's actions, nothing else of it
-const ACTIONS = new Set([
-  "state", "power", "connect", "disconnect", "toggleGlobal", "submitPassword", "cancelPassword", "retryOffline", "cancelOffline", "connectAnyway",
-  "setShare", "setKillSwitch", "setLang", "setSmartDns", "allowRouter", "setPort", "setLogin", "setRelay", "setRelays", "setRelayOn", "checkRelay", "setBridge", "bridgeCode", "bridgeSetup", "bridgeFinish", "checkBridges", "bridgeUpdateClosed", "firefoxSetup", "closeRelayTest", "relaySetup", "openSettings", "openSplit", "appIcons", "traffic", "hideSite", "setCounting", "motionEnv", "setReduceMotion", "motionNoticeSeen", "setReports", "opened", "setupStep", "noticeSeen", "setSplitDefault", "setSmart", "checkSite", "shareOpen", "importCheck", "importSettings", "newsShown", "posts", "postImages", "postSeen", "badgesSeen", "badgeClicked", "setNetRule", "addRule", "toggleRule", "removeRule",
-  "setBlockList", "addBlockRule", "toggleBlockRule", "removeBlockRule", "setYoutubeAds",
-  "logs", "copy", "copyLogs", "openFirefox", "copySnippet", "reloadList", "checkServers", "checkServersAgain", "setSort",
-  "addAccount", "useAccount", "removeAccount", "refreshAccounts", "avatars", "dismissLow", "retrySignIn", "hideSignIn", "showSignIn", "connectRelay", "connectHub", "checkEntitled", "tvWait", "tvFind", "tvSend", "showWifiName", "phoneOpen",
-  "trustCa", "untrustCa", "dismissTrust", "copyEnv",
-]);
+const ACTIONS = actionsFor("desktop");
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -100,7 +95,9 @@ if (app.isPackaged && process.platform === "linux") {
   appMenu({ appImage: process.env.APPIMAGE ?? null, appDir: process.env.APPDIR ?? null, args: process.argv.filter((a) => a === "--no-sandbox"), state: join(app.getPath("userData"), "app-menu.json") });
 }
 // Windows shows a notification only from an app its Start menu shortcut names: the installer's has package.json's appId
-if (app.isPackaged && process.platform === "win32") app.setAppUserModelId("io.github.diercohen.foxhole");
+const windowsAppId = "io.github.diercohen.foxhole";
+const windowsInstall = app.isPackaged && process.platform === "win32";
+if (windowsInstall) app.setAppUserModelId(windowsAppId);
 const startHidden = process.argv.includes(AUTOSTART_FLAG);
 // a restart (an update, Full Disk Access) is one the user asked for: with the window
 const restartArgs = () => process.argv.slice(1).filter((a) => a !== AUTOSTART_FLAG && a !== "--whole-system" && a !== "--reconnect" && a !== "--updated");
@@ -178,8 +175,13 @@ app.on("second-instance", (_e, argv) => argv.includes(AUTOSTART_FLAG) || show())
 app.on("activate", show); // macOS: a click on the Dock icon
 
 app.whenReady().then(() => {
+  const folder = app.isPackaged ? join(process.resourcesPath, "engine") : join(app.getAppPath(), "release/engines/dev");
+  const binary = join(folder, process.platform === "win32" ? "xray.exe" : "xray");
+  const engines = enginesFor(binary);
+  controller.useConfigs(new Configs(join(app.getPath("userData"), "configs.bin"), safeStorage,
+    () => controller.emit("change")), (...args) => launch(engines, ...args), engines.available);
   if (autostart?.on()) autostart.set(true); // a moved AppImage or app: at its new path from now on
-  void clearDeadMounts(); // Linux: the AppImage mounts a killed Foxhole left dead in /tmp (appimage.js)
+  void clearDeadMounts(); // Linux: the AppImage mounts a killed Mardas Cloak left dead in /tmp (appimage.js)
   guardFrames(session.defaultSession, `${REPO_URL}/`);
   const routeFrames = frameRouter(session.defaultSession);
   panel = createPanel({
@@ -190,14 +192,19 @@ app.whenReady().then(() => {
     minWidth: 330,
     minHeight: 360,
     show: false,
-    title: "Foxhole Minimal",
+    title: "Mardas Cloak",
     autoHideMenuBar: true,
-    icon: here("build/icon.png"),
+    icon: here(process.platform === "win32" ? "build/icon.ico" : "build/icon.png"),
   }, { preload: here("preload.cjs"), sandbox: true, contextIsolation: true, nodeIntegration: false },
   here("renderer/index.html"), startHidden);
   let badge;
   panel.bind((window) => {
     win = window;
+    // The taskbar can resolve a different icon from the thumbnail, including after a tray restore.
+    if (windowsInstall && panel.contents) win.setAppDetails({
+      appId: windowsAppId, appIconPath: process.execPath, appIconIndex: 0,
+      relaunchCommand: `"${process.execPath}"`, relaunchDisplayName: "Mardas Cloak",
+    });
     badge = panel.contents ? createBadge(win, here("build/icon.png")) : null;
     badge?.update(controller.state());
   });
@@ -213,8 +220,8 @@ app.whenReady().then(() => {
     if (told || process.platform === "darwin" || !Notification.isSupported()) return;
     told = true;
     const t = foxholeWords(controller.state().settings.lang);
-    const body = tray.placed() ? t`It's in the tray: open it or quit it from there.` : t`Open Foxhole again to bring its window back. To quit, press Ctrl+Q there.`;
-    new Notification({ title: t`Foxhole is still running`, body, icon: here("build/icon.png") }).show();
+    const body = tray.placed() ? t`It's in the tray: open it or quit it from there.` : t`Open Mardas Cloak again to bring its window back. To quit, press Ctrl+Q there.`;
+    new Notification({ title: t`Mardas Cloak is still running`, body, icon: here("build/icon.png") }).show();
   });
   // come back to (from Firefox, where the VPN's turned on for the account): whether it has been, looked at now
   for (const back of ["focus", "show"]) panel.on(back, () => controller.backInView());
@@ -357,11 +364,11 @@ app.whenReady().then(() => {
   ipcMain.on("logs-closed", (e) => { if (mine(e)) logs.listen(false); });
   ipcMain.handle("act", async (e, name, ...args) => {
     const result = await act(e, name, args);
-    controller.did(name, args, result); // counted, with usage reports on (src/reports.ts)
+    if (reportableAction(name, args)) controller.did(name, args, result); // counted, with usage reports on (src/reports.ts)
     return result;
   });
   const act = (e, name, args) => {
-    if (!mine(e) || !(ACTIONS.has(name) || ["restartToUpdate", "relaunch", "update", "installUpdateFile", "showUpdateFile", "autostart"].includes(name))) throw new Error(`no such action: ${name}`);
+    if (!mine(e) || !ACTIONS.has(name)) throw new Error(`no such action: ${name}`);
     // with no argument, only asks; null: this copy can't
     if (name === "autostart") return autostart && (args.length && autostart.set(args[0] === true), autostart.on());
     if (name === "logs") logs.listen(visible());
@@ -409,7 +416,7 @@ app.whenReady().then(() => {
     try {
       lang = controller.state().settings.lang;
     } catch {}
-    dialog.showErrorBox(foxholeWords(lang)`Foxhole couldn't start`, err.message);
+    dialog.showErrorBox(foxholeWords(lang)`Mardas Cloak couldn't start`, err.message);
     app.quit();
   });
   updater.start();

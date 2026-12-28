@@ -15,8 +15,9 @@ import net from "node:net";
 import { gunzipSync } from "node:zlib";
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { userHome } from "./profile.js";
+import { domainToASCII, fileURLToPath } from "node:url";
+import { userHome } from "./paths.js";
+import { download } from "./download.js";
 import { log } from "./log.js";
 import type { Via } from "./split.js";
 
@@ -48,7 +49,7 @@ export const SOURCES = {
  */
 const COUNTRIES: Record<Country, { tlds: string[]; domains: string; ips: string; from: { domains: string; ips4: string; ips6: string }; min: { domains: number; ips: number } }> = {
   ir: {
-    tlds: ["ir"],
+    tlds: ["ir", "xn--mgba3a4f16a", "xn--mgba3a4fra"],
     domains: "iran-domains.txt",
     ips: "iran-ips.txt",
     from: { domains: SOURCES.domains, ips4: SOURCES.ips4, ips6: SOURCES.ips6 },
@@ -205,10 +206,17 @@ function readList(name: string): string {
   try {
     return readFileSync(join(folder(), name), "utf8");
   } catch {
-    if (!SHIPPED[name]) return "";
+    const file = SHIPPED[name];
+    if (!file) return "";
+    // Android's asset packager expands .gz files, dropping the suffix. Prefer
+    // the compressed desktop asset, then try the same bundled list as text.
+    if (file.endsWith(".gz")) {
+      try {
+        return gunzipSync(readFileSync(shipped(file))).toString("utf8");
+      } catch { /* try the unpacked asset below */ }
+    }
     try {
-      const raw = readFileSync(shipped(SHIPPED[name]));
-      return SHIPPED[name].endsWith(".gz") ? gunzipSync(raw).toString("utf8") : raw.toString("utf8");
+      return readFileSync(shipped(name), "utf8");
     } catch {
       return "";
     }
@@ -223,7 +231,11 @@ function listsOf(c: Country): Lists {
   });
 }
 
-const name = (host?: string) => (host && !net.isIP(host) ? host.toLowerCase().replace(/\.$/, "") : undefined);
+export function canonicalHost(host: string): string {
+  const ascii = /[^\x00-\x7f]/.test(host) ? domainToASCII(host) : host;
+  return ascii.toLowerCase().replace(/\.$/, "");
+}
+const name = (host?: string) => host && !net.isIP(host) ? canonicalHost(host) : undefined;
 
 /** True for a site of `country`: by its name (its domains, or on its list), else by its address (`ip`, or `host` as one). */
 export function local(country: Country, host?: string, ip?: string): boolean {
@@ -362,8 +374,11 @@ let via: { host: string; port: number } | null = null; // the proxy, to get them
 const refreshing = new Map<Country, Promise<void>>(); // each country's refresh, kept an hour once it's done
 
 /** Where the proxy listens: new lists are got through it (proxy.ts sets this as it starts). */
-export function listsVia(proxy: { host: string; port: number } | null): void {
+export function listsVia(proxy: { host: string; port: number } | null): () => void {
   via = proxy;
+  return () => {
+    if (via === proxy) via = null; // an older proxy may close after its replacement started
+  };
 }
 
 /** How much a small file's answer may be: `max` bytes, as sent or unpacked; `within` ms from the asking to its last byte, by each way. */
@@ -381,8 +396,8 @@ export const MISSING = Symbol("missing");
  * `limit` lets it be.
  */
 export async function fetchAnswer(url: string, limit: FetchLimit = {}): Promise<Buffer | typeof MISSING | null> {
-  // global.ts imports the proxy, which imports this; serverlist.ts, the hot config, which imports this: only at run time
-  const [{ download }, { bridgeInUse }, { bridgeCarries, openBridge }] = await Promise.all([import("./global.js"), import("./serverlist.js"), import("./bridge.js")]);
+  // serverlist.ts reaches this module through the hot configuration.
+  const [{ bridgeInUse }, { bridgeCarries, openBridge }] = await Promise.all([import("./serverlist.js"), import("./bridge.js")]);
   const { hostname } = new URL(url);
   const link = bridgeInUse();
   const bridge = link && bridgeCarries(hostname, 443) ? (host: string, port: number) => openBridge(link, host, port, 10_000) : null;

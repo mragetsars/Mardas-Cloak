@@ -12,7 +12,10 @@ import { fileURLToPath } from "node:url";
 // was being written: the phone would have stayed on its backdrop). One made in a try, with something in its place
 // (ui.ts MARK), is fine: `new RegExp(` is on its line.
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
-const phones = [...readdirSync(here("./dist")).filter((f) => f.endsWith(".js")).map((f) => `./dist/${f}`), "./controller.js", "./updater.js", "./renderer/fa.js", "./renderer/ru.js", "../mobile/node/main.mjs"];
+const phones = [
+  ...readdirSync(here("./dist"), { recursive: true }).filter(f => f.endsWith(".js")).map(f => "./dist/" + f),
+  "./renderer/fa.js", "./renderer/ru.js", "../mobile/node/main.mjs", "../mobile/node/profiles.mjs",
+];
 assert.ok(phones.includes("./dist/markdown.js") && phones.includes("./dist/news.js"), "the core's files are looked at");
 for (const file of phones)
   readFileSync(here(file), "utf8").split("\n").forEach((line, i) => {
@@ -23,7 +26,7 @@ for (const file of phones)
 
 process.env.HOME = process.env.USERPROFILE = mkdtempSync(join(tmpdir(), "foxhole-gui-nointl-")); // userHome()
 delete globalThis.Intl;
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 for (const lang of ["en", "fa", "ru"]) {
   await c.setLang(lang);

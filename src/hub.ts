@@ -190,7 +190,7 @@ export function hub(): Hub | null {
 export const hubProxies = (): HubProxy[] => hub()?.proxies ?? [];
 
 /** Calls `cb` when a newer hub.json comes in: the "Fox Knocks Hub" location's servers change (serverlist.ts withHub). */
-export const onHub = (cb: () => void): void => hubFile.on(cb);
+export const onHub = (cb: () => void) => hubFile.on(cb);
 
 let refreshing: Promise<void> | null = null;
 /**

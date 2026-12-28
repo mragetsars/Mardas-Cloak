@@ -75,11 +75,12 @@ class Palette(
   val ink4 = if (dark) Color(0xFF858585) else Color(0xFF707070)
   val contrast = if (dark) Color(0xFFFAFAFA) else Color(0xFF171717)
   val onInk = if (dark) Color(0xFF171717) else Color.White
-  val fox = Color(0xFFFF7139)
-  val fox2 = Color(0xFFCB4829)
+  val cloak = Color(0xFF742BF4)
+  val violet = if (dark) androidx.compose.ui.graphics.lerp(cloak, Color.White, .48f) else cloak
+  val fox = violet
+  val fox2 = cloak
   val mint = if (dark) Color(0xFF62C983) else Color(0xFF13753B)
   val sky = if (dark) Color(0xFF66B8FF) else Color(0xFF0067C7)
-  val violet = if (dark) Color(0xFFBB99FF) else Color(0xFF6530B6)
   val amber = if (dark) Color(0xFFF0B14B) else Color(0xFF925300)
   val rose = if (dark) Color(0xFFFF828E) else Color(0xFFC50012)
   val a1 = if (unentitled) rose else violet

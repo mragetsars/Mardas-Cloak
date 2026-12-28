@@ -12,6 +12,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { varint, readVarint, capsule, takeCapsules, parseUdpRequest, udpReply } from "../dist/udp.js";
 import { startProxy } from "../dist/proxy.js";
+import { commitSettings } from "../dist/settings-change.js";
+import { DEFAULTS } from "../dist/settings.js";
 import { useSplit } from "../dist/split.js";
 import { shouldRotate } from "../dist/guardian.js";
 import { acceptOf } from "../dist/bridge.js";
@@ -141,16 +143,22 @@ assert.ok(!opened.some((o) => o.port === 443), "QUIC isn't sent to the VPN");
 assert.equal(opened.filter((o) => o.port === 53).length, 1, "a port the VPN refused isn't asked about again");
 assert.equal(replies.length, 2, "and nothing comes back for either");
 
-useSplit(() => ({ default: "vpn", rules: [{ match: "127.0.0.1", via: "direct" }] }));
+let settings = { ...DEFAULTS, split: { default: "vpn", rules: [{ match: "127.0.0.1", via: "direct" }] } };
+useSplit(() => settings.split);
 send("127.0.0.1", echo.address().port, "local");
 assert.ok(await until(() => replies.length === 3), "a direct site's datagram goes straight there");
 assert.deepEqual([replies[2].host, replies[2].port, replies[2].data.toString()], ["127.0.0.1", echo.address().port, "direct:local"], "and its answer comes back from it");
 
+assert.ok(commitSettings(settings, { split: DEFAULTS.split }, next => { settings = next; }, null).ok);
+send("127.0.0.1", echo.address().port, "changed");
+await wait(300);
+assert(!replies.some(r => r.data.toString() === "direct:changed"), "a live UDP association no longer sends direct after changing rules");
+const beforeClose = replies.length;
 ctl.destroy(); // the association ends with its connection
 await wait(100);
 send("1.2.3.4", 3478, "after");
 await wait(300);
-assert.equal(replies.length, 3, "nothing is relayed once the association's connection closed");
+assert.equal(replies.length, beforeClose, "nothing is relayed once the association's connection closed");
 
 // A pass the VPN's server refuses: the flow that finds it out goes through on a new one, its datagrams kept meanwhile
 let pass = { token: "old", notBefore: 0, expires: 2 ** 31 };

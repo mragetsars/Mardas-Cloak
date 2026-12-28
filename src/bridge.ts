@@ -262,7 +262,7 @@ export const STOPPED = "the bridge's Worker is too old to use: update its code a
  */
 export function notABridge(link: string, status: number | undefined, body: string): { fault: "key" | "code" | "worker"; why: string } {
   if (status === 404 && body.trim() === "Not found") return { fault: "key", why: "the Worker doesn't take this key: the link's last part must be the KEY in its code" };
-  if (status === undefined || status < 400 || bridgeAccount(link) === null) return { fault: "worker", why: `it isn't a Foxhole bridge (it answered ${status})` };
+  if (status === undefined || status < 400 || bridgeAccount(link) === null) return { fault: "worker", why: `it isn't a Mardas Cloak bridge (it answered ${status})` };
   if (status === 404) return { fault: "worker", why: "Cloudflare has no Worker at its address: it may have been removed, or blocked there" };
   const code = /error(?:\s+code)?:?\s*(1\d{3})\b/i.exec(body)?.[1];
   if (code === "1101" || code === "1102") return { fault: "code", why: `its Worker fails at Cloudflare (error ${code}): paste its code there again` };

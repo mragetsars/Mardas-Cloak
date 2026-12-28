@@ -5,13 +5,15 @@ import { dirname, join } from "node:path";
 import { hostname } from "node:os";
 import { order, loadLastCountry, saveLastCountry } from "./locations.js";
 export { order, loadLastCountry, saveLastCountry } from "./locations.js";
-import { userHome, findAccount, firefoxSession, openBrowser } from "./profile.js";
+import { findAccount, firefoxSession, openBrowser } from "./profile.js";
+import { userHome } from "./paths.js";
 import { bridgeInUse, fetchServerList, hubAlone, hubNeeds, useBridge, withBridge, withHub, HUB_CODE, type Country, type Server } from "./serverlist.js";
 import { askBridge, bridgeAccount, bridgeHost, bridgeKey, bridgeWay, newBridgeKey, parseBridge, spareBridges, BRIDGE_DAY, SPENT } from "./bridge.js";
 import { BridgeWatch } from "./bridgewatch.js";
 import { Connection, RELAY_CODE, CONNECT_LIMIT_MS, timeUp, unlessStopped } from "./connection.js";
 import { GuardianError, GuardianBlocked, GUARDIAN_HOST, useRelay } from "./guardian.js";
 import { network, publicExit, publicIp, lanIp, firewallHint, WIFI_HIDDEN } from "./netinfo.js";
+import { commitSettings } from "./settings-change.js";
 import { bridgesOf, bridgesPatch, relaysOf, relaysPatch, loadSettings, saveSettings, proxyHost, validPort, loginFor, telegramLink, onJoin, withHidden, type Relay, type Settings } from "./settings.js";
 import { motionView, systemWas } from "./motion.js";
 import { Reports, countedChange, reasonOf, wayOf as wayOfServer, wayTo } from "./reports.js";
@@ -1411,7 +1413,7 @@ export class Tui {
   /**
    * What another device sent: its bridge and relay, saved (in place of those here, Relay's switch as it was there) and
    * in use at once; a sign-in, checked with Mozilla (through them where Mozilla's blocked), then added and in use. What's thrown, the sender is told. As
-   * the desktop app's tvAccept (gui/controller.js): an account that's on the list already, its sign-in still good,
+   * the desktop app's tvAccept (src/application/controller.js): an account that's on the list already, its sign-in still good,
    * stays as it is (accounts.ts takeSent), and Accounts opens on it.
    */
   async #deviceTake(d: DeviceIn, { account, relay, relayOn, bridge, moreRelays, moreBridges }: { account: TvAccount | null } & TvWays, from: string): Promise<void> {
@@ -1775,7 +1777,7 @@ export class Tui {
    * Connects to `country`. `look`: the network's looked at first (Enter's, while off), and with no internet it waits for
    * it (the popup), then connects; `looked`: it was, so a failure for want of the internet waits for it too. Busy all
    * along, but stopped by d or esc (#cancelConnect), and by itself after CONNECT_LIMIT_MS, whatever it's waiting for: as
-   * the window's and the phone's (gui/controller.js connect).
+   * the window's and the phone's (src/application/controller.js connect).
    */
   async #connect(country = this.#countries[this.#sel], looked = false, look = false, from: Server | null = null): Promise<void> {
     if (!country || this.#busy || this.#connectRun) return;
@@ -2793,7 +2795,7 @@ export class Tui {
    * relay as ticked, to the TV (or the phone or computer waiting as one) on this network with that `code`; a TV or phone
    * waiting for those alone gets just them, and an older Foxhole leaves the bridge (it's said). `only` "bridge" or
    * "relay" (Settings → Bridge's or Relay's Send): that one alone, no sign-in, the other kept there as it is.
-   * As the desktop app's tvSend (gui/controller.js).
+   * As the desktop app's tvSend (src/application/controller.js).
    */
   async #tvSend(code: string, only: "bridge" | "relay" | null = null): Promise<void> {
     const of = only === "bridge" ? "bridgeSend" : only === "relay" ? "relaySend" : "tv";
@@ -2931,13 +2933,11 @@ export class Tui {
     if (!shared) return;
     this.#reports.did("importSettings");
     const plan = importPlan(this.#settings, shared);
-    if (plan.split) this.#saveSplit(plan.split);
-    const { what: _, split: __, ...ways } = plan;
-    if (plan.relay || plan.bridge) await this.#changeSetting(ways);
+    const { what: _, ...patch } = plan;
+    if (!await this.#changeSetting(patch)) return;
     if (plan.bridge && this.#settings.bridge === plan.bridge) void this.#lookBridges();
     if (plan.relay && plan.relayOn && this.#settings.relay === plan.relay) void this.#testRelay("import");
-    const saved = (!plan.split || this.#settings.split === plan.split) && (!plan.relay || this.#settings.relay === plan.relay) && (!plan.bridge || this.#settings.bridge === plan.bridge);
-    this.#settingsNote = saved ? green("✓ Imported: foxhole uses them from now on.") : this.#settingsNote || red("Couldn't save the settings file.");
+    this.#settingsNote = green("✓ Imported: foxhole uses them from now on.");
     this.#render();
   }
 
@@ -3147,17 +3147,8 @@ export class Tui {
 
   /** Saves Shield's settings: the proxy and DNS read them live, macOS's DNS relay is told, and a list turned on is got. */
   #saveShield(blocker: Blocker): void {
-    const next = { ...this.#settings, blocker };
-    try {
-      saveSettings(next);
-    } catch (err) {
-      this.#shieldNote = red(`Couldn't save: ${(err as Error).message}`);
-      return this.#render();
-    }
-    this.#nowSet(next);
-    this.#shieldNote = "";
-    this.#global?.blockerChanged();
-    void refreshBlocker();
+    const result = this.#commit({ blocker });
+    this.#shieldNote = result.ok ? "" : red("Couldn't save: " + result.message);
     this.#render();
   }
 
@@ -3338,18 +3329,18 @@ export class Tui {
 
   /** Saves the rules: the proxy reads them live, so the next connection follows them. */
   #saveSplit(split: Split): void {
-    const next = { ...this.#settings, split };
-    try {
-      saveSettings(next);
-    } catch (err) {
-      this.#splitNote = red(`Couldn't save: ${(err as Error).message}`);
-      return this.#render();
-    }
-    this.#nowSet(next);
-    this.#global?.splitChanged();
-    this.#splitNote = "";
-    this.#splitSel = Math.min(this.#splitSel, split.rules.length + 1);
+    const result = this.#commit({ split });
+    if (!result.ok) this.#splitNote = red("Couldn't save: " + result.message);
     this.#render();
+  }
+
+  #commit(patch: Partial<Settings>) {
+    const result = commitSettings(this.#settings, patch, next => this.#nowSet(next), this.#global);
+    if (result.ok && patch.split) {
+      this.#splitNote = "";
+      this.#splitSel = Math.min(this.#splitSel, patch.split.rules.length + 1);
+    }
+    return result;
   }
 
   /** Looks up, in the background, whether a firewall would keep other devices off the proxy's port. */
@@ -3358,15 +3349,14 @@ export class Tui {
   }
 
   /** Saves a change and applies it: a new address or port restarts a running proxy. */
-  async #changeSetting(patch: Partial<Settings>): Promise<void> {
-    const next = { ...this.#settings, ...patch };
-    try {
-      saveSettings(next);
-    } catch (err) {
-      this.#settingsNote = red(`Couldn't save: ${(err as Error).message}`);
-      return this.#render();
+  async #changeSetting(patch: Partial<Settings>): Promise<boolean> {
+    const result = this.#commit(patch);
+    if (!result.ok) {
+      this.#settingsNote = red("Couldn't save: " + result.message);
+      this.#render();
+      return false;
     }
-    this.#nowSet(next);
+    const next = result.settings;
     this.#settingsNote = "";
     if ("relay" in patch || "moreRelays" in patch || "relayOn" in patch) {
       if ("relay" in patch && !next.relay) (this.#relayTests++, (this.#relayTest = null));
@@ -3403,6 +3393,7 @@ export class Tui {
       await this.#restartProxy();
     }
     this.#render();
+    return true;
   }
 
   /** Whole-system mode is over: Smart DNS has port 53 again, if it stepped aside. */

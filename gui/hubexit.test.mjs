@@ -90,7 +90,7 @@ const android = {
   netPaused: () => false, // Settings → On this network: no rules here
   globalSession: () => ({ async start() {}, async stop() {}, onExit() {}, onNetworkChange() {}, async addServer() {}, verifyExitIp: async () => "1.2.3.4" }),
 };
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 (await import("./dist/guardian.js")).useDirect((url, init) => fetch(url, init)); // Mozilla, directly: the fetch() stood in for above
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} }, android, connectLimit: 5000 });
 const { logLines } = await import("./dist/log.js");

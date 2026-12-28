@@ -69,7 +69,7 @@
   }
 
   document.addEventListener("keydown", (e) => {
-    if (!top || top.getAttribute("aria-modal") === "false" || e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    if (document.querySelector("dialog[open]") || !top || top.getAttribute("aria-modal") === "false" || e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
     const items = controls(top);
     const at = items.indexOf(document.activeElement);
     if (at >= 0 && (e.shiftKey ? at > 0 : at < items.length - 1)) return;

@@ -167,7 +167,7 @@ for (const bridge of ["function", "object"]) {
   assert.equal(p.body.inert, false);
   // Foxhole's word comes after all: "Signed in"
   p.say({ state: "done" });
-  assert.deepEqual(p.cover(), { state: "done", title: "Signed in", text: "Foxhole is finishing up. This page closes by itself.", dir: "ltr" });
+  assert.deepEqual(p.cover(), { state: "done", title: "Signed in", text: "Mardas Cloak is finishing up. This page closes by itself.", dir: "ltr" });
 }
 
 // "Signed in" with nothing asked first (a sign-in confirmed as the password's in, or by its second step)

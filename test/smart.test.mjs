@@ -9,7 +9,8 @@ import assert from "node:assert";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { readdirSync, statSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, rmSync, readdirSync, statSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 
 // Persistence is shared by traffic counters and preferences.
@@ -33,6 +34,37 @@ assert.equal(shipped.toString().trim(), "true", "the shipped lists, till new one
 const shippedRu = execFileSync(process.execPath, ["--input-type=module", "-e", `const m = await import(${JSON.stringify(new URL("../dist/smart.js", import.meta.url).href)}); console.log(m.local("ru", "gosuslugi.ru") && m.local("ru", "vk.com") && m.local("ru", "browser.yandex") && m.local("ru", undefined, "77.88.8.8") && !m.local("ru", "www.google.com") && !m.local("ru", "www.digikala.com") && !m.local("ir", "vk.com"))`], { env: { ...process.env, HOME: bare, USERPROFILE: bare } });
 assert.equal(shippedRu.toString().trim(), "true", "Russia's shipped lists too, each country's its own");
 
+// Android packages gzip assets as plain text with the .gz suffix removed.
+// Reproduce a clean installation, before any lists have been downloaded.
+{
+  const dir = mkdtempSync(path.join(os.tmpdir(), "foxhole-smart-apk-"));
+  try {
+    // Stage the same module tree as Android. Only the installed lists differ.
+    const dist = path.join(dir, "dist");
+    cpSync(new URL("../dist/", import.meta.url), dist, {
+      recursive: true, filter: file => path.basename(file) !== "assets",
+    });
+    const lists = path.join(dist, "assets", "lists");
+    mkdirSync(lists, { recursive: true });
+    writeFileSync(path.join(dir, "package.json"), '{"type":"module"}');
+    for (const name of ["iran-domains.txt", "russia-domains.txt", "russia-ips.txt"]) {
+      const gzip = readFileSync(new URL("../dist/assets/lists/" + name + ".gz", import.meta.url));
+      writeFileSync(path.join(lists, name), gunzipSync(gzip));
+    }
+    const moduleUrl = pathToFileURL(path.join(dist, "smart.js")).href;
+    execFileSync(process.execPath, ["--input-type=module", "-e", `
+      import assert from "node:assert/strict";
+      const {local} = await import(${JSON.stringify(moduleUrl)});
+      assert(local("ir", "www.digikala.com") && local("ir", "www.aparat.com"));
+      assert(local("ru", "vk.com") && local("ru", undefined, "77.88.8.8"));
+      assert(!local("ir", "vk.com") && !local("ru", "www.digikala.com"));
+    `], { env: { ...process.env, HOME: dir, USERPROFILE: dir } });
+    console.log("ok - Android's unpacked country lists without a downloaded cache");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 // Here, lists got lately (fresh, so nothing is downloaded): small ones, a sanctioned site among them
 const home = mkdtempSync(path.join(os.tmpdir(), "foxhole-smart-"));
 process.env.HOME = home; // userHome(): blocked.json and new lists go here, not in ~/.config
@@ -47,6 +79,9 @@ writeFileSync(path.join(lists, "russia-ips.txt"), "77.88.0.0/18\n2a02:6b8::/32\n
 
 const { listLines, rangesOf, under, iranian, local, sanctioned, filterAddress, siteOf, knownBlocked, learnBlocked, verdictOf, verdictText, tryText, wantOf } = await import("../dist/smart.js");
 const { useSplit, route, viaOf, wayOf, hits, splitOn, splitSummary, probeOn, smartKey, smartHits, countryOf, withCountry } = await import("../dist/split.js");
+assert(local("ir", "بانک.ایران.") && local("ir", "xn--mgba3a4fra"));
+assert(local("ru", "САЙТ.РФ.") && !local("ir", "сайт.рф"));
+assert(!local("ru","example.ru.example.com") && !local("ir","example.ir.example.org"));
 const SMART = smartKey("ir"); // Iran's count
 const { parseSettings } = await import("../dist/settings.js");
 const { startProxy, netState, onNetState, NET_CUT, NET_OFF } = await import("../dist/proxy.js");

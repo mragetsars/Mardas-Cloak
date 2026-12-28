@@ -10,7 +10,7 @@
 // - To hide one before its time: take it out of BADGES.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 /** The cards that can have a badge, and its word: New or Updated. */
 export type BadgeCard = "shield" | "split" | "locations" | "killswitch";

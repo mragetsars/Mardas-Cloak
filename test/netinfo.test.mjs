@@ -1,7 +1,7 @@
 // Wi-Fi name parsing for each OS's tool output, and the network row. No network.
 import assert from "node:assert";
 import http from "node:http";
-import { parseIwDev, parseSsid, parseNmcliWifi, unescapeIw, describeNetwork, firewallCommands, ipIn, locIn, publicExit, publicIp, windowsHidesWifi } from "../dist/netinfo.js";
+import { parseIwDev, parseSsid, parseNmcliWifi, unescapeIw, describeNetwork, firewallCommands, ipIn, locIn, publicExit, publicIp, tunnelExitIp, windowsHidesWifi } from "../dist/netinfo.js";
 
 // Sharing the proxy: the command that opens its port in whichever firewall is on.
 assert.deepEqual(firewallCommands(true, null, 1080), ["sudo firewall-cmd --permanent --add-port=1080/tcp", "sudo firewall-cmd --reload"], "firewalld (Fedora)");
@@ -60,6 +60,20 @@ for (const bad of ["ip=1.2.3.4\nloc=XX\n", "loc=T1\n", "loc=nl\n", "loc=NLD\n", 
 {
   const real = globalThis.fetch;
   try {
+    const hits = [];
+    let cancelled = false;
+    globalThis.fetch = async (url, { signal }) => {
+      hits.push(url);
+      if (hits.length === 1) return new Response("203.0.113.1");
+      if (url.includes("cloudflare")) return new Response("ip=203.0.113.2\nloc=DE\n");
+      return new Promise((_, reject) => signal.addEventListener("abort", () => { cancelled = true; reject(Error()); }));
+    };
+    assert.equal(await tunnelExitIp(), "203.0.113.1");
+    assert.equal(hits.length, 1);
+    assert.equal(await tunnelExitIp(), "203.0.113.2");
+    assert.equal(hits.length, 3);
+    assert(hits.every(url => url.startsWith("https://")));
+    assert(cancelled);
     globalThis.fetch = async () => new Response("203.0.113.1", { status: 503 });
     assert.equal(await publicIp(undefined, 1), null);
     globalThis.fetch = async () => new Response("ip=203.0.113.1\nloc=DE\n" + "x".repeat(9000));

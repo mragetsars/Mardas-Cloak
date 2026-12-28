@@ -17,6 +17,8 @@ import "./renderer/ru.js";
 // from an AppImage: its mount stays this process's own, not passed on to what it starts (appimage.js); first, before
 // anything's started
 keepMountToSelf();
+// Retain the existing Electron profile so installed users keep saved configs and preferences.
+if (!app.commandLine.hasSwitch("user-data-dir")) app.setPath("userData", join(app.getPath("appData"), "Foxhole"));
 if (!process.argv.includes("--sign-in")) await import("./main.js");
 else {
   app.setPath("userData", join(app.getPath("temp"), "foxhole-sign-in"));

@@ -8,9 +8,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import type { Priv } from "./global.js";
+import type { Priv } from "./routing.js";
 import { caFiles, caFingerprints, caPem, loadCa } from "./mitm.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 const exec = promisify(execFile);
 const hidden = { windowsHide: true };

@@ -1,14 +1,7 @@
 import { execFile } from "node:child_process";
 import { windowsTools, verifiedPair, matchesFile } from "./windows-tools.js";
 import { spawn } from "node:child_process";
-import http from "node:http";
-import https from "node:https";
-import tls from "node:tls";
-import type { Duplex } from "node:stream";
-import type { IncomingMessage } from "node:http";
 import { promisify } from "node:util";
-import { gunzip } from "node:zlib";
-import { endpointIPv4 } from "./bootstrap.js";
 import {
   readFileSync, writeFileSync, rmSync,
   mkdtempSync, mkdirSync, copyFileSync, chmodSync, readdirSync, existsSync,
@@ -19,31 +12,25 @@ import { tmpdir } from "node:os";
 import type { Connection } from "./connection.js";
 import { startProxy, checkVpn, setDirectFrom, holdDirect, directReady, setPinDirect, setLendDirect, setAllowDirect, PROBE, type ProxyLogin, type ProxyHandle } from "./proxy.js";
 import { startDnsForwarder, DOH_HOST, type DnsForwarder } from "./dns.js";
-import { GUARDIAN_HOST, pinGuardian, pinnedGuardian } from "./guardian.js";
+import { pinGuardian } from "./guardian.js";
 import { KillSwitch, killSwitchOff } from "./killswitch.js";
-import { publicExit, publicIp, ipv4Of } from "./netinfo.js";
+import { publicExit, publicIp, tunnelExitIp, ipv4Of } from "./netinfo.js";
 import { dim, green, red, yellow, bold, verbose, hubOut } from "./ui.js";
 import { DarwinRouting, macOtherVpn } from "./global-darwin.js";
 import { WindowsRouting, isWindowsAdmin, uacPriv } from "./global-win32.js";
 import { logStream } from "./log.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import { onBlockerChange } from "./blocker.js";
-import { isIP } from "node:net";
-import { dialled } from "./serverlist.js";
+import { download, type DownloadVia } from "./download.js";
+import { addressOf, guardianAddress, PRIVATE_CIDRS, type GlobalSessionOptions, type Priv, type DefaultRoute, type Rerouter } from "./routing.js";
+import { directPriv, stopProcess } from "./routing-process.js";
+import { isVpnDev, OtherVpnError, runningVpnApps, SPLIT_ROUTES } from "./vpn-detection.js";
 
-/**
- * The IPv4 address `server`'s connection is made to, which global mode pins around the tun: a door's own, its
- * bridge's (bridge.ts: that's what's dialled), else its name's, looked up; where there's no DNS (a kill switch left on
- * blocks it: killswitch.ts), the last pin or the known IPv4 for that specific Firefox VPN server.
- */
-export async function addressOf(server: { hostname: string; at?: string; via?: string; ip?: string }): Promise<string> {
-  const at = dialled(server);
-  return isIP(at) ? at : endpointIPv4(at, server.ip);
-}
-
-/** Guardian's IPv4, for a session to pin: looked up, else, where there's no DNS (as addressOf), its last pin or known service address. */
-export const guardianAddress = (): Promise<string> =>
-  endpointIPv4(GUARDIAN_HOST, pinnedGuardian());
+// Maintain the previous public imports for clients of the global session.
+export { download, httpsGet, type DownloadVia, type Tunnel } from "./download.js";
+export { addressOf, guardianAddress, PRIVATE_CIDRS, type GlobalSessionOptions, type Priv, type DefaultRoute, type Rerouter } from "./routing.js";
+export { directPriv, stopProcess } from "./routing-process.js";
+export { isVpnDev, OtherVpnError, runningVpnApps, SPLIT_ROUTES, vpnAppsIn } from "./vpn-detection.js";
 
 const exec = promisify(execFile);
 
@@ -53,10 +40,6 @@ const DIRECT_MAX = 768;
 const TUN_ADDR = "198.18.0.1"; // RFC 2544 benchmark range, unlikely to clash
 const RESOLV = "/etc/resolv.conf";
 
-// Private / special ranges must skip the tunnel: the VPN refuses them
-// ("Destination IP Prohibited") and tunnelling them would break LAN access.
-export const PRIVATE_CIDRS = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"];
-
 // Telegram's IPv4 ranges (core.telegram.org/resources/cidr.txt), for a Smart DNS device's router (gateway.ts). The network
 // helper's allow-list is made from them: a change here needs its VERSION raised.
 export const TELEGRAM_CIDRS = ["91.108.56.0/22", "91.108.4.0/22", "91.108.8.0/22", "91.108.16.0/22", "91.108.12.0/22", "149.154.160.0/20", "91.105.192.0/23", "91.108.20.0/22", "185.76.151.0/24"];
@@ -65,11 +48,6 @@ export const TELEGRAM_CIDRS = ["91.108.56.0/22", "91.108.4.0/22", "91.108.8.0/22
 // forwarder listens on a free port it picks; systemd-resolved is pointed at it.
 export { DOH_HOST }; // lives in dns.ts, where the proxy can reach it
 const WATCH_MS = 3000; // how often global mode checks for a network change (Wi-Fi switch)
-
-export interface DefaultRoute {
-  gw: string | null;
-  dev: string;
-}
 
 /** Parses `ip route` output for the IPv4 default route, ignoring any on `skipDev`. Pure. */
 export function parseDefaultRoute(ipRoute: string, skipDev?: string): DefaultRoute | null {
@@ -104,11 +82,6 @@ export function needsRepin(pinnedTo: DefaultRoute, uplink: DefaultRoute, serverR
 
 /** An address to dial the local proxy on: a listen-on-all address (sharing on the network) isn't one on Windows. */
 export const dialHost = (host: string): string => (["0.0.0.0", "::", ""].includes(host) ? "127.0.0.1" : host);
-
-/** True for virtual/VPN interfaces we must not treat as the real uplink. Pure. */
-export function isVpnDev(dev: string): boolean {
-  return /^(tun|tap|wg|ppp|utun|gpd|nordlynx|proton|ipsec)/i.test(dev); // ipsec: macOS's IKEv2 (Windscribe's, say)
-}
 
 /**
  * Builds the `ip` command sequence to route everything through the tun. Pure.
@@ -202,59 +175,6 @@ export function conflictingVpn(ipRoute: string, orig: DefaultRoute): string | nu
   return split ? (/\bdev\s+(\S+)/.exec(split[1])?.[1] ?? SPLIT_ROUTES) : null;
 }
 
-// Which VPN is on, where its device (tun0) says little: by its device's name, else by a process that runs only while its
-// tunnel's up. An app's always-on parts (its window, a service: Windscribe's, Clash Verge's) say nothing, so aren't here.
-const VPN_DEVS: [RegExp, string][] = [
-  [/mullvad/i, "Mullvad VPN"],
-  [/^windscribe/i, "Windscribe"], // Windows names adapters for their apps
-  [/^nordlynx/i, "NordVPN"],
-  [/^(proton|pvpn)/i, "Proton VPN"],
-  [/^(meta|mihomo|clash)/i, "Clash"],
-  [/^cscotun/i, "Cisco AnyConnect"],
-  [/^gpd/i, "GlobalProtect"],
-  [/^tailscale/i, "Tailscale"],
-  [/^wg/i, "WireGuard"],
-];
-const VPN_TUNNELS: [RegExp, string][] = [
-  [/windscribe(openv|wire|wstun|ikev)/i, "Windscribe"], // its OpenVPN, WireGuard, Stealth (ps cuts names to 15 letters)
-  [/(^|[\\/])openconnect(\.exe)?$/i, "OpenConnect"],
-  [/(^|[\\/])openvpn(\.exe)?$/i, "OpenVPN"],
-];
-export const SPLIT_ROUTES = "0/1 split routes"; // another VPN's, on a device not known
-
-/** Which VPN apps these are, by `dev`'s name, else the tunnels among these processes' names, each once. Pure. */
-export function vpnAppsIn(dev: string | null, processes: string[]): string[] {
-  const byDev = dev && VPN_DEVS.find(([re]) => re.test(dev))?.[1];
-  if (byDev) return [byDev];
-  return [...new Set(processes.map((p) => VPN_TUNNELS.find(([re]) => re.test(p.trim()))?.[1]).filter((n): n is string => !!n))];
-}
-
-/** The VPN apps on `dev` now, for OtherVpnError: [] when none's known, or the processes can't be listed. */
-export async function runningVpnApps(dev: string | null): Promise<string[]> {
-  try {
-    if (IS_WIN) return vpnAppsIn(dev, (await exec("tasklist", ["/fo", "csv", "/nh"], { windowsHide: true })).stdout.split(/\r?\n/).map((l) => l.split('","')[0].replace(/^"/, "")));
-    return vpnAppsIn(dev, (await exec("ps", ["-A", "-o", "comm="])).stdout.split("\n"));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * Another VPN takes all the traffic (`dev`: its device, where it's known; `apps`: the VPN apps running): whole-system
- * mode's routes would lose to its, and its kill switch, where it has one, would stop what goes around it. The proxy
- * works alongside it, its connections going through that VPN.
- */
-export class OtherVpnError extends Error {
-  constructor(
-    readonly dev: string | null,
-    readonly apps: string[] = [],
-  ) {
-    const on = dev && dev !== SPLIT_ROUTES ? `on ${dev}` : null;
-    const what = [apps.join(" or "), on].filter(Boolean).join(", ") || SPLIT_ROUTES;
-    super(`Another VPN is on (${what}) and takes all the traffic: turn it off for whole-system mode; the proxy works alongside it`);
-  }
-}
-
 /**
  * Another VPN taking all the traffic now, said before whole-system mode asks for a password (GlobalSession's start
  * looks again, and refuses it): Linux and macOS, whose routes are read without root; null elsewhere, or when none is.
@@ -273,92 +193,9 @@ export async function otherVpn(): Promise<OtherVpnError | null> {
   }
 }
 
-async function run(argv: string[], quiet = false): Promise<void> {
-  try {
-    await exec(argv[0], argv.slice(1), { windowsHide: true }); // no console window flashing up from the desktop app
-  } catch (err) {
-    // The tool's own words: netsh prints its errors on stdout
-    const { stderr, stdout, message } = err as { stderr?: string; stdout?: string; message: string };
-    if (!quiet) throw new Error(`${argv.join(" ")} → ${(stderr || stdout || message).trim()}`);
-  }
-}
-
 const GO_ARCH: Record<string, string> = { x64: "amd64", arm64: "arm64" };
 const IS_WIN = process.platform === "win32";
 const EXE = IS_WIN ? ".exe" : "";
-
-/** How ensureTun2socks downloads: through foxhole's own proxy (the VPN: GitHub can be slow or blocked where the user is), with progress. */
-export interface DownloadVia {
-  proxy?: { host: string; port: number };
-  say?: (msg: string) => void; // progress for the TUI's status line; without it the CLI prints one line
-}
-
-/** Opens a connection to host:port that isn't the local proxy's: Firefox VPN's own, while it's off (proxy.ts vpnTunnel). */
-export type Tunnel = (host: string, port: number) => Promise<Duplex>;
-
-/** GETs `url` over https through `proxy`'s HTTP CONNECT, or a tunnel it opens, when given; resolves with the response, redirects not followed. */
-export function httpsGet(url: string, proxy?: DownloadVia["proxy"] | Tunnel, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<IncomingMessage> {
-  return new Promise((resolve, reject) => {
-    const u = new URL(url);
-    const request = (socket?: Duplex) => {
-      // No `agent` option: with one (even `false`), Node ignores createConnection and dials directly. Without
-      // an agent it can't tell https's port either, so say it, or the Host header gets ":80" (a redirect loop).
-      const opts = { defaultPort: 443, headers, ...(signal && { signal }), ...(socket && { createConnection: () => tls.connect({ socket, servername: u.hostname }) }) };
-      const req = https.get(u, opts, resolve);
-      // idle 30 s (60 if a write came last: Node lets that lapse pass): a stalled download fails. req.setTimeout:
-      // the `timeout` option isn't set on a socket createConnection gives
-      req.setTimeout(30_000, () => req.destroy(new Error("timed out"))).on("error", reject);
-    };
-    if (!proxy) return request();
-    if (typeof proxy === "function") return void proxy(u.hostname, Number(u.port || 443)).then(request, reject);
-    const tunnel = http.request({ host: proxy.host, port: proxy.port, method: "CONNECT", path: `${u.hostname}:${u.port || 443}`, timeout: 30_000, ...(signal && { signal }) });
-    tunnel.on("connect", (res, socket) => {
-      if (res.statusCode === 200) return request(socket);
-      socket.destroy();
-      reject(new Error(`proxy answered ${res.statusCode}`));
-    });
-    tunnel.on("timeout", () => tunnel.destroy(new Error("timed out"))).on("error", reject).end();
-  });
-}
-
-/**
- * GETs `url` into memory (through `proxy`'s CONNECT when given), following redirects; gzipped on the way where the
- * server will (lists: a third of the data). `limit.max`: an answer of more bytes than that, as sent or unpacked, is
- * refused as it comes (a small file's server can't fill the memory); `limit.signal` ends it (the caller's deadline:
- * the 30 s here are between two pieces, and a server sending a byte now and then never runs into them). An answer
- * that isn't the file fails with its HTTP `status` on the error.
- */
-export async function download(url: string, proxy?: DownloadVia["proxy"] | Tunnel, onData: (got: number, total: number) => void = () => {}, hops = 5, limit: { max?: number; signal?: AbortSignal } = {}): Promise<Buffer> {
-  const res = await httpsGet(url, proxy, { "accept-encoding": "gzip" }, limit.signal);
-  const { statusCode = 0, headers } = res;
-  if (statusCode >= 300 && statusCode < 400 && headers.location && hops > 0) {
-    res.resume();
-    return download(new URL(headers.location, url).href, proxy, onData, hops - 1, limit);
-  }
-  if (statusCode !== 200) {
-    res.resume();
-    throw Object.assign(new Error(`HTTP ${statusCode}`), { status: statusCode });
-  }
-  const max = limit.max ?? Infinity;
-  const total = Number(headers["content-length"]) || 0;
-  const chunks: Buffer[] = [];
-  let got = 0;
-  return new Promise((resolve, reject) => {
-    const tooBig = () => new Error(`more than ${max} bytes`);
-    if (total > max) return void (res.destroy(), reject(tooBig()));
-    res.on("data", (c: Buffer) => {
-      if ((got += c.length) > max) return void (res.destroy(), reject(tooBig()));
-      chunks.push(c);
-      onData(got, total);
-    });
-    res.on("end", () => {
-      const body = Buffer.concat(chunks);
-      if (headers["content-encoding"] !== "gzip") return resolve(body);
-      gunzip(body, Number.isFinite(max) ? { maxOutputLength: max } : {}, (err, out) => (err ? reject(err) : resolve(out)));
-    });
-    res.on("error", reject);
-  });
-}
 
 /** Downloads `url` and unpacks the zip into a fresh temp folder; returns that folder. */
 async function fetchZip(url: string, via: DownloadVia, sha256?: string): Promise<string> {
@@ -520,37 +357,6 @@ async function dnsUpstreams(): Promise<string[]> {
 // ── Privilege: run the networking commands either directly (already root) or
 // via `sudo -S` (password fed on stdin, collected in the app). ────────────────
 
-export interface Priv {
-  run(argv: string[], quiet?: boolean): Promise<void>;
-  /** With `lifeline`, the child's stdin stays open: it reads EOF once foxhole is gone, however it went. */
-  spawn(argv: string[], lifeline?: boolean): ReturnType<typeof spawn>;
-  /** The session is done with it: Windows' elevated helper (uacPriv) exits. */
-  close?(): void;
-  /** The root shell that undoes a killed session, where a shell can't be asked for (helper.ts). */
-  guard?(orig: DefaultRoute): ReturnType<typeof spawn>;
-  /** macOS's DNS relay without root (helper.ts): how to start it, and what its route commands go through. */
-  relay?: { spawn(argv: string[]): ReturnType<typeof spawn>; via: string[] };
-  /** The kill switch through the network helper (killswitch.ts, helper.ts): on, letting out `ips`; null: off. */
-  killSwitch?(ips: string[] | null): Promise<void>;
-}
-
-/**
- * Already running as root (or as Administrator on Windows). tun2socks stderr is
- * shown (CLI use), or with `toLog` sent to the in-app log (the TUI's screen).
- */
-export function directPriv(toLog = false): Priv {
-  return {
-    run,
-    spawn: (argv, lifeline = false) => {
-      const stdin = lifeline ? "pipe" : "ignore";
-      if (!toLog) return spawn(argv[0], argv.slice(1), { stdio: [stdin, "ignore", verbose ? "inherit" : "ignore"] });
-      const p = spawn(argv[0], argv.slice(1), { stdio: [stdin, "ignore", "pipe"], windowsHide: true });
-      logStream(basename(argv[0]), p.stderr!);
-      return p;
-    },
-  };
-}
-
 /** True if this process may change routing: root, or an elevated process on Windows. */
 export async function isPrivileged(): Promise<boolean> {
   return IS_WIN ? isWindowsAdmin() : process.getuid?.() === 0;
@@ -633,29 +439,6 @@ export function sudoPriv(password: string, prefix: string[] = []): Priv {
 // ── Shared global session: the privileged half, usable by the CLI and the TUI.
 // The caller runs the SOCKS proxy (as the user) and selects conn.server first.
 
-/** How a platform follows the real uplink across network changes (Wi-Fi switch, reconnect). */
-export interface Rerouter<U> {
-  /** The real uplink (not our tunnel), or null while offline. */
-  uplink(): Promise<U | null>;
-  /** True when the bypass routes (or DNS) no longer lead out through `uplink`. */
-  broken(uplink: U): Promise<boolean>;
-  /** Moves the bypass routes (and DNS where it's per-network) to `uplink`. The tunnel stays up, so nothing leaks. */
-  repin(uplink: U): Promise<void>;
-  /** "en0 (192.168.1.1)", for messages. */
-  label(uplink: U): string;
-}
-
-export interface GlobalSessionOptions {
-  priv: Priv;
-  server: { hostname: string; at?: string; via?: string; ip?: string };
-  proxyHost: string;
-  proxyPort: number;
-  tun2socksPath: string;
-  force: boolean;
-  /** The kill switch (killswitch.ts): nothing leaves around the tunnel but the pins, even once the session's gone. */
-  killSwitch?: boolean;
-}
-
 export class GlobalSession {
   readonly #o: GlobalSessionOptions;
   #ks: KillSwitch | null = null; // the kill switch, while it's wanted (or couldn't be taken off)
@@ -676,12 +459,12 @@ export class GlobalSession {
   #pinnedIps: string[] = []; // VPN server + Guardian, kept across re-pins
   #watchTimer: NodeJS.Timeout | null = null;
   #tick: Promise<void> | null = null;
-  readonly #mac: DarwinRouting | WindowsRouting | null;
+  readonly #routing: DarwinRouting | WindowsRouting | null;
 
   constructor(o: GlobalSessionOptions) {
     // tun2socks and the DNS forwarder dial the proxy, even when it listens on all addresses
     this.#o = { ...o, proxyHost: dialHost(o.proxyHost) };
-    this.#mac = process.platform === "darwin" ? new DarwinRouting(this.#o) : IS_WIN ? new WindowsRouting(this.#o) : null;
+    this.#routing = process.platform === "darwin" ? new DarwinRouting(this.#o) : IS_WIN ? new WindowsRouting(this.#o) : null;
     if (o.killSwitch) this.#ks = new KillSwitch(this.#o.priv);
   }
 
@@ -714,10 +497,10 @@ export class GlobalSession {
   #ksSync(): Promise<void> {
     return (this.#ksQueue = this.#ksQueue.then(async () => {
       if (!this.#ks || this.#stopped) return;
-      const pins = this.#mac ? this.#mac.allowed() : this.#bypassIps;
+      const pins = this.#routing ? this.#routing.allowed() : this.#bypassIps;
       try {
         // Windows refuses DNS outright, unless it's direct (its resolvers among the pins); elsewhere the pins come first
-        await this.#ks.on([...pins, ...this.#directIps, PROBE.host], !(this.#mac instanceof WindowsRouting && this.#mac.directDns));
+        await this.#ks.on([...pins, ...this.#directIps, PROBE.host], !(this.#routing instanceof WindowsRouting && this.#routing.directDns));
         this.#ksError = null;
       } catch (err) {
         this.#ksError = (err as Error).message;
@@ -764,16 +547,16 @@ export class GlobalSession {
   /** Sets up routing + tun2socks. Returns the pinned server IP and DNS mode. */
   async start(): Promise<{ serverIp: string; dns: string }> {
     holdDirect(); // until #direct(): the tun's routes come first
-    if (this.#mac) {
-      const res = await this.#mac.start((code, signal) => this.#exitCb?.(code ?? signal));
+    if (this.#routing) {
+      const res = await this.#routing.start((code, signal) => this.#exitCb?.(code ?? signal));
       // relay mode's direct connections (what the relay can't carry) get routed around the tun first, by address
-      const mac = this.#mac;
+      const mac = this.#routing;
       if (mac instanceof DarwinRouting) {
         setPinDirect((ip) => mac.pin(ip));
         setLendDirect((ip) => mac.lend(ip)); // a relay check's way around the tunnel, for its while
       }
       await this.#direct();
-      this.#arm(this.#mac as Rerouter<unknown>);
+      this.#arm(this.#routing as Rerouter<unknown>);
       await this.#ksSync(); // last: the session's up, and its pins known
       return res;
     }
@@ -790,9 +573,9 @@ export class GlobalSession {
     const serverIp = await addressOf(server);
     server.ip = serverIp;
     // Guardian too, while DNS still works: renewing the pass must not need the tunnel.
-    const guardianIp = await guardianAddress();
-    pinGuardian(guardianIp);
-    const pinned = [...new Set([serverIp, guardianIp])];
+    const guardianIp = server.personal ? null : await guardianAddress();
+    if (guardianIp) pinGuardian(guardianIp);
+    const pinned = guardianIp ? [...new Set([serverIp, guardianIp])] : [serverIp];
     this.#pinnedIps = pinned;
     this.#bypassIps = pinned;
     this.#orig = orig;
@@ -855,7 +638,7 @@ export class GlobalSession {
     // Reject QUIC into the tunnel (QUIC_REJECT): over the VPN it would crawl, and the REJECT makes Chrome's fallback to
     // TCP immediate. Best-effort (needs iptables). DNS to the forwarder is delivered locally and LAN UDP goes out
     // other interfaces, so they're unaffected.
-    try {
+    if (!server.personal) try {
       await priv.run(["iptables", "-I", ...QUIC_REJECT]);
       this.#udpBlocked = true;
     } catch {
@@ -943,7 +726,7 @@ export class GlobalSession {
   async addServer(server: { hostname: string; at?: string; via?: string; ip?: string }): Promise<void> {
     const ip = await addressOf(server); // the current server still carries this lookup; a door's is its own, a bridged one's its bridge's
     if (server.via) server.ip = ip; // the bridge's name has many addresses: the one pinned is the one dialled
-    if (this.#mac) await this.#mac.pin(ip);
+    if (this.#routing) await this.#routing.pin(ip);
     else if (!this.#pinnedIps.includes(ip)) {
       await this.#o.priv.run(pinCmd(ip, this.#orig!, "replace"));
       this.#pinnedIps.push(ip);
@@ -951,6 +734,16 @@ export class GlobalSession {
     }
     server.ip = ip;
     await this.#ksSync(); // the new server let out before the proxy dials it
+  }
+
+  /** Change QUIC policy only after the new server has passed its check. */
+  async quicPolicy(personal: boolean): Promise<void> {
+    if (this.#routing instanceof WindowsRouting) return this.#routing.quicPolicy(personal);
+    if (this.#routing || this.#udpBlocked === !personal) return;
+    try {
+      await this.#o.priv.run(["iptables", personal ? "-D" : "-I", ...QUIC_REJECT]);
+      this.#udpBlocked = !personal;
+    } catch { /* Firewall assistance is optional. */ }
   }
 
   /** Moves the pins to a new uplink. The tun and its default route stay up meanwhile, so nothing leaks. */
@@ -983,11 +776,11 @@ export class GlobalSession {
     // go around the tunnel by address instead, routed by the DNS relay as it looks them up
     // (relay.ts), and one that still reaches the tun uses the VPN (left held since start()).
     setAllowDirect(this.#ks ? (ip) => this.#allowDirect(ip) : null); // the kill switch lets them out as they're dialed
-    if (this.#mac instanceof DarwinRouting) return;
-    const dev = this.#mac ? this.#mac.device() : this.#orig?.dev;
+    if (this.#routing instanceof DarwinRouting) return;
+    const dev = this.#routing ? this.#routing.device() : this.#orig?.dev;
     const from = dev ? ipv4Of(dev) : null;
     if (IS_WIN && !from) return void (setDirectFrom(null), holdDirect()); // no address to leave from: they'd go into the tun, and back here
-    if (!this.#mac && this.#orig) {
+    if (!this.#routing && this.#orig) {
       for (const step of planDirectTeardown()) await this.#o.priv.run(step, true);
       if (from) for (const step of planDirect(from, this.#orig)) await this.#o.priv.run(step, true);
       const server = from && (await uplinkResolver(this.#orig.dev));
@@ -998,19 +791,20 @@ export class GlobalSession {
 
   /** Split tunneling's rules changed: on macOS the DNS relay's routes follow them (on Linux the proxy reads them live). */
   splitChanged(): void {
-    if (this.#mac instanceof DarwinRouting) this.#mac.splitChanged();
+    if (this.#routing instanceof DarwinRouting) this.#routing.splitChanged();
   }
 
   /** Shield changed: macOS's DNS relay is told; Windows forgets the answers it has (on Linux the forwarder reads it live). */
   blockerChanged(): void {
-    if (this.#mac instanceof DarwinRouting) this.#mac.blockerChanged();
+    if (this.#routing instanceof DarwinRouting) this.#routing.blockerChanged();
     else if (IS_WIN) void exec("ipconfig", ["/flushdns"], { windowsHide: true }).catch(() => {});
   }
 
   /** The public exit IP (confirms the tunnel works), or null if unreachable: whole-system mode doesn't stay on then. `plain`: over HTTP (relay mode). */
   async verifyExitIp(plain = false): Promise<string | null> {
     // retries: right after start, tun2socks may not be reading the tun yet; then Cloudflare's trace, for ipify being down
-    return (await publicIp(undefined, 3, plain)) ?? (plain ? null : publicIp(undefined, 1, true));
+    const checked = !plain && this.#o.server.personal ? await tunnelExitIp() : await publicIp(undefined, 3, plain);
+    return checked ?? (plain ? null : publicIp(undefined, 1, true));
   }
 
   /**
@@ -1029,7 +823,7 @@ export class GlobalSession {
     if (this.#ks && !kept) await this.#ksOff();
     // no relay check's route lent from now: one in flight is taken back with the rest
     setAllowDirect(null);
-    if (this.#mac) return void (setLendDirect(null), await this.#mac.stop(), setDirectFrom(null), setPinDirect(null), kept && holdDirect());
+    if (this.#routing) return void (setLendDirect(null), await this.#routing.stop(), setDirectFrom(null), setPinDirect(null), kept && holdDirect());
     if (this.#udpBlocked)
       await this.#o.priv.run(["iptables", "-D", ...QUIC_REJECT], true);
     for (const cidr of this.#addedPrivate) await this.#o.priv.run(["ip", "route", "del", cidr], true);
@@ -1043,20 +837,6 @@ export class GlobalSession {
     setDirectFrom(null);
     if (kept) holdDirect();
   }
-}
-
-/**
- * Stops a child on purpose: detaches its exit listeners first (so the "died
- * unexpectedly" callback doesn't fire), signals it, runs `extra` (e.g. pkill),
- * and waits up to 3s for it to exit.
- */
-export async function stopProcess(p: ReturnType<typeof spawn> | null, extra: () => Promise<void>): Promise<void> {
-  if (!p || p.exitCode !== null || p.signalCode !== null) return void (await extra());
-  p.removeAllListeners("exit");
-  const exited = new Promise((r) => p.once("exit", r));
-  p.kill("SIGTERM");
-  await extra();
-  await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))]);
 }
 
 export interface GlobalOptions {

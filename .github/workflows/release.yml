@@ -1,6 +1,6 @@
 # A version tag (git tag v1.2.3 && git push origin v1.2.3) builds the desktop app for macOS (Apple chip and Intel),
 # Windows and Linux, and the Android app (one APK for every phone and TV), and puts them all in a draft release. Check it,
-# then Publish: that's the download for everyone, and what installed desktop apps update themselves to (gui/updater.js
+# then Publish: that's the download for everyone, and what installed desktop apps update themselves to (src/application/updater.js
 # looks for the files by the names gui/package.json gives them).
 name: Release
 
@@ -8,10 +8,28 @@ on:
   push:
     tags: ["v*.*.*"]
 
+env:
+  MARDAS_RELEASE_REPOSITORY: ${{ github.repository }}
+
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm ci --prefix gui
+      - run: npm test
+      - run: npm test --prefix gui
+      - run: node mobile/node/main.test.mjs
+      - run: xvfb-run -a npm run test:window --prefix gui
+
   build:
+    needs: verify
     strategy:
-      fail-fast: false # one system's build failing still leaves the others for the release
+      fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
@@ -46,7 +64,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y zsync
           app=$(echo *.AppImage)
-          info="gh-releases-zsync|DierCohen|foxhole-vpn|latest|Foxhole-*.AppImage.zsync"
+          pattern=$(node -p 'require("../dist/release.json").templates.appimage.replace("${version}", "*").replace("${ext}", "AppImage")')
+          [[ "$app" == $pattern ]] || { echo "::error::Unexpected AppImage name $app"; exit 1; }
+          info="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}|latest|$pattern.zsync"
           at=$(objdump -h "$app" | awk '$2 == ".upd_info" { print $6 }') # in hex
           printf %s "$info" | dd of="$app" bs=1 seek="$((16#$at))" conv=notrunc status=none
           [ "$("./$app" --appimage-updateinformation)" = "$info" ] || { echo "::error::The update information isn't in $app"; exit 1; }
@@ -63,6 +83,7 @@ jobs:
           if-no-files-found: error
 
   android:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -95,7 +116,8 @@ jobs:
             export FOXHOLE_KEYSTORE="$RUNNER_TEMP/release.jks"
           fi
           cd mobile
-          npm run build # the core built and copied in, then Gradle (no packages of its own to install)
+          npm run prepare-android
+          (cd android && ./gradlew testDebugUnitTest assembleRelease)
           # one APK for phones and Android TV (it finds it's on a TV when it starts)
           mv android/app/build/outputs/apk/release/app-universal-release.apk "$GITHUB_WORKSPACE/phone-and-TV-android-foxhole-$v.apk"
       - uses: actions/upload-artifact@v7
@@ -106,7 +128,6 @@ jobs:
 
   release:
     needs: [build, android]
-    if: ${{ !cancelled() }} # with what did build; the draft shows what's missing
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -123,5 +144,5 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" out/* --clobber
           else
-            gh release create "$GITHUB_REF_NAME" out/* --draft --title "Foxhole ${GITHUB_REF_NAME#v}" --generate-notes
+            gh release create "$GITHUB_REF_NAME" out/* --draft --title "Mardas Cloak ${GITHUB_REF_NAME#v}" --generate-notes
           fi

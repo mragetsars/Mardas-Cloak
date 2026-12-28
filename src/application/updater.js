@@ -19,14 +19,15 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSy
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { download, get, httpError, throughWays, triedText } from "./dist/ways.js";
-import { log } from "./dist/log.js";
-import { newer, releaseNotes, VERSION } from "./dist/update.js";
-import { REPO_URL } from "./dist/ui.js";
+import { download, get, httpError, throughWays, triedText } from "../ways.js";
+import { log } from "../log.js";
+import { newer, releaseNotes, VERSION } from "../update.js";
+import { REPO_URL } from "../ui.js";
 
 const exec = promisify(execFile);
 // FOXHOLE_RELEASES: a server laid out like GitHub's releases, for testing
-export const RELEASES = process.env.FOXHOLE_RELEASES ?? `${REPO_URL}/releases`;
+const product = JSON.parse(readFileSync(new URL("../release.json", import.meta.url), "utf8"));
+export const RELEASES = process.env.FOXHOLE_RELEASES ?? (product.repository ?? REPO_URL) + "/releases";
 const SEMVER = /^\d+\.\d+\.\d+$/;
 
 /** The latest release's version, from where /releases/latest redirects (GitHub's API allows few requests per IP, and NAT and VPN exits share one). `way`: ways.ts's. */
@@ -49,7 +50,7 @@ export async function notes(way, to) {
   return releaseNotes(atom, VERSION, to);
 }
 
-/** Copies Foxhole.app out of the disk image to `app` once it checks out: intact, signed, this app and the version expected. */
+/** Copies the application bundle out of the disk image to `app` once it checks out: intact, signed, this app and the version expected. */
 async function unpack(dmg, app, bundle, version) {
   const mnt = mkdtempSync(join(tmpdir(), "foxhole-update-"));
   const tmp = `${app}.tmp`;
@@ -57,7 +58,7 @@ async function unpack(dmg, app, bundle, version) {
     await exec("hdiutil", ["attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mnt, dmg]); // checks the image's checksums
     try {
       rmSync(tmp, { recursive: true, force: true });
-      await exec("ditto", [join(mnt, "Foxhole.app"), tmp]);
+      await exec("ditto", [join(mnt, product.bundle), tmp]);
     } finally {
       await exec("hdiutil", ["detach", "-force", mnt]).catch(() => {});
     }
@@ -75,16 +76,25 @@ async function unpack(dmg, app, bundle, version) {
 }
 
 /** The release file for each kind of copy, as package.json's build section names them. */
+function artifact(kind, ext) {
+  const template = product.templates[kind];
+  return version => template.replace("${version}", version).replace("${arch}", process.arch).replace("${ext}", ext);
+}
+
 export const ASSET = {
-  mac: (v) => `Foxhole-${v}-${process.arch}.dmg`,
-  win: (v) => `Foxhole-${v}-setup.exe`, // x64: Windows on Arm runs it too
-  appimage: (v) => `Foxhole-${v}.AppImage`, // x64
-  deb: (v) => `foxhole-desktop_${v}_amd64.deb`,
+  mac: artifact("mac", "dmg"),
+  win: artifact("win", "exe"),
+  appimage: artifact("appimage", "AppImage"),
+  deb: artifact("deb", "deb"),
   apk: (v) => `phone-and-TV-android-foxhole-${v}.apk`, // every phone's and TV's (.github/workflows/release.yml)
 };
 // The names before: releases have the APK by its own name only now, but a download Foxhole 1.0.0 made by this one is
 // cleared once its version is in
-const LEGACY = { apk: (v) => `phone-and-TV-android-${v}.apk` };
+const LEGACY = {
+  mac: v => `Foxhole-${v}-${process.arch}.dmg`,
+  win: v => `Foxhole-${v}-setup.exe`,
+  appimage: v => `Foxhole-${v}.AppImage`,
+  apk: (v) => `phone-and-TV-android-${v}.apk` };
 
 /**
  * Runs `argv` once this process has exited, from a shell of its own: Electron's relauncher runs from the app's own
@@ -175,7 +185,8 @@ export class Updater {
     const waiting = got.filter((v) => !done(v)).sort((a, b) => (newer(a, b) ? -1 : 1))[0];
     if (waiting) {
       this.#version = waiting;
-      this.#ready = t.kind === "mac" ? (existsSync(this.#readyPath(waiting)) ? this.#readyPath(waiting) : null) : t.kind === "deb" ? null : this.#readyPath(waiting);
+      const path = this.#readyPath(waiting);
+      this.#ready = t.kind !== "deb" && existsSync(path) ? path : null;
       // it was put in at the last quit, yet this is still the old version: it didn't take (the mark holds why, if it knows)
       const mark = join(this.#dir, `tried-${waiting}`);
       if (existsSync(mark)) {
@@ -196,7 +207,7 @@ export class Updater {
   /** The downloaded release file of version v; the new app unpacked from it on a Mac. */
   #file = (v) => join(this.#downloads, ASSET[this.#target.kind](v));
   #readyPath(v) {
-    return this.#target.kind === "mac" ? join(this.#dir, v, "Foxhole.app") : this.#file(v);
+    return this.#target.kind === "mac" ? join(this.#dir, v, product.bundle) : this.#file(v);
   }
 
   /** The downloaded file, kept to install by hand: its path while it's there, else null. */

@@ -7,11 +7,14 @@ import { promisify } from "node:util";
 import { connect } from "node:net";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { PRIVATE_CIDRS, DOH_HOST, isVpnDev, stopProcess, OtherVpnError, runningVpnApps, SPLIT_ROUTES, addressOf, guardianAddress, type GlobalSessionOptions, type Rerouter } from "./global.js";
+import { PRIVATE_CIDRS, addressOf, guardianAddress, type GlobalSessionOptions, type Rerouter } from "./routing.js";
+import { stopProcess } from "./routing-process.js";
+import { isVpnDev, OtherVpnError, runningVpnApps, SPLIT_ROUTES } from "./vpn-detection.js";
+import { DOH_HOST } from "./dns.js";
 import { pinGuardian } from "./guardian.js";
 import { NO_SPLIT, currentSplit } from "./split.js";
 import { blockerDir, currentBlocker } from "./blocker.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 const exec = promisify(execFile);
 
@@ -309,9 +312,9 @@ export class DarwinRouting implements Rerouter<MacRoute> {
     const serverIp = await addressOf(server); // a door's is its own, a bridged one's its bridge's (serverlist.ts)
     server.ip = serverIp;
     // Guardian too, while DNS still works: renewing the pass must not need the tunnel.
-    const guardianIp = await guardianAddress();
-    pinGuardian(guardianIp);
-    this.#pinnedIps = [...new Set([serverIp, guardianIp])];
+    const guardianIp = server.personal ? null : await guardianAddress();
+    if (guardianIp) pinGuardian(guardianIp);
+    this.#pinnedIps = guardianIp ? [...new Set([serverIp, guardianIp])] : [serverIp];
     this.#orig = orig;
 
     const step = async (add: string[], del: string[]) => {

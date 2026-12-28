@@ -1,72 +1,66 @@
-// The desktop app's state and actions, on the same modules as the TUI (src/tui.ts, which this
-// follows step by step): the main process owns them, the window shows state() and asks for actions.
+// Shared application commands and snapshots for Electron and Android.
+// Platform operations are supplied by the host at startup.
 import { EventEmitter } from "node:events";
 import { hostname } from "node:os";
-import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { findAccount, openBrowser, macApp } from "./dist/profile.js";
-import { fetchServerList, useBridge, withBridge, withHub, hubAlone, hubNeeds, bridgeInUse, HUB_CODE } from "./dist/serverlist.js";
-import { askBridge, bridgeAccount, bridgeHost, bridgeKey, bridgeWay, newBridgeKey, parseBridge, sameAccounts, spareBridges, BRIDGE_DAY, SPENT } from "./dist/bridge.js";
-import { BridgeWatch } from "./dist/bridgewatch.js";
-import { Connection, RELAY_CODE, CONNECT_LIMIT_MS, timeUp, unlessStopped } from "./dist/connection.js";
-import { FirefoxAuth, FxaError, StaticAuth, destroyToken, fetchAvatar } from "./dist/auth.js";
-import { askAgain, askTv, findTvs, parseTvLink, sendToTv, waitForSignIn, TV_PORT } from "./dist/tvpair.js";
-import { qrSvgPath } from "./dist/qr.js";
-import { SHARE_PORT, serveShare, shareData, shareLink, parseShared, sharedWhat, importPlan } from "./dist/share.js";
-import { newNotice, noticeShown, onHot, refreshHot } from "./dist/hot.js";
-import { onHub, refreshHub } from "./dist/hub.js";
-import { onWorker, refreshWorker, workerFor, workerWhy } from "./dist/worker.js";
-import { newsLink, newsState, onNews, postImages, postList, postSeen, refreshNews } from "./dist/news.js";
-import { whereHere } from "./dist/where.js";
-import { badgeClicked, badges, badgesSeen } from "./dist/badges.js";
-import { AlreadySignedIn, FIREFOX, LOW_DATA, authFor, loadAccounts, peekFirefox, saveAccounts, signOut, takeSent, withFirefox, withOwn, withSent, without } from "./dist/accounts.js";
-import { fetchEntitlement, fetchUsage } from "./dist/guardian.js";
-import { GuardianError, GuardianBlocked, GUARDIAN_HOST, useRelay } from "./dist/guardian.js";
-import { loadRelay, relayEnabled, relayUrl, relayWay, RELAY_DAY } from "./dist/httprelay.js";
-import { onUsage, spentUntil, used, usedData } from "./dist/usage.js";
-import { spareOf } from "./dist/balance.js";
-import { STEPS, LIMITS, KEY_PLACEHOLDER, relayTemplate, highlightJs, deploymentId, keyOk, onPhone } from "./dist/relaysetup.js";
-import { BRIDGE_STEPS, BRIDGE_PLACEHOLDER, bridgeFromAddress, bridgeTemplate } from "./dist/bridgesetup.js";
-import { FIREFOX_STEPS } from "./dist/firefoxsetup.js";
-import { network, publicExit, publicIp, lanIp, firewallHint } from "./dist/netinfo.js";
-import { helperFor, helperInstalled, helperPriv, helperReady } from "./dist/helper.js";
-import { killSwitchOff } from "./dist/killswitch.js";
-import { strandedDns, quietPriv, putDnsBack } from "./dist/dnsback.js";
-import { loadSettings, saveSettings, proxyHost, validPort, loginFor, telegramLink, onJoin, ruleable, withNetRule, withHidden, bridgesOf, bridgesPatch, relaysOf, relaysPatch } from "./dist/settings.js";
-import { startTokenReceiver, loadSavedToken, saveToken, forgetToken, tokenProblem } from "./dist/tokenserver.js";
-import { startProxy, onProxyWarning, onServerTrouble, checkSite, checkVpn, VpnCheckError, netState, onNetState, reach, watchReach, NET_CUT } from "./dist/proxy.js";
-import { ServerCheck, sortLocations, FASTEST_CODE } from "./dist/servercheck.js";
-import { startSmartDns, smartDnsHost, smartDnsProblem } from "./dist/smartdns.js";
-import { startGateway } from "./dist/gateway.js";
-import { log, logLines, onLog } from "./dist/log.js";
-import { useSplit, splitSummary, parseRule, parseSite, appOf, wayOf, hits, recentSites, countryOf, withCountry, smartHits } from "./dist/split.js";
-import { useBlocker, blockerOf, refreshBlocker, onBlockerChange, listState, LIST_IDS, blocked, recentBlocks, blockedSites } from "./dist/blocker.js";
-import { useYoutube, onYoutubeNotice, forgetRefusers } from "./dist/youtube.js";
-import { traffic, runsOut, sizeOf, setCounting, forget as forgetTraffic } from "./dist/traffic.js";
-import { knownBlocked, sanctioned, verdictOf, verdictText, tryText, wantOf } from "./dist/smart.js";
-import { listApps } from "./dist/apps.js";
-import { GlobalSession, sudoPriv, adminPriv, isPrivileged, validateSudo, sudoUsesTouchId, touchIdSudo, ensureTun2socks, dialHost, otherVpn } from "./dist/global.js";
-import { VERSION } from "./dist/update.js";
-import { countryName, gb, shortDate } from "./dist/ui.js";
-import { order, loadLastCountry, saveLastCountry } from "./dist/locations.js";
-import { HubKeeper, HubTries, GoogleRefuses, hubNote } from "./dist/hubkeep.js";
-import { relayCheck, relayTest, relayStats, onRelayNotice, onRelaySplit } from "./dist/relaymode.js";
-import { downloadWays, updateWays } from "./dist/ways.js";
-import { caTrusted, setCaTrust, envLines } from "./dist/catrust.js";
-import { loadCa } from "./dist/mitm.js";
-import { motionView, withEnv, withChoice, withNoticeSeen, systemWas } from "./dist/motion.js";
-import { Reports, reasonOf, wayOf as wayOfServer, wayTo } from "./dist/reports.js";
+import { firefoxSession, findAccount, openBrowser, macApp } from "../profile.js";
+import { fetchServerList, useBridge, withBridge, withHub, hubAlone, hubNeeds, bridgeInUse, HUB_CODE } from "../serverlist.js";
+import { askBridge, bridgeAccount, bridgeHost, bridgeKey, bridgeWay, newBridgeKey, parseBridge, sameAccounts, spareBridges, BRIDGE_DAY, SPENT } from "../bridge.js";
+import { BridgeWatch } from "../bridgewatch.js";
+import { Connection, RELAY_CODE, CONNECT_LIMIT_MS, timeUp, unlessStopped } from "../connection.js";
+import { FirefoxAuth, FxaError, StaticAuth, destroyToken, fetchAvatar } from "../auth.js";
+import { askAgain, askTv, findTvs, parseTvLink, sendToTv, waitForSignIn, TV_PORT } from "../tvpair.js";
+import { qrSvgPath } from "../qr.js";
+import { SHARE_PORT, serveShare, shareData, shareLink, parseShared, sharedWhat, importPlan } from "../share.js";
+import { newNotice, noticeShown, onHot, refreshHot } from "../hot.js";
+import { onHub, refreshHub } from "../hub.js";
+import { onWorker, refreshWorker, workerFor, workerWhy } from "../worker.js";
+import { newsLink, newsState, onNews, postImages, postList, postSeen, refreshNews } from "../news.js";
+import { whereHere } from "../where.js";
+import { badgeClicked, badges, badgesSeen } from "../badges.js";
+import { AlreadySignedIn, FIREFOX, LOW_DATA, authFor, loadAccounts, peekFirefox, saveAccounts, signOut, takeSent, withFirefox, withOwn, withSent, without } from "../accounts.js";
+import { fetchEntitlement, fetchUsage } from "../guardian.js";
+import { GuardianError, GuardianBlocked, GUARDIAN_HOST, useRelay } from "../guardian.js";
+import { loadRelay, relayEnabled, relayUrl, relayWay, RELAY_DAY } from "../httprelay.js";
+import { onUsage, spentUntil, used, usedData } from "../usage.js";
+import { spareOf } from "../balance.js";
+import { STEPS, LIMITS, KEY_PLACEHOLDER, relayTemplate, highlightJs, deploymentId, keyOk, onPhone } from "../relaysetup.js";
+import { BRIDGE_STEPS, BRIDGE_PLACEHOLDER, bridgeFromAddress, bridgeTemplate } from "../bridgesetup.js";
+import { FIREFOX_STEPS } from "../firefoxsetup.js";
+import { network, publicExit, publicIp, lanIp, firewallHint } from "../netinfo.js";
+import { helperFor, helperInstalled, helperPriv, helperReady } from "../helper.js";
+import { killSwitchOff } from "../killswitch.js";
+import { strandedDns, quietPriv, putDnsBack } from "../dnsback.js";
+import { ProfileSession } from "../profile-session.js";
+import { CONTRACT_VERSION } from "../commands.js";
+import { commitSettings } from "../settings-change.js";
+import { loadSettings, saveSettings, proxyHost, validPort, loginFor, telegramLink, onJoin, ruleable, withNetRule, withHidden, bridgesOf, bridgesPatch, relaysOf, relaysPatch } from "../settings.js";
+import { startTokenReceiver, loadSavedToken, saveToken, forgetToken, tokenProblem } from "../tokenserver.js";
+import { answers as portBusy } from "../restore.js";
+import { startProxy, onProxyWarning, onServerTrouble, checkSite, checkVpn, VpnCheckError, netState, onNetState, reach, watchReach, NET_CUT } from "../proxy.js";
+import { ServerCheck, sortLocations, FASTEST_CODE } from "../servercheck.js";
+import { startSmartDns, smartDnsHost, smartDnsProblem } from "../smartdns.js";
+import { startGateway } from "../gateway.js";
+import { log, logLines, onLog } from "../log.js";
+import { useSplit, splitSummary, parseRule, parseSite, appOf, wayOf, hits, recentSites, countryOf, withCountry, smartHits } from "../split.js";
+import { useBlocker, blockerOf, refreshBlocker, onBlockerChange, listState, LIST_IDS, blocked, recentBlocks, blockedSites } from "../blocker.js";
+import { useYoutube, onYoutubeNotice, forgetRefusers } from "../youtube.js";
+import { traffic, runsOut, sizeOf, setCounting, forget as forgetTraffic } from "../traffic.js";
+import { knownBlocked, sanctioned, verdictOf, verdictText, tryText, wantOf } from "../smart.js";
+import { listApps } from "../apps.js";
+import { GlobalSession, sudoPriv, adminPriv, isPrivileged, validateSudo, sudoUsesTouchId, touchIdSudo, ensureTun2socks, dialHost, otherVpn } from "../global.js";
+import { VERSION } from "../update.js";
+import { countryName, gb, shortDate } from "../ui.js";
+import { order, loadLastCountry, saveLastCountry } from "../locations.js";
+import { HubKeeper, HubTries, GoogleRefuses, hubNote } from "../hubkeep.js";
+import { relayCheck, relayTest, relayStats, onRelayNotice, onRelaySplit } from "../relaymode.js";
+import { downloadWays, updateWays } from "../ways.js";
+import { caTrusted, setCaTrust, envLines } from "../catrust.js";
+import { loadCa } from "../mitm.js";
+import { motionView, withEnv, withChoice, withNoticeSeen, systemWas } from "../motion.js";
+import { Reports, reasonOf, wayOf as wayOfServer, wayTo } from "../reports.js";
 
 const SYNC = "about:preferences#sync"; // Firefox's own sign-in: the VPN needs the browser signed in, not a website
-/** The session Firefox's profile has (as auth.ts FirefoxAuth reads it), to tell a new sign-in from one that's ended; null if none's read. */
-const firefoxSession = (account) => {
-  try {
-    return JSON.parse(readFileSync(join(account.profileDir, "signedInUser.json"), "utf8"))?.accountData?.sessionToken ?? null;
-  } catch {
-    return null;
-  }
-};
 const flip = (v) => (v === "vpn" ? "direct" : "vpn");
 const label = (c) => countryName(c.code, c.name);
 /** The Relay "location", first in the list once a relay is set up: the web through the user's own Apps Script (relaymode.ts). */
@@ -130,6 +124,41 @@ export class Controller extends EventEmitter {
   #settings = loadSettings();
   #host = proxyHost(this.#settings);
   #port = this.#settings.port;
+  #configs;
+  #profiles;
+  useConfigs(configs, launch, available) {
+    configs.configure?.({
+      launch, available, refresh: id => this.config("refresh", id),
+      globalOn: () => !!this.#global || this.#busy || this.#ksBlocking,
+    });
+    this.#configs = configs;
+    this.#profiles = new ProfileSession(this.#conn, configs, launch, () => {
+      if (this.#shutdown) return;
+      // Keep system routes and the kill switch until the user reconnects or disconnects.
+      this.#proxy?.reset();
+      this.#say("error", "Config stopped. Reconnect or disconnect.");
+    });
+  }
+
+  async config(action, value, name) {
+    const result = await this.#configs.change(action, value, name, code => code === this.#active?.code || code === this.#connecting);
+    if (action === "add" && result.first && !this.#active && !this.#busy) {
+      this.#selected = result.first;
+      this.#changed();
+    }
+    if (!result.error && this.#selected?.startsWith("cfg-") && !this.#configs.find(this.#selected)) {
+      this.#selected = this.#active?.code ?? null;
+      saveLastCountry(this.#selected ?? "");
+      this.#changed();
+    }
+    return result;
+  }
+
+  // Switching the Firefox account must not interrupt an independent session.
+  #usesAccount() {
+    return this.#active !== RELAY_ROW && !this.#conn.server?.personal;
+  }
+
   #conn = new Connection(NO_ACCOUNT); // on the account in use once it's signed in with (#signIn); Relay needs none
   // The sign-in screen, closed (hideSignIn): the window's there, with Relay, and Firefox VPN's locations held
   // back. It's up again when a connect needs the sign-in, when it's asked for, or as an account's added, switched to or
@@ -198,7 +227,7 @@ export class Controller extends EventEmitter {
   #readingNetwork = null;
   #usageRequest = null;
   #shutdown = null;
-  #offLog;
+  #subscriptions = [];
   #periodic = new Set();
   #pw = null; // the administrator password popup: { error, checking, for: global | router | trust | untrust | dns }
   #trustAsk = false; // the window asks to trust foxhole's certificate: "relay" (relay mode) or "youtube" (Shield's YouTube switch)
@@ -218,7 +247,7 @@ export class Controller extends EventEmitter {
   #splitNote = null;
   #shieldNote = null;
   #reports; // usage reports (reports.ts): the question, what's counted once it's answered yes, and sending it
-  #countPaused = false; // the Data sheet's Usage monitor, off till Foxhole restarts (its settings' countSites: for good)
+  #countPaused = false; // the Data sheet's Usage monitor, off till Mardas Cloak restarts (its settings' countSites: for good)
   #motionSystem = null; // whether the system asks for less motion, as the screens last said (motionEnv); null: not yet this run
   #apps = []; // split tunneling's apps to pick from: [{ id, name }] (on Android the id is its package)
   #appsLoading = false; // being looked up: the picker says so, not "no apps"
@@ -254,8 +283,8 @@ export class Controller extends EventEmitter {
   #shareRelay = false; // its link carries the relay too
   #shareError = null; // why the page couldn't be served
   #shareQr = null; // { url, qr }: its QR code, drawn once per link
-  #phoneApk; // phoneapk.js: Foxhole for Android, got for a phone (a computer's; null on a phone)
-  #phone = null; // "Foxhole on your phone" (phoneOpen): its page on the local network, while it's open: a promise of its server
+  #phoneApk; // phoneapk.js: Mardas Cloak for Android, got for a phone (a computer's; null on a phone)
+  #phone = null; // "Mardas Cloak on your phone" (phoneOpen): its page on the local network, while it's open: a promise of its server
   #phoneError = null; // why the page couldn't be served
   #phoneQr = null; // { url, qr }: its QR code, drawn once per address
   #phoneFw = null; // a computer's firewall is on (Linux): the commands that let the phone in (netinfo.ts firewallHint)
@@ -266,7 +295,7 @@ export class Controller extends EventEmitter {
   // the accounts' pictures (Mozilla's profile) by email, lowercase: data: URLs (null: none, or being looked up), asked
   // for by the window apart from the state (avatars). By email, not id: Firefox's sign-in can change to another account
   #avatars = new Map();
-  #openSignIn; // opens Foxhole's own Mozilla sign-in: the desktop's window (gui/signinwindow.js), the phone's page
+  #openSignIn; // opens Mardas Cloak's own Mozilla sign-in: the desktop's window (gui/signinwindow.js), the phone's page
   #updates; // updater.js: a new version of the app
   // Firefox VPN turned on for the Update button's download (#vpnForUpdate): { active: the location it went to,
   // selected and last: the pick before, to put back }, till it's off again or the user takes it up (pick, setMode, disconnect)
@@ -286,7 +315,7 @@ export class Controller extends EventEmitter {
     this.#fileIcon = fileIcon;
     this.#copy = copy;
     this.#updates = updates;
-    this.#phoneApk = android ? null : phoneApk; // a phone gives its own APK (Share Foxhole)
+    this.#phoneApk = android ? null : phoneApk; // a phone gives its own APK (Share Mardas Cloak)
     this.#wordsFor = words;
     this.#android = android;
     this.#openSignIn = openSignIn ?? android?.openSignIn ?? null;
@@ -300,7 +329,7 @@ export class Controller extends EventEmitter {
     this.#conn.onSignInEnded(() => void this.#signInEnded());
     // the internet's there, but nothing gets through the server in use: here, not in start(), as it's only for a
     // connection, and a connect needs no start
-    onServerTrouble(() => void this.#serverTrouble());
+    this.#subscriptions.push(onServerTrouble(() => void this.#serverTrouble()));
   }
 
   // Windows netsh and the macOS helpers may outlive a polling period.
@@ -340,39 +369,39 @@ export class Controller extends EventEmitter {
     if (this.#shutdown) return;
     useRelay(this.#relay()); // where vpn.mozilla.org is blocked, relay Guardian's control calls (httprelay.ts)
     useBridge(bridgesOf(this.#settings)); // the locations this network blocks, through the user's bridges (bridge.ts)
-    onWorker(() => void this.#lookBridges()); // newer code for their Workers (worker.ts): which need it
+    this.#subscriptions.push(onWorker(() => void this.#lookBridges())); // newer code for their Workers (worker.ts): which need it
     void refreshWorker(); // as hot.json comes
     void this.#lookBridges(); // whether they work, and their Workers are older ones, to update
-    onUsage((e) => this.#usageSaid(e)); // each one's day: Settings' counts, and a word as one runs low or is spent
-    useSplit(() => this.#settings.split); // live: a change applies to the next connection
+    this.#subscriptions.push(onUsage((e) => this.#usageSaid(e))); // each one's day: Settings' counts, and a word as one runs low or is spent
+    this.#subscriptions.push(useSplit(() => this.#settings.split)); // live: a change applies to the next connection
     setCounting(this.#settings.countSites !== false); // the Data sheet's Usage monitor, unless it's off for good
-    useBlocker(() => blockerOf(this.#settings.blocker)); // Shield's, live too
-    onBlockerChange((written) => (written && this.#global?.blockerChanged?.(), this.#changed())); // macOS's DNS relay reads a new list
+    this.#subscriptions.push(useBlocker(() => blockerOf(this.#settings.blocker))); // Shield's, live too
+    this.#subscriptions.push(onBlockerChange((written) => (written && this.#global?.blockerChanged?.(), this.#changed()))); // macOS's DNS relay reads a new list
     void refreshBlocker(); // lists missing or old: directly till connected, then through the VPN
     this.#every(6 * 3600_000, refreshBlocker);
     // YouTube's ads (youtube.ts): never a TV's, and only once this device trusts Foxhole's certificate
-    useYoutube(() => !this.#android?.tv && !!blockerOf(this.#settings.blocker).youtube, () => this.#caOk === true);
-    onYoutubeNotice((msg) => this.#say("warn", msg));
-    this.#offLog = onLog(() => this.emit("log", logLines[logLines.length - 1]));
-    onProxyWarning((msg) => this.#say("error", `proxy: ${msg}`));
+    this.#subscriptions.push(useYoutube(() => !this.#android?.tv && !!blockerOf(this.#settings.blocker).youtube, () => this.#caOk === true));
+    this.#subscriptions.push(onYoutubeNotice((msg) => this.#say("warn", msg)));
+    this.#subscriptions.push(onLog(() => this.emit("log", logLines[logLines.length - 1])));
+    this.#subscriptions.push(onProxyWarning((msg) => this.#say("error", `proxy: ${msg}`)));
     // the VPN's connections fail for the network (cut off, offline): connected, the orb says so till it's back (#lose)
-    onNetState((said) => {
+    this.#subscriptions.push(onNetState((said) => {
       if (said && this.#active) return this.#lose(said === NET_CUT ? "cut" : "offline");
       if (!said && this.#lost) return this.#back();
       if (said || !this.#active) this.#say(said ? "error" : "ok", said ?? "the internet is back");
-    });
-    onRelayNotice((msg) => (/older code/.test(msg) && (this.#relayOld = true), this.#say("warn", msg)));
-    onRelaySplit((split) => this.#saveSplit(split)); // a bot-check page's "Open it directly"
-    onHot(() => this.#changed()); // its notice, for the window to show
+    }));
+    this.#subscriptions.push(onRelayNotice((msg) => (/older code/.test(msg) && (this.#relayOld = true), this.#say("warn", msg))));
+    this.#subscriptions.push(onRelaySplit((split) => this.#saveSplit(split))); // a bot-check page's "Open it directly"
+    this.#subscriptions.push(onHot(() => this.#changed())); // its notice, for the window to show
     void refreshHot(); // the network's newest fixes (hot.ts), before Mozilla's hosts are needed
-    onNews(() => this.#changed()); // a post to bring up, and Settings → News
-    void refreshNews(); // Foxhole's news (news.ts), as hot.json comes
+    this.#subscriptions.push(onNews(() => this.#changed())); // a post to bring up, and Settings → News
+    void refreshNews(); // Mardas Cloak's news (news.ts), as hot.json comes
     // a newer hub.json (hub.ts): "Fox Knocks Hub"'s last servers are its proxies at once, no wait for Mozilla's list, and looked at
-    onHub(() => {
+    this.#subscriptions.push(onHub(() => {
       this.#countries = withHub(this.#countries);
       this.checkServers(true);
       this.#changed();
-    });
+    }));
     void refreshHub(); // the hub's proxies, as hot.json comes
     void this.#caTrusted().then((ok) => ((this.#caOk = ok), this.#changed()));
     const list = this.reloadList(); // needs no login: ready once the sign-in is
@@ -400,19 +429,20 @@ export class Controller extends EventEmitter {
     // opens on Foxhole itself, the sign-in screen closed (a Location row of its own invites it), as neither needs one; a
     // phone's too. Not a TV's, which has no Relay row, nor signed-out locations.
     if (!this.#android?.tv && !this.#accounts.current && (this.#relayWay() || (loadLastCountry() === HUB_CODE && !hubNeeds()))) this.#signInClosed = true;
+    if (this.#configs?.find(this.#selected)) this.#signInClosed = true;
     const signing = this.#resignIn();
     // A connect at login waits for the sign-in, unless it's to Relay, which needs none; with no account to
     // sign in with, nothing comes to wait for (the connect asks for one, or goes through Relay)
     const code = loadLastCountry();
-    if (!(code === RELAY_CODE && this.#relayWay())) {
+    if (!this.#configs?.find(code) && !(code === RELAY_CODE && this.#relayWay())) {
       await this.#untilOr(signing, () => !this.#signing || this.#auth.stage === "choose");
     }
-    await list;
+    if (!this.#configs?.find(code)) await list;
     if (this.#shutdown) return;
     if (connect) {
       // at login the network may not be up yet: then it waits for it, without bringing the window up, and connects
       const go = () => this.connect(code, { again: go, quiet: true }).then(() => global && this.#active && !this.#global && this.toggleGlobal());
-      if (this.#listError || this.#rows().some((c) => c.code === code)) void go();
+      if (this.#configs?.find(code) || this.#listError || this.#rows().some((c) => c.code === code)) void go();
     }
     this.#every(3 * 60_000, () => {
       this.#refreshUsage();
@@ -544,7 +574,7 @@ export class Controller extends EventEmitter {
     this.#followNet();
     if (!this.#active) return this.#changed();
     log("network: back online");
-    if (!this.#relayOn() && !this.#conn?.server?.hub) void this.#conn?.currentPass().catch(() => {}); // before the first page needs it (a hub proxy needs none)
+    if (!this.#relayOn() && !this.#conn?.server?.personal && !this.#conn?.server?.hub) void this.#conn?.currentPass().catch(() => {}); // before the first page needs it (a hub proxy needs none)
     this.#say("ok", this.#relayOn() ? "back online · connected through your relay again" : `back online · connected to ${label(this.#active)} again`);
     this.#refreshNet();
     this.#refreshUsage();
@@ -558,7 +588,7 @@ export class Controller extends EventEmitter {
   async #signInEnded() {
     log("sign-in: it has ended (signed out elsewhere, or expired) — nothing gets through it till it's signed in to again");
     for (let i = 0; this.#busy && i < 600; i++) await new Promise((r) => setTimeout(r, 100));
-    if (this.#active && this.#active !== RELAY_ROW) await this.disconnect(); // Relay needs no account: it goes on
+    if (this.#active && this.#usesAccount()) await this.disconnect(); // Relay needs no account: it goes on
     void this.#resignIn(true);
   }
 
@@ -569,7 +599,7 @@ export class Controller extends EventEmitter {
    */
   #resignIn(open = false) {
     if (this.#shutdown) return Promise.resolve();
-    if (open) this.#signInClosed = false;
+    if (open && !this.#conn.server?.personal) this.#signInClosed = false;
     this.#usageRequest?.stop.abort();
     this.#usageRequest = null;
     this.#gen++;
@@ -891,7 +921,7 @@ export class Controller extends EventEmitter {
       (h) => ((this.#tvHandle = h), this.#changed(), h),
       (err) => {
         this.#tvIn = null;
-        this.#tvError = err.code === "EADDRINUSE" ? `Another app on this ${this.#deviceKind()} is using Foxhole's sign-in port (47533).` : err.message;
+        this.#tvError = err.code === "EADDRINUSE" ? `Another app on this ${this.#deviceKind()} is using Mardas Cloak's sign-in port (47533).` : err.message;
         this.#changed();
         return null;
       },
@@ -913,9 +943,9 @@ export class Controller extends EventEmitter {
     const who = from || "another device";
     const off = !!relay && ways.relayOn === false; // switched off there: kept so here
     const came = bridge && relay
-      ? off ? `Your bridge and VPN relay came from ${who}, the relay switched off as it was there.` : `Your bridge and VPN relay came from ${who}: where this network blocks Firefox VPN or Mozilla, Foxhole goes through them.`
+      ? off ? `Your bridge and VPN relay came from ${who}, the relay switched off as it was there.` : `Your bridge and VPN relay came from ${who}: where this network blocks Firefox VPN or Mozilla, Mardas Cloak goes through them.`
       : relay
-        ? off ? `Your VPN relay came from ${who}, switched off as it was there: turn it on in Settings → Relay to use it.` : `Your VPN relay came from ${who}: where Mozilla is blocked or refuses your country, Foxhole reaches it through the relay.`
+        ? off ? `Your VPN relay came from ${who}, switched off as it was there: turn it on in Settings → Relay to use it.` : `Your VPN relay came from ${who}: where Mozilla is blocked or refuses your country, Mardas Cloak reaches it through the relay.`
         : bridge ? `Your bridge came from ${who}: the locations this network blocks are tried through it.` : "";
     let took = null;
     try {
@@ -938,7 +968,7 @@ export class Controller extends EventEmitter {
       return;
     }
     const { uid, email } = account;
-    await this.disconnect(); // as a switch of accounts does
+    if (this.#usesAccount()) await this.disconnect();
     this.#saveAccounts(withSent(this.#accounts, took));
     if (took.replaced) void signOut(took.replaced); // the sign-in it replaces
     this.#others.delete(uid);
@@ -973,7 +1003,7 @@ export class Controller extends EventEmitter {
     // on Android its own APK (Core.kt), for a phone without Foxhole
     this.#share ??= serveShare({ name: this.#deviceName(), version: VERSION, apk: process.env.FOXHOLE_APK || null, t: this.#words(), lang: this.#settings.lang }).catch((err) => {
       this.#share = null;
-      this.#shareError = err.code === "EADDRINUSE" ? `Another app here is using Foxhole's sharing port (${SHARE_PORT}).` : err.message;
+      this.#shareError = err.code === "EADDRINUSE" ? `Another app here is using Mardas Cloak's sharing port (${SHARE_PORT}).` : err.message;
       this.#changed();
       return null;
     });
@@ -1028,7 +1058,7 @@ export class Controller extends EventEmitter {
     void firewallHint(SHARE_PORT).then((hint) => ((this.#phoneFw = hint), this.#changed()), () => {});
     this.#phone ??= serveShare({ name: this.#deviceName(), apk: () => this.#phoneApk.now(), computer: true, t: this.#words(), lang: this.#settings.lang }).catch((err) => {
       this.#phone = null;
-      this.#phoneError = err.code === "EADDRINUSE" ? `Another app here is using Foxhole's sharing port (${SHARE_PORT}).` : err.message;
+      this.#phoneError = err.code === "EADDRINUSE" ? `Another app here is using Mardas Cloak's sharing port (${SHARE_PORT}).` : err.message;
       this.#changed();
       return null;
     });
@@ -1062,9 +1092,8 @@ export class Controller extends EventEmitter {
    */
   async importSettings(text) {
     const plan = importPlan(this.#settings, this.#shared(text));
-    if (plan.split && !this.#saveSplit(plan.split)) throw new Error(this.#splitNote?.text ?? "Couldn't save.");
-    const { what: _, split: __, ...ways } = plan; // the bridges and relays, the first of each and the others
-    if ((plan.relay || plan.bridge) && (await this.#changeSetting(ways)) !== true) throw new Error(this.#settingsNote?.text ?? "Couldn't save.");
+    const { what: _, ...patch } = plan;
+    if ((await this.#changeSetting(patch)) !== true) throw new Error(this.#settingsNote?.text ?? "Couldn't save.");
     if (plan.bridge) void this.#lookBridges();
     if (plan.relay && plan.relayOn) void this.#testRelay(plan.relay, "import");
     log(`settings imported: ${plan.what.join("; ")}`);
@@ -1073,7 +1102,7 @@ export class Controller extends EventEmitter {
 
   #shared(text) {
     const shared = parseShared(String(text ?? ""));
-    if (!shared) throw new Error("That isn't a Foxhole settings link: copy all of it again.");
+    if (!shared) throw new Error("That isn't a Mardas Cloak settings link: copy all of it again.");
     return shared;
   }
 
@@ -1124,7 +1153,7 @@ export class Controller extends EventEmitter {
     let tvs;
     if (link) {
       const tv = parseTvLink(link);
-      if (!tv) throw new Error("That QR code isn't one of Foxhole's.");
+      if (!tv) throw new Error("That QR code isn't one of Mardas Cloak's.");
       const there = await askTv(tv);
       if (!there) throw new Error(`Can't reach the other device at ${tv.host}: is this ${this.#deviceKind()} on its Wi-Fi?`);
       if (there.pub !== tv.pub) throw new Error("That QR code is an old one: the other device shows a new one now.");
@@ -1149,7 +1178,7 @@ export class Controller extends EventEmitter {
     let account = null;
     const signIn = async () => {
       if (account) return account;
-      if (!id) throw new Error("Sign in to a Mozilla account on this device first: Foxhole sends the other one a sign-in of it.");
+      if (!id) throw new Error("Sign in to a Mozilla account on this device first: Mardas Cloak sends the other one a sign-in of it.");
       const auth = authFor(this.#accounts, id);
       if (typeof auth?.deviceSignIn !== "function") throw new Error("This account's sign-in came from another device: sign in to it here first, or send another account.");
       const a = this.#accounts;
@@ -1170,23 +1199,23 @@ export class Controller extends EventEmitter {
             bridge: {
               computer: "This computer has no bridge to send: set one up first (Settings → Bridge).",
               phone: "This phone has no bridge to send: set one up first (Settings → Bridge).",
-              tv: "This TV has no bridge to send. Make one on a computer (Foxhole there: Settings → Bridge), and send it from there.",
+              tv: "This TV has no bridge to send. Make one on a computer (Mardas Cloak there: Settings → Bridge), and send it from there.",
             },
             relay: {
               computer: "This computer has no VPN relay to send: set one up first (Settings → Relay).",
               phone: "This phone has no VPN relay to send: set one up first (Settings → Relay).",
-              tv: "This TV has no VPN relay to send. Make one on a computer (Foxhole there: Settings → Relay), and send it from there.",
+              tv: "This TV has no VPN relay to send. Make one on a computer (Mardas Cloak there: Settings → Relay), and send it from there.",
             },
             both: {
               computer: "This computer has no bridge or VPN relay to send: set them up first (Settings → Bridge, Settings → Relay).",
               phone: "This phone has no bridge or VPN relay to send: set them up first (Settings → Bridge, Settings → Relay).",
-              tv: "This TV has no bridge or VPN relay to send. Make them on a computer (Foxhole there: Settings → Bridge, Settings → Relay), and send them from there.",
+              tv: "This TV has no bridge or VPN relay to send. Make them on a computer (Mardas Cloak there: Settings → Bridge, Settings → Relay), and send them from there.",
             },
           };
           throw new Error(none[only ?? "both"][!this.#android ? "computer" : this.#android.tv ? "tv" : "phone"]);
         }
         // an older Foxhole there takes a relay alone
-        if (alone && !relay && !tv.ways) throw new Error(`Foxhole on ${tv.name} is older: it takes a VPN relay but not a bridge, and only a bridge is here. Update Foxhole there first.`);
+        if (alone && !relay && !tv.ways) throw new Error(`Mardas Cloak on ${tv.name} is older: it takes a VPN relay but not a bridge, and only a bridge is here. Update Mardas Cloak there first.`);
         const what = alone ? ways : { account: await signIn(), ...(withRelay && ways) };
         const took = await sendToTv(tv, { code }, what, from);
         if (what.account && !took.account) void destroyToken(what.account.refreshToken); // it came to wait for a bridge and relay alone meanwhile
@@ -1239,7 +1268,7 @@ export class Controller extends EventEmitter {
   async useAccount(id) {
     if (id === this.#accounts.current || !this.#ids().includes(id)) return;
     if (this.#busy) return this.#say("warn", "wait for it to connect (or disconnect), then switch");
-    if (this.#active !== RELAY_ROW) await this.disconnect(); // Relay uses no account: it goes on
+    if (this.#usesAccount()) await this.disconnect(); // Relay uses no account: it goes on
     this.#saveAccounts({ ...this.#accounts, current: id });
     this.#switchTo = id;
     void this.#resignIn(true);
@@ -1254,7 +1283,7 @@ export class Controller extends EventEmitter {
     if (!this.#ids().includes(id)) return;
     if (id === this.#accounts.current) {
       if (this.#busy) return this.#say("warn", "wait for it to connect (or disconnect), then sign out");
-      if (this.#active !== RELAY_ROW) await this.disconnect(); // Relay uses no account: it goes on
+      if (this.#usesAccount()) await this.disconnect(); // Relay uses no account: it goes on
       if (!this.#ids().includes(id)) return; // signed out of meanwhile
     }
     const own = this.#accounts.own.find((x) => x.uid === id);
@@ -1265,8 +1294,8 @@ export class Controller extends EventEmitter {
     if (id === FIREFOX) forgetToken(); // the token got from it
     this.#alert(
       own
-        ? `You're signed out of ${own.email || "your account"}, and Foxhole has forgotten it. You can sign in again any time.`
-        : "Foxhole doesn't use Firefox's sign-in anymore. Firefox itself stays signed in, and you can add it again any time.",
+        ? `You're signed out of ${own.email || "your account"}, and Mardas Cloak has forgotten it. You can sign in again any time.`
+        : "Mardas Cloak doesn't use Firefox's sign-in anymore. Firefox itself stays signed in, and you can add it again any time.",
       "Signed out",
       "signedOut",
     );
@@ -1277,7 +1306,7 @@ export class Controller extends EventEmitter {
     void this.#resignIn(open);
   }
 
-  /** The data left of the accounts not in use (the one in use's comes with its passes), and their pictures: when Settings opens. */
+  /** The data left of the accounts not in use (the one in use's comes with its passes), and their pictures when Account opens. */
   refreshAccounts() {
     this.#avatarInUse();
     for (const id of this.#ids()) {
@@ -1419,7 +1448,7 @@ export class Controller extends EventEmitter {
     try {
       this.#countries = order(await fetchServerList());
       // none picked yet (or one that's gone from the list): "Fastest here", which goes where it works
-      if (!this.#rows().some((c) => c.code === this.#selected)) this.#selected = this.#countries.length ? FASTEST_CODE : null;
+      if (!this.#configs?.find(this.#selected) && !this.#rows().some((c) => c.code === this.#selected)) this.#selected = this.#countries.length ? FASTEST_CODE : null;
       const at = this.#looked();
       if (at) void this.#servers.look(at); // which answer here, for the Locations to say (signed in: #signIn)
     } catch (err) {
@@ -1549,7 +1578,7 @@ export class Controller extends EventEmitter {
     const selected = this.#selected;
     const last = loadLastCountry();
     // the location picked, or, with Relay picked (its ways were tried already), the quickest here
-    const code = selected && selected !== RELAY_CODE ? selected : FASTEST_CODE;
+    const code = selected && selected !== RELAY_CODE && !selected.startsWith("cfg-") ? selected : FASTEST_CODE;
     log("update: Firefox VPN's off — on for the download, in proxy only");
     await this.connect(code);
     if (this.#active && this.#active !== RELAY_ROW) this.#forUpdate = { active: this.#active, selected, last };
@@ -1576,7 +1605,7 @@ export class Controller extends EventEmitter {
 
   /** Re-reads the data used, quietly: a failed check keeps what's shown. */
   #refreshUsage() {
-    if (this.#auth.stage !== "ready") return; // no account's to look at, or not yet
+    if (this.#auth.stage !== "ready" || this.#conn.server?.personal) return; // no account's to look at, or not yet
     if (this.#shutdown || this.#usageRequest?.account === this.#tokenSource) return;
     this.#usageRequest?.stop.abort();
     const request = this.#usageRequest = { account: this.#tokenSource, stop: new AbortController() };
@@ -1605,7 +1634,9 @@ export class Controller extends EventEmitter {
     // along: nothing to bring up
     const to = code ?? this.#selected;
     if (to === HUB_CODE && this.#guestHub() && hubNeeds()) return this.#hubNeeds();
-    if (to !== RELAY_CODE && !(to === HUB_CODE && this.#guestHub()) && this.#auth.stage !== "ready") return this.#android?.tv ? undefined : this.#askSignIn(code, how);
+    const config = this.#configs?.find(to);
+    if (typeof to === "string" && to.startsWith("cfg-") && (!config || this.#configs.available?.(config) === false)) return this.#say("error", "Config unavailable");
+    if (!config && to !== RELAY_CODE && !(to === HUB_CODE && this.#guestHub()) && this.#auth.stage !== "ready") return this.#android?.tv ? undefined : this.#askSignIn(code, how);
     const stop = new AbortController();
     const limit = setTimeout(() => stop.abort(timeUp()), this.#connectLimit);
     let over = () => {};
@@ -1615,7 +1646,14 @@ export class Controller extends EventEmitter {
     this.#connecting = code ?? this.#selected ?? null;
     let relay = null;
     try {
-      relay = await this.#connect(code, how, stop.signal);
+      if (config) await this.#connectPersonal(config, stop.signal);
+      else {
+        try {
+          relay = await this.#connect(code, how, stop.signal);
+        } finally {
+          if (this.#profiles?.releaseReplaced()) await this.#global?.quicPolicy(false);
+        }
+      }
     } finally {
       clearTimeout(limit);
       this.#busy = false;
@@ -1627,6 +1665,42 @@ export class Controller extends EventEmitter {
     }
     // Settings saved another relay, bridge or way while this ran (its fields save as they're typed): relay mode follows it now
     if (relay && JSON.stringify(this.#relayWay()) !== JSON.stringify(relay)) this.#followRelay();
+  }
+
+  async #connectPersonal(row, signal) {
+    // Overlap the loopback collision check with Xray's TLS test on Windows.
+    const probe = !this.#proxy && process.platform === "win32" ? { port: this.#port, busy: portBusy(this.#port) } : undefined;
+    let candidate;
+    this.#say("info", "Checking the config…");
+    try {
+      candidate = await this.#profiles.activate(row, this.#global, signal, async () => {
+        if (!this.#proxy) this.#proxy = await this.#startProxy(probe);
+      });
+    } catch (error) {
+      if (this.#proxy && !this.#active) {
+        await this.#proxy.close();
+        this.#proxy = null;
+      }
+      if (!this.#active) this.#selected = row.code;
+      if (signal.aborted && !signal.reason?.limit) this.#say("info", "cancelled");
+      else this.#say("error", error?.code === "EADDRINUSE" ? "Proxy port is already in use" : "Config failed. Check the link or try another server.");
+      return;
+    }
+    this.#proxy.reset();
+    this.#active = { code: row.code, name: row.alias || row.name, servers: [candidate], available: true };
+    this.#selected = row.code;
+    this.#viaFastest = false;
+    this.#offline = this.#again = this.#lost = null;
+    this.#hubKeep.reset();
+    this.#followNet();
+    this.#signInClosed = true;
+    saveLastCountry(row.code);
+    if (this.#global) {
+      this.#globalCountry = this.#active;
+      await this.#global.quicPolicy(true);
+    }
+    this.#say("ok", "connected", null, { statusOnly: true });
+    void refreshBlocker();
   }
 
   /** connect()'s steps, till `signal` stops them: the relay connected through, if it was one, else null. */
@@ -1667,7 +1741,7 @@ export class Controller extends EventEmitter {
       this.#say("info", relay ? "connecting through your relay…" : `connecting to ${label(country)}…`);
       log(`connect: ${relay ? "through your relay" : `to ${country.code}${fastest ? ", the quickest here" : ""}`}${this.#active ? ` (from ${this.#active.code})` : ""}…`);
       // between Firefox VPN and the relay: connections open now would go on the old way, so the proxy drops them
-      const wayNow = this.#conn.relayWorker ? "cloudflare" : this.#conn.relay ? "google" : "vpn";
+      const wayNow = this.#conn.server?.personal ? "personal" : this.#conn.relayWorker ? "cloudflare" : this.#conn.relay ? "google" : "vpn";
       const switching = !!this.#active && wayNow !== (relay ? "google" : "vpn");
       // Global on: the new server's IP is pinned first, or the proxy's dial to it would loop through the tunnel. Once
       // it's looked at, a stop meanwhile leaves the one in use as it was.
@@ -1806,7 +1880,7 @@ export class Controller extends EventEmitter {
           // Not for one of hub proxies alone (signed out: #guestHub), which none of Firefox VPN's stands in for: its own words
           const hubOnly = !!country?.servers?.length && country.servers.every((x) => x.hub);
           const here = err instanceof VpnCheckError && !err.answered && !hubOnly;
-          const on = this.#active && this.#active !== RELAY_ROW ? this.#active : null; // a server that answers here, in use
+          const on = this.#active && this.#active !== RELAY_ROW && !this.#conn.server?.personal ? this.#active : null; // a server that answers here, in use
           const works = here ? this.#servers.best(this.#countries, country, on) : null; // not the one it's on already
           const hint = !works && this.#rows().includes(RELAY_ROW) ? " · or pick Relay in Locations" : "";
           // short, so it's not cut off (the toast's two lines): why, in the log (checkVpn). Said blocked once another
@@ -1941,6 +2015,7 @@ export class Controller extends EventEmitter {
     await this.#proxy.close();
     this.#proxy = null;
     this.#proxyStale = false;
+    this.#profiles?.stop();
     this.#active = null;
     this.#lost = null;
     this.#hubKeep.reset();
@@ -2037,7 +2112,7 @@ export class Controller extends EventEmitter {
    */
   async #dnsBack() {
     if (this.#android || !(await strandedDns().catch(() => null))) return;
-    log("DNS: still pointing at Foxhole, from a whole-system session that didn't end");
+    log("DNS: still pointing at Mardas Cloak, from a whole-system session that didn't end");
     const quiet = await quietPriv().catch(() => null);
     if (quiet) return this.#putDnsBack(quiet);
     // a moment first: what may be putting it back already (Windows' restore task as someone signs in, the relay of a
@@ -2045,8 +2120,8 @@ export class Controller extends EventEmitter {
     await new Promise((r) => setTimeout(r, 3000));
     if (!(await strandedDns().catch(() => null))) return void this.#netWatch?.now();
     if (process.platform === "win32") {
-      this.#say("warn", "Your DNS still points at Foxhole from a whole-system session that didn't end, so nothing opens: allow Windows' prompt to put it back");
-      const priv = await adminPriv(true).catch((err) => (this.#say("error", `DNS not put back: ${err.message}. Foxhole asks again as it starts next`), null));
+      this.#say("warn", "Your DNS still points at Mardas Cloak from a whole-system session that didn't end, so nothing opens: allow Windows' prompt to put it back");
+      const priv = await adminPriv(true).catch((err) => (this.#say("error", `DNS not put back: ${err.message}. Mardas Cloak asks again as it starts next`), null));
       return priv && this.#putDnsBack(priv);
     }
     let note = null;
@@ -2064,8 +2139,8 @@ export class Controller extends EventEmitter {
   /** Puts the DNS back through `priv`; then what waits for the network looks again at once. */
   async #putDnsBack(priv) {
     const ok = await putDnsBack(priv).catch((err) => (log(`DNS: ${err.message}`), false));
-    if (ok) this.#say("ok", "Your DNS is back as it was: a whole-system session that didn't end had left it pointing at Foxhole");
-    else this.#say("error", "DNS not put back. Foxhole asks again as it starts next");
+    if (ok) this.#say("ok", "Your DNS is back as it was: a whole-system session that didn't end had left it pointing at Mardas Cloak");
+    else this.#say("error", "DNS not put back. Mardas Cloak asks again as it starts next");
     void this.#netWatch?.now();
   }
 
@@ -2103,18 +2178,18 @@ export class Controller extends EventEmitter {
     let drop = null;
     try {
       if (this.#android) {
-        this.#say("info", "going global… if Android asks, allow Foxhole's VPN");
+        this.#say("info", "going global… if Android asks, allow Mardas Cloak's VPN");
         session = this.#android.globalSession({ server, proxyHost: this.#host, proxyPort: this.#proxy.port });
       } else {
         this.#say("info", "preparing tun2socks…");
         const tun2socks = () => this.#tun2socks();
-        if (process.platform === "win32") this.#say("info", "going global… if Windows asks, allow PowerShell (Foxhole's network helper)");
+        if (process.platform === "win32") this.#say("info", "going global… if Windows asks, allow PowerShell (Mardas Cloak's network helper)");
         // a kill switch kept from before goes first where this one has none (through the relay): its rules would block it
         const ks = !!this.#settings.killSwitch && !this.#relayOn();
         if (this.#ksBlocking && !ks) await this.#ksLift();
         const helper = await helperFor(password, tun2socks);
         if (!helper) await tun2socks();
-        this.#say("info", process.platform === "win32" ? "going global… if Windows asks, allow PowerShell (Foxhole's network helper)" : "going global…");
+        this.#say("info", process.platform === "win32" ? "going global… if Windows asks, allow PowerShell (Mardas Cloak's network helper)" : "going global…");
         session = new GlobalSession({
           priv: helper?.priv ?? (password === null ? await adminPriv(true) : sudoPriv(password)),
           server,
@@ -2202,7 +2277,7 @@ export class Controller extends EventEmitter {
     this.#ksLeft(session);
     this.#smartDnsBack();
     const conn = this.#conn;
-    const check = !relay ? checkVpn(conn, conn.server)
+    const check = conn.server?.personal ? conn.server.personal.check() : !relay ? checkVpn(conn, conn.server)
       : conn.relayWorker ? askBridge(conn.relayWorker, 10_000).then((a) => { if (!a.ok) throw new Error(`your bridge's Worker: ${a.why}`); })
       : relayCheck({ relay: conn.relay, server: null });
     const why = await check.then(() => null, (err) => err);
@@ -2511,8 +2586,8 @@ export class Controller extends EventEmitter {
     const ok = await this.#changeSetting(bridgesPatch(got.map((g) => g.link)));
     if (ok !== true) return ok;
     const old = got.find((g) => this.#watch.need(g.link));
-    if (old) this.#note("settings", "ok", many ? `Kept. Line ${old.line}'s Worker is an older one: update it (Copy its code, below), and Mozilla's sign-in and Foxhole's updates go through it too.` : "The bridge answers, and is kept. Its Worker is an older one: update it, and Mozilla's sign-in and Foxhole's updates go through it too.");
-    else this.#note("settings", "ok", many ? "The bridges answer, and are kept: Foxhole shares the work between them." : "The bridge answers, and is kept: the locations this network blocks are tried through it.");
+    if (old) this.#note("settings", "ok", many ? `Kept. Line ${old.line}'s Worker is an older one: update it (Copy its code, below), and Mozilla's sign-in and Mardas Cloak's updates go through it too.` : "The bridge answers, and is kept. Its Worker is an older one: update it, and Mozilla's sign-in and Mardas Cloak's updates go through it too.");
+    else this.#note("settings", "ok", many ? "The bridges answer, and are kept: Mardas Cloak shares the work between them." : "The bridge answers, and is kept: the locations this network blocks are tried through it.");
     return ok;
   }
   /** The bridges kept asked how they are (bridgewatch.ts), quietly: those not known to work, or all of them (`again`). */
@@ -2550,8 +2625,8 @@ export class Controller extends EventEmitter {
           ? t`In Settings → Bridge → Manage, copy each one's code, and paste it over the old one at Cloudflare. Their links stay the same. If someone else made them for you, ask them to.`
           : t`In Settings → Bridge → Manage, copy its code, and paste it over the old one at Cloudflare. Its link stays the same. If someone else made it for you, ask them to.`
         : many
-        ? t`Update each on the computer it was made on: in Foxhole there, Settings → Bridge → Manage. Their links stay the same. If someone else made them for you, ask them to.`
-        : t`Update it on the computer it was made on: in Foxhole there, Settings → Bridge → Manage. Its link stays the same. If someone else made it for you, ask them to.`;
+        ? t`Update each on the computer it was made on: in Mardas Cloak there, Settings → Bridge → Manage. Their links stay the same. If someone else made them for you, ask them to.`
+        : t`Update it on the computer it was made on: in Mardas Cloak there, Settings → Bridge → Manage. Its link stays the same. If someone else made it for you, ask them to.`;
       this.#alert(`${body} ${how}`, many ? "Update your bridges" : "Update your bridge", "bridge");
     }
     this.#changed();
@@ -2668,15 +2743,20 @@ export class Controller extends EventEmitter {
     return (await this.setBridge((list.includes(link) ? list : [...list, link]).join("\n"))) === true || { why: this.#settingsNote?.text ?? "Couldn't keep the bridge." };
   }
 
-  /** Saves a change and applies it: a new address or port restarts a running proxy. */
-  async #changeSetting(patch) {
-    const next = { ...this.#settings, ...patch };
-    try {
-      saveSettings(next);
-    } catch (err) {
-      return void this.#note("settings", "error", `Couldn't save: ${err.message}`);
+  #commit(patch, panel) {
+    const result = commitSettings(this.#settings, patch, next => { this.#settings = next; }, this.#global);
+    if (!result.ok) {
+      this.#note(panel, "error", "Couldn't save: " + result.message);
+      return false;
     }
-    this.#settings = next;
+    if ("split" in patch) this.#splitNote = null;
+    if ("blocker" in patch) this.#shieldNote = null;
+    return true;
+  }
+
+  async #changeSetting(patch) {
+    if (!this.#commit(patch, "settings")) return;
+    const next = this.#settings;
     this.#settingsNote = null;
     if ("relay" in patch || "moreRelays" in patch || "relayOn" in patch) {
       if ("relay" in patch && !next.relay) (this.#relayTests++, (this.#relayTest = null));
@@ -2715,7 +2795,6 @@ export class Controller extends EventEmitter {
   /** The Settings panel opened: an old note goes, and the firewall is looked at again. */
   openSettings() {
     this.#settingsNote = null;
-    this.refreshAccounts();
     this.#checkFirewall();
     void this.#caTrusted().then((ok) => ((this.#caOk = ok), this.#changed()));
     this.#changed();
@@ -2779,10 +2858,10 @@ export class Controller extends EventEmitter {
   }
 
   /** Starts the proxy on the current address, and remembers which that is. */
-  #startProxy() {
+  #startProxy(probe) {
     this.#proxyAt = `${this.#host}:${this.#port}`;
     // live: a change applies to the next client. A computer's window gets a port of its own (frameVia)
-    return startProxy(this.#conn, this.#host, this.#port, (address) => loginFor(this.#settings, address), !this.#android);
+    return startProxy(this.#conn, this.#host, this.#port, (address) => loginFor(this.#settings, address), !this.#android, probe);
   }
 
   /** Moves a running proxy to the current address and port. Not in global mode: tun2socks is tied to the old one. */
@@ -2805,6 +2884,7 @@ export class Controller extends EventEmitter {
       this.#say("ok", `proxy now on ${this.#proxyAddr()}`);
     } catch (err) {
       // e.g. the port is taken: nothing listens now, so say disconnected
+      this.#profiles?.stop();
       this.#active = null;
       this.#say("error", `proxy couldn't start on ${this.#host}:${this.#port}: ${err.message} — disconnected`);
     } finally {
@@ -2848,7 +2928,7 @@ export class Controller extends EventEmitter {
     this.#countPaused = how === "paused";
     setCounting(how === "on");
     if (how === "off") forgetTraffic();
-    log(how === "on" ? "usage monitor on" : how === "paused" ? "usage monitor off till Foxhole restarts" : "usage monitor off; this month's list forgotten");
+    log(how === "on" ? "usage monitor on" : how === "paused" ? "usage monitor off till Mardas Cloak restarts" : "usage monitor off; this month's list forgotten");
     return true;
   }
 
@@ -3061,17 +3141,7 @@ export class Controller extends EventEmitter {
 
   /** Saves Shield's settings: the proxy and DNS read them live, macOS's DNS relay is told, and a list turned on is got. */
   #saveShield(blocker) {
-    const next = { ...this.#settings, blocker };
-    try {
-      saveSettings(next);
-    } catch (err) {
-      this.#note("shield", "error", `Couldn't save: ${err.message}`);
-      return false;
-    }
-    this.#settings = next;
-    this.#shieldNote = null;
-    this.#global?.blockerChanged?.();
-    void refreshBlocker();
+    if (!this.#commit({ blocker }, "shield")) return false;
     this.#changed();
     return true;
   }
@@ -3094,16 +3164,7 @@ export class Controller extends EventEmitter {
 
   /** Saves the rules: the proxy reads them live, so the next connection follows them. */
   #saveSplit(split) {
-    const next = { ...this.#settings, split };
-    try {
-      saveSettings(next);
-    } catch (err) {
-      this.#note("split", "error", `Couldn't save: ${err.message}`);
-      return false;
-    }
-    this.#settings = next;
-    this.#global?.splitChanged();
-    this.#splitNote = null;
+    if (!this.#commit({ split }, "split")) return false;
     this.#changed();
     return true;
   }
@@ -3284,12 +3345,16 @@ export class Controller extends EventEmitter {
   /** Quitting: puts global mode's routes and DNS back, then closes the proxy. */
   shutdown() {
     // Mark shutdown before any in-flight callbacks can schedule more work.
-    return this.#shutdown ??= Promise.resolve().then(() => this.#stop());
+    return this.#shutdown ??= Promise.resolve().then(() => this.#stop()).finally(() => {
+      // Keep the live policy installed until every client has been closed.
+      for (const unsubscribe of this.#subscriptions.splice(0)) unsubscribe();
+      this.#profiles?.stop();
+      this.#configs?.close?.();
+    });
   }
 
   async #stop() {
     this.ending();
-    this.#offLog?.();
     for (const timer of this.#periodic) clearInterval(timer);
     this.#periodic.clear();
     clearTimeout(this.#usageTimer);
@@ -3452,7 +3517,7 @@ export class Controller extends EventEmitter {
     if (this.#hubKeep.trouble()) return;
     const country = this.#active;
     const server = this.#conn?.server;
-    if (!country || country === RELAY_ROW || !server || this.#busy || this.#lost || this.#troubleRun) return;
+    if (!country || country === RELAY_ROW || !server || server.personal || this.#busy || this.#lost || this.#troubleRun) return;
     this.#troubleRun = this.#servers.trouble(this.#looked() ?? [country], country, server);
     let found;
     try {
@@ -3497,7 +3562,7 @@ export class Controller extends EventEmitter {
     },
     lost: () => {
       this.#reports.trouble("server_blocked");
-      this.#say("error", "Fox Knocks Hub lost its connection: Foxhole keeps looking for a proxy that works", this.#message?.act); // what the connect that failed offered
+      this.#say("error", "Fox Knocks Hub lost its connection: Mardas Cloak keeps looking for a proxy that works", this.#message?.act); // what the connect that failed offered
       this.#tellHub("lost");
     },
     back: () => {
@@ -3520,7 +3585,7 @@ export class Controller extends EventEmitter {
   }
 
   #changed() {
-    this.#reports?.follow(!!this.#active, !!this.#active && !this.#relayOn()); // (none yet while it's being made)
+    this.#reports?.follow(!!this.#active && !this.#conn.server?.personal, !!this.#active && !this.#relayOn() && !this.#conn.server?.personal); // (none yet while it's being made)
     this.emit("change");
   }
 
@@ -3554,9 +3619,9 @@ export class Controller extends EventEmitter {
       this.#say(
         "warn",
         bridge
-          ? more ? `Your bridge ${short} has carried ${n} of its Cloudflare account's 100,000 requests today, from this device. Once they're spent, Foxhole goes on with your next bridge.`
+          ? more ? `Your bridge ${short} has carried ${n} of its Cloudflare account's 100,000 requests today, from this device. Once they're spent, Mardas Cloak goes on with your next bridge.`
             : `Your bridge ${short} has carried ${n} of its Cloudflare account's 100,000 requests today, from this device. Add another, on another Cloudflare account, in Settings → Bridge.`
-          : more ? `Your relay ${short} has made ${n} of its Google account's 20,000 fetches today, from this device. Once they're used up, Foxhole goes on with your next relay.`
+          : more ? `Your relay ${short} has made ${n} of its Google account's 20,000 fetches today, from this device. Once they're used up, Mardas Cloak goes on with your next relay.`
             : `Your relay ${short} has made ${n} of its Google account's 20,000 fetches today, from this device. Add another, on another Google account, in Settings → Relay.`,
       );
       return;
@@ -3567,7 +3632,7 @@ export class Controller extends EventEmitter {
     log(`${bridge ? "bridge" : "relay"}: ${name}'s day is spent${left ? `: on through ${left}` : ", and no other is left"}`);
     if (bridge) {
       const said = (t) =>
-        left ? t`Your bridge ${short} has spent its 100,000 requests for today: Foxhole goes on through ${nextShort}.`
+        left ? t`Your bridge ${short} has spent its 100,000 requests for today: Mardas Cloak goes on through ${nextShort}.`
           : mine.length > 1 ? t`Your bridges have spent their requests for today: they work again after midnight UTC (03:30 in Tehran).`
           : t`Your bridge ${short} has spent its 100,000 requests for today: it works again after midnight UTC (03:30 in Tehran).`;
       this.#say(left ? "warn" : "error", said(plain));
@@ -3578,13 +3643,15 @@ export class Controller extends EventEmitter {
     }
     this.#say(
       left ? "warn" : "error",
-      left ? `Your relay ${short} has used up its Google quota for today: Foxhole goes on through ${nextShort}.`
+      left ? `Your relay ${short} has used up its Google quota for today: Mardas Cloak goes on through ${nextShort}.`
         : mine.length > 1 ? "Your relays have used up their Google quota for today: each comes back within 24 hours." : `Your relay ${short} has used up its Google quota for today: it comes back within 24 hours.`,
     );
   }
 
   /** Handshake timing for the server in use, as measured by the existing location checks. */
   activeLatency() {
+    if (this.#conn.server?.personal)
+      return this.#active && !this.#lost && this.#conn.server.personal.alive() ? this.#configs?.latency(this.#active.code) ?? null : null;
     const server = this.#conn.server;
     return this.#active && !this.#lost && server ? this.#servers.latency(server) ?? null : null;
   }
@@ -3592,11 +3659,12 @@ export class Controller extends EventEmitter {
   /** Everything the window shows. */
   state() {
     const guest = this.#guest();
-    const u = guest ? null : this.#conn.usage; // an account that can't be signed in with now: its data isn't known
+    const u = guest || this.#conn.server?.personal ? null : this.#conn.usage; // an account that can't be signed in with now: its data isn't known
     const sp = this.#settings.split;
     const listed = new Set(sp.rules.map((r) => r.match));
     const gc = this.#globalCountry;
     return {
+      contractVersion: CONTRACT_VERSION,
       version: VERSION,
       news: newNotice(), // the hot config's notice, till the window has shown it (newsShown)
       // Foxhole's news (news.ts NewsState): how many posts there are and how many not shown here yet, and the one to
@@ -3611,6 +3679,10 @@ export class Controller extends EventEmitter {
       update: this.#updates?.state() ?? null,
       platform: process.platform,
       auth: this.#auth,
+      canConnect: this.#selected?.startsWith("cfg-")
+        ? this.#configs?.canConnect?.(this.#selected) ?? !!this.#configs?.find(this.#selected)
+        : this.#auth.stage === "ready" ||
+        (this.#selected === RELAY_CODE && !!this.#relayWay()),
       email: guest ? this.#currentEmail() : this.#email, // signed out: the account to sign in with again, if there's one
       // the sign-in screen's up (not when it's done, nor closed: hideSignIn); `signInAsked` counts the connects that
       // brought it up (main.js brings the window up for each)
@@ -3624,6 +3696,8 @@ export class Controller extends EventEmitter {
 
       listError: this.#listError,
       listBlocked: !!this.#listBlocked, // ...Mozilla's server for it blocked here: the Locations offer a bridge
+      configs: this.#configs?.view(),
+      configStopped: this.#profiles?.stopped ?? false,
       selected: this.#selected,
       active: this.#active?.code ?? null,
       global: this.#global || this.#leavingGlobal ? (gc?.code ?? null) : null,
@@ -3637,15 +3711,15 @@ export class Controller extends EventEmitter {
       accounts: this.#accountList(),
       avatars: [...this.#avatars.values()].filter(Boolean).length, // more pictures: the window asks for them (avatars)
       firefoxEmail: this.#firefoxEmail,
-      low: this.#low(),
+      low: this.#conn.server?.personal ? null : this.#low(),
       notice: this.#notice,
-      entitled: this.#entitled,
+      entitled: this.#configs?.find(this.#active?.code ?? this.#selected) ? null : this.#entitled,
       unentitledAsk: this.#unentitledAsk,
       switched: this.#switched,
       tv: !!this.#android?.tv,
       tvWait: this.#tvView(),
       share: this.#shareView(),
-      phoneApp: !!this.#phoneApk, // "Foxhole on your phone": a computer's
+      phoneApp: !!this.#phoneApk, // "Mardas Cloak on your phone": a computer's
       phone: this.#phoneApk ? this.#phoneView() : null,
       net: this.#net ?? null,
       netChecking: this.#net === undefined,

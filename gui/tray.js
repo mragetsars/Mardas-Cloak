@@ -1,5 +1,6 @@
 // The tray icon (in the menu bar, on macOS): the state at a glance, and the main actions without the window.
 import { Tray, Menu, nativeImage, nativeTheme, systemPreferences } from "electron";
+import { connectionIcon, dotColors } from "./connection-icon.js";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -14,7 +15,7 @@ const HUB = "HUB"; // "Fox Knocks Hub" (serverlist.ts HUB_CODE): no country of i
 /** A country as the menu names it, in the menu's language: its flag is the item's picture (flagIcon). "Fastest here", as a place. */
 const named = (s, code) =>
   code === FASTEST ? foxholeWords(s.settings?.lang)`the quickest location here`
-  : foxholeCountry(s.settings?.lang, code) || (s.countries.find((c) => c.code === code)?.name ?? code);
+  : s.configs?.rows.find(r => r.code === code)?.name || foxholeCountry(s.settings?.lang, code) || (s.countries.find((c) => c.code === code)?.name ?? code);
 
 /** A country's name in a language, for one Foxhole has no name of its own for (where "Fox Knocks Hub" came out): ICU's, else none. */
 function regionName(lang, code) {
@@ -73,25 +74,27 @@ export function trayView(s, act) {
   const waitingFor = (code) => (code ? t`Waiting for the internet · ${named(s, code)}` : t`Waiting for the internet`);
   const status = s.restoring
     ? t`Restoring networking…`
-    : s.busy
+    : s.busy || s.connecting
       ? s.connecting ? t`Connecting to ${named(s, s.connecting)}…` : t`Working…`
+      : s.killSwitch?.blocking ? t`Internet blocked`
+      : s.configStopped ? t`Not connected`
       : s.offline
         ? waitingFor(s.offline.code)
         : s.lost
           ? waitingFor(s.global ?? s.active)
           : s.globalOn
             ? t`Whole system · ${withExit(s, t, s.global, true)}`
+            : s.active && s.wantGlobal ? `${t`Proxy only`} · ${withExit(s, t, s.active, true)}`
             : s.active ? t`Connected · ${withExit(s, t, s.active, true)}` : t`Not connected`;
   // signed out (s.guest): Relay goes, and a connect to Firefox VPN brings the window's sign-in up
   const ready = (s.auth.stage === "ready" || !!s.guest) && !s.busy && !s.restoring;
   const here = s.active ?? s.offline?.code ?? s.selected; // where Connect goes, and the location ticked
   const ticked = s.selected === FASTEST ? FASTEST : here; // connected through "Fastest here": it, not its pick
   return {
-    // relay mode: a purple dot where Firefox VPN's is mint or pink (on macOS, monochrome: "Relay" beside it)
-    icon: s.globalOn ? (s.relayOn ? "relayGlobal" : "global") : s.active ? (s.relayOn ? "relay" : "on") : "off",
+    icon: connectionIcon(s),
     title: s.busy ? "…" : s.relayOn ? t`Relay` : s.active && !flagFile(s.active) ? flag(s.active) : "", // a flag with a picture goes into the icon (macOS)
     flag: !s.busy && flagFile(s.active) ? s.active : null,
-    tooltip: `Foxhole · ${status}`,
+    tooltip: `Mardas Cloak · ${status}`,
     menu: [
       { label: status, enabled: false, ...flagIcon(!s.restoring && (s.connecting ?? (s.globalOn ? s.global : s.active))) },
       ...(s.active && s.ip ? [{ label: `IP ${s.ip}`, enabled: false }] : []),
@@ -133,13 +136,13 @@ export function trayView(s, act) {
         ? [{ label: s.update.kind === "win" ? t`Install Update (${s.update.version})` : t`Restart to Update (${s.update.version})`, click: () => act.update() }]
         : s.update
           ? [s.update.auto
-            ? { label: s.update.phase ? t`Updating to ${s.update.version}…` : t`Update to Foxhole ${s.update.version}`, enabled: !s.update.phase, click: () => act.getUpdate() }
-            : { label: t`Get Foxhole ${s.update.version}…`, click: () => act.releases() }]
+            ? { label: s.update.phase ? t`Updating to ${s.update.version}…` : t`Update to Mardas Cloak ${s.update.version}`, enabled: !s.update.phase, click: () => act.getUpdate() }
+            : { label: t`Get Mardas Cloak ${s.update.version}…`, click: () => act.releases() }]
           : []),
       // the Android app from here, over the Wi-Fi (the window's dialog: over the sign-in screens it couldn't be seen)
-      ...(s.phoneApp ? [{ label: t`Foxhole on your phone…`, enabled: s.auth.stage === "ready", click: () => act.phone() }] : []),
-      { label: t`Show Foxhole`, click: () => act.show() },
-      { label: t`Quit Foxhole`, click: () => act.quit() },
+      ...(s.phoneApp ? [{ label: t`Mardas Cloak on your phone…`, enabled: s.auth.stage === "ready", click: () => act.phone() }] : []),
+      { label: t`Show Mardas Cloak`, click: () => act.show() },
+      { label: t`Quit Mardas Cloak`, click: () => act.quit() },
     ],
   };
 }
@@ -174,7 +177,7 @@ export function createTray(controller, act, icon) {
     return process.platform === "win32" ? nativeTheme.shouldUseDarkColorsForSystemIntegratedUI : nativeTheme.shouldUseDarkColors;
   }
   let dark = darkBar();
-  const loadImages = () => Object.fromEntries(["off", "on", "global", "relay", "relayGlobal"].map((name) =>
+  const loadImages = () => Object.fromEntries(Object.keys(dotColors).map((name) =>
     [name, nativeImage.createFromPath(icon(name + (!mac && dark ? "White" : "")))]));
   let images = loadImages();
   const drawn = new Map(); // icon + flag pictures made so far

@@ -66,7 +66,7 @@ object Floating {
   fun enter(a: Activity, d: SetupDraft, w: Words): Boolean = try {
     can(a) && a.enterPictureInPictureMode(params(a, d, w))
   } catch (e: IllegalStateException) {
-    false // turned off for Foxhole in Android's settings
+    false // turned off for Mardas Cloak in Android's settings
   } catch (e: IllegalArgumentException) {
     false
   }

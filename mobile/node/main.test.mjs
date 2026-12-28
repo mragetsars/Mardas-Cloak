@@ -1,6 +1,8 @@
 // node mobile/node/main.test.mjs (after `npm run build` at the top): the notification's Pause and Resume in main.mjs, run
 // as the app runs it (a socket on fd 3), the app's side played here, the Controller a stand-in (no account needed).
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,11 +12,44 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "foxhole-core-"));
 copyFileSync(join(here, "main.mjs"), join(dir, "main.mjs")); // a copy: its imports resolve beside it
+copyFileSync(join(here, "profiles.mjs"), join(dir,"profiles.mjs"));
+copyFileSync(join(here, "../standin/assets/nodejs-project/runtime.mjs"), join(dir, "runtime.mjs"));
 for (const f of ["fa.js", "ru.js"]) copyFileSync(join(here, "../../gui/renderer", f), join(dir, f)); // as prepare.mjs has them
 symlinkSync(join(here, "../../dist"), join(dir, "dist"));
 writeFileSync(join(dir, "package.json"), '{ "type": "module" }');
+const { vault, profileUsage } = await import(pathToFileURL(join(dir,"profiles.mjs")).href);
+const storage = vault(randomBytes(32).toString("base64"));
+const raw = "test subscription URL";
+const bytes = storage.encryptString(raw);
+assert.equal(storage.decryptString(bytes), raw);
+assert(!bytes.includes(raw));
+bytes[14] ^= 1;
+assert.throws(() => storage.decryptString(bytes));
+assert(!vault(null).isEncryptionAvailable());
+const allowance = {total:2e9, remaining:1e9, estimated:true};
+const stateWithFeed = { active:"cfg-a", configs:{rows:[{code:"cfg-a",source:"group"}], feeds:[{id:"group",quota:allowance}]} };
+assert.equal(profileUsage(stateWithFeed).fraction,0.5);
+assert.equal(profileUsage(stateWithFeed).left,"≈ 1 GB");
+assert.equal(profileUsage({ ...stateWithFeed,active:null,selected:"cfg-a" }).left,"≈ 1 GB");
+// Check the real debug substitution before installing the socket test double.
+// Inspect its prototype without starting the emulator's control server.
+for (const file of ["controller.js", "updater.js"])
+  copyFileSync(join(here, "../standin/assets/nodejs-project", file), join(dir, file));
+const { actionsFor } = await import("../../dist/commands.js");
+const { Controller: StandIn } = await import(pathToFileURL(join(dir, "runtime.mjs")).href);
+for (const op of [...actionsFor("android"), "useConfigs", "activeLatency", "toggleGlobal", "cancelConnect", "downloadWays", "updateWays", "start", "backInView", "signedIn", "did"]) {
+  if (!["update", "restartToUpdate", "disguise"].includes(op))
+    assert.equal(typeof StandIn.prototype[op], "function", "missing stand-in action: " + op);
+}
+const demo = new StandIn({ listen: false });
+assert.match(demo.switchState("off"), /^now:/);
+const pendingRelay = demo.connectRelay();
+demo.cancelConnect();
+assert.equal(await pendingRelay, false);
+assert.equal(demo.state().active, null);
+assert.equal(demo.state().globalOn, false);
 writeFileSync(join(dir, "updater.js"), "export class Updater { start() {} state() { return null; } }");
-// gui/controller.js as main.mjs uses it: each step takes a moment, whole-system mode through main.mjs's globalSession
+// src/application/controller.js as main.mjs uses it: each step takes a moment, whole-system mode through main.mjs's globalSession
 writeFileSync(join(dir, "controller.js"), `
 import { EventEmitter } from "node:events";
 import { useDirect } from "./dist/guardian.js";
@@ -51,6 +86,8 @@ export class Controller extends EventEmitter {
   // "blocked:US": the location in use got blocked here, the US works (controller.js #serverTrouble's message and its button)
   checkSite(what) {
     const [hook, arg] = what.split(":");
+    if (hook === "profile") { this.canConnect = arg === "yes"; return this.#changed(); }
+    if (hook === "stopped") { this.stopped = arg === "yes"; return this.#changed(); }
     if (hook === "mozilla") return void (mozilla = arg);
     if (hook === "signIn") return void (this.#signIn = arg);
     if (hook === "bridgeOut") return void this.emit("bridgeOut", { title: "Cloudflare bridge ran out", body: arg, until: 5 });
@@ -98,7 +135,7 @@ export class Controller extends EventEmitter {
   }
   activeLatency() { return this.#active ? 64 : null; }
   state() {
-    return { globalError: this.#globalError, auth: this.#auth, signed: this.#signed, active: this.#active, global: this.#global ? this.#active : null, globalOn: !!this.#global, busy: this.#busy, connecting: this.#connecting,
+    return { canConnect: this.canConnect, configStopped: this.stopped, globalError: this.#globalError, auth: this.#auth, signed: this.#signed, active: this.#active, global: this.#global ? this.#active : null, globalOn: !!this.#global, busy: this.#busy, connecting: this.#connecting,
       relayOn: false, proxy: this.#active ? { addr: "127.0.0.1:1080" } : null, countries: [{ code: "DE", name: "Germany" }, { code: "US", name: "United States" },
         // Fox Knocks Hub, where it came out (controller.js #hubExitView): this time, while it's connected
         { code: "HUB", name: "Fox Knocks Hub", exit: this.#active === "HUB" ? { code: "NL", name: "Netherlands", now: true } : null }], message: this.#message };
@@ -108,6 +145,7 @@ export class Controller extends EventEmitter {
 const core = spawn(process.execPath, ["main.mjs", "3"], { cwd: dir, env: { ...process.env, HOME: dir, FOXHOLE_VPN_MS: "1500" }, stdio: ["ignore", "inherit", "inherit", "pipe"] });
 const app = core.stdio[3];
 const out = (m) => app.write(`${JSON.stringify(m)}\n`);
+const idle = [];
 const notes = []; // what the notification said, in order: its title (" [Resume]" when paused), or "off"
 const texts = []; // and its text
 const telemetry = []; // connected-only latency and tunnel speed visibility
@@ -132,6 +170,7 @@ app.on("data", (chunk) => {
     if (m.t === "signInPage") covers.push(m.state === "none" ? `none ${m.n}` : m.state);
     if (m.t !== "ask") continue;
     if (m.cmd === "keepAlive") {
+      if (m.args.off) idle.push(m.args.canConnect);
       notes.push(m.args.off ? "off" : `${m.args.title}${m.args.paused ? " [Resume]" : ""}`);
       texts.push(m.args.text ?? "");
       switches.push(m.args.switchTo ? `${m.args.switchTo}: ${m.args.switchLabel}` : null);
@@ -152,6 +191,12 @@ const settle = () => new Promise((r) => setTimeout(r, 500)); // the notification
 
 try {
   out({ t: "ui", on: true }); // a visible Activity reports its first resume
+  // A signed-out profile selection changes the idle notification action without a sign-in event.
+  await act("checkSite", "profile:yes");
+  await settle();
+  await act("checkSite", "profile:no");
+  await settle();
+  assert.deepEqual(idle.slice(-2), [true, false]);
   // connecting, the power button is its Cancel (controller.js cancelConnect): it stops, and nothing's connected
   const hanging = act("connect", "JP");
   await settle();
@@ -167,6 +212,14 @@ try {
   assert.deepEqual(vpn, ["vpnStart"]);
   assert.equal((await act("state")).globalOn, true);
   assert.equal(notes.at(-1), "Whole system · Germany");
+  assert.deepEqual(telemetry.at(-1), [true, 64]);
+  await act("checkSite", "stopped:yes");
+  await settle();
+  assert.equal(notes.at(-1), "Config stopped");
+  assert.deepEqual(telemetry.at(-1), [false, null]);
+  assert.equal((await act("state")).globalOn, true, "tunnel retained while the engine is stopped");
+  await act("checkSite", "stopped:no");
+  await settle();
   assert.deepEqual(telemetry.at(-1), [true, 64]);
   // and there's no mode to pick (the screens have no switch)
   assert.deepEqual(await act("toggleGlobal"), { error: "no such action: toggleGlobal" });

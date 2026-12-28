@@ -3,11 +3,12 @@
 // from mirrors on three CDNs, through the VPN when connected, else directly, else through the user's relay, and keeps
 // the newest that verifies in ~/.config/foxhole-vpn/hot.json. One older than that is refused, so a censor replaying an
 // old file can't undo a fix. Without one (or after its "expires") the built-in values hold.
+import { subscribe } from "./subscriptions.js";
 import { createPublicKey, verify } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { log } from "./log.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import { MISSING, fetchAnswer } from "./smart.js";
 
 /** What hot.json's "data" sets. */
@@ -117,7 +118,7 @@ export function newestHot(texts: (string | null)[], key = KEY): { text: string; 
 export function signedFile<T extends { issued: string }>({ name, urls, parse, what, max, optional = false }: { name: string; urls: string[]; parse: (text: string | null) => T | null; what: string; max: number; optional?: boolean }): {
   kept: () => T | null;
   refresh: () => Promise<void>;
-  on: (cb: () => void) => void;
+  on: (cb: () => void) => () => void;
 } {
   const file = () => join(userHome(), ".config", "foxhole-vpn", name);
   let kept: T | null | undefined; // the one kept here, expired or not (an older one is still refused); undefined till read
@@ -154,7 +155,7 @@ export function signedFile<T extends { issued: string }>({ name, urls, parse, wh
     const relay = relayInUse();
     return relay && newest(await Promise.all(urls.map((url) => relayRequest(relay, { method: "GET", url }).then((r) => (r.ok ? r.text() : null)).catch(() => null))));
   };
-  const listeners: (() => void)[] = [];
+  const listeners = new Set<() => void>();
   let gotAt = -Infinity; // by the run's own clock (performance.now): the computer's, set back, would end the looks
   let again: NodeJS.Timeout | undefined;
   const refresh = async (): Promise<void> => {
@@ -182,7 +183,7 @@ export function signedFile<T extends { issued: string }>({ name, urls, parse, wh
   const refreshed = (): Promise<void> => (inFlight ??= refresh()
     .catch((e) => log(`${what}: ${(e as Error).message}`))
     .finally(() => { inFlight = null; }));
-  return { kept: read, refresh: refreshed, on: (cb) => void listeners.push(cb) };
+  return { kept: read, refresh: refreshed, on: (cb) => subscribe(listeners, cb) };
 }
 
 const hotFile = signedFile<Hot>({ name: "hot.json", urls: MIRRORS, parse: (text) => parseHot(text), what: "hot config", max: 262_144 });

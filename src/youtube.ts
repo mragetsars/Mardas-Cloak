@@ -8,6 +8,7 @@
 // untouched. Relay mode through Google's script, which opens YouTube anyway, makes the same edits (relaymode.ts); through
 // Cloudflare, whose Worker carries connections as they are, YouTube's are taken over here as well, each of their own
 // connections through the Worker (proxy.ts relayOpen, relaymode.ts workerOpen).
+import { subscribe } from "./subscriptions.js";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -20,7 +21,7 @@ import { dirname, join } from "node:path";
 import { siteContext } from "./mitm.js";
 import { hot, type Hot } from "./hot.js";
 import { log } from "./log.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 /** YouTube's pages, whose answers are edited. Its videos (googlevideo.com), pictures (ytimg.com) and apps' API (youtubei.googleapis.com) aren't. */
 export const YOUTUBE = new Set(["www.youtube.com", "youtube.com", "m.youtube.com", "music.youtube.com", "www.youtube-nocookie.com"]);
@@ -34,9 +35,12 @@ export const TAKEN_OVER = process.platform === "android" ? new Set(["m.youtube.c
 let wanted = (): boolean => false;
 let trusted = (): boolean => false;
 /** `on`: the switch (the controller's; never on a TV); `ok`: this device trusts Foxhole's certificate (its last check, not one per connection). */
-export function useYoutube(on: () => boolean, ok: () => boolean): void {
+export function useYoutube(on: () => boolean, ok: () => boolean): () => void {
   wanted = on;
   trusted = ok;
+  return () => {
+    if (wanted === on && trusted === ok) wanted = trusted = () => false;
+  };
 }
 /** YouTube's edits are wanted: relay mode makes them its own way. */
 export const youtubeWanted = (): boolean => wanted();
@@ -83,9 +87,9 @@ export function forgetRefusers(): void {
   if (l.refuse.size) l.refuse.clear(), save();
 }
 
-const notices: ((msg: string) => void)[] = [];
+const notices = new Set<(msg: string) => void>();
 /** Calls `cb` with what to tell the user: an app was found refusing the certificate. */
-export const onYoutubeNotice = (cb: (msg: string) => void): void => void notices.push(cb);
+export const onYoutubeNotice = (cb: (msg: string) => void) => subscribe(notices, cb);
 
 /** A ClientHello's cipher suites, GREASE left out, as a short hash: its app's TLS library, the same on each connection. Pure. */
 export function fingerprint(hello: Buffer): string {
@@ -354,7 +358,7 @@ server.on("clientError", (err: Error, sock: net.Socket) => {
       l.refuse.add(c.fp);
       save();
       log(`youtube: an app refused Foxhole's certificate for ${c.host} (${c.fp}): it gets YouTube as it is from now on`);
-      for (const cb of notices) cb("An app that doesn't trust Foxhole's certificate (as YouTube's own app) gets YouTube as it is, ads and all.");
+      for (const cb of notices) cb("An app that doesn't trust Mardas Cloak's certificate (as YouTube's own app) gets YouTube as it is, ads and all.");
     }
   }
   sock.destroy();

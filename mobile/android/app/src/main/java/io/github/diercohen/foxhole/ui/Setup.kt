@@ -295,7 +295,7 @@ class SetupDraft {
   /** The code, its key in it, to the clipboard. */
   fun copy(ctx: Context) {
     val code = guide?.code(key) ?: return
-    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Foxhole", code))
+    ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Mardas Cloak", code))
     copied = true
     copies++
     save()
@@ -500,7 +500,7 @@ private fun ColumnScope.Step(g: SetupGuide, s: State, nav: Nav, look: SetupLook)
         again()
       }
     }
-    if (d.step == 0 && Floating.can(ctx)) Hint(w.t("While you're in the browser, a small Foxhole window over it shows you each step. Tap it to come back here."), size = 12f)
+    if (d.step == 0 && Floating.can(ctx)) Hint(w.t("While you're in the browser, a small Mardas Cloak window over it shows you each step. Tap it to come back here."), size = 12f)
   }
   val picture: @Composable (Modifier) -> Unit = { m ->
     val shot = st.shots.getOrNull(if (d.many) d.line else 0)
@@ -929,7 +929,7 @@ private fun ColumnScope.Done(host: String, s: State, nav: Nav) {
     LockOrb(R.drawable.ic_check, colors = listOf(Color(0xFF9DFFE0), p.mint, p.sky), glow = p.mint)
     Title(w.t("Your bridge is ready"), BlockLook.DIALOG)
     if (host.isNotEmpty()) CssText(host, style = baseText().css(13f, 650, p.ink2).copy(fontFamily = Mono, textAlign = TextAlign.Center))
-    CssText(w.t("Foxhole checked it: it answers. The locations this network blocks go through it by themselves from now on."), style = text)
+    CssText(w.t("Mardas Cloak checked it: it answers. The locations this network blocks go through it by themselves from now on."), style = text)
     AccountsTip(s.settings.bridges.map { it.account ?: it.host }.toSet().size)
   }
   Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

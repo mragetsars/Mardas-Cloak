@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by mobile/scripts/vectors.mjs from gui/renderer/index.html: change it there, then run the script again. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp" android:height="140dp"
+    android:viewportWidth="240" android:viewportHeight="140">
+  <group>
+    <path android:pathData="M7 70H43" android:strokeColor="#FF828282" android:strokeWidth="10" android:strokeLineCap="round" />
+    <path android:pathData="M92 55H114A5 5 0 0 1 114 65H92ZM92 75H114A5 5 0 0 1 114 85H92Z" android:fillColor="#FFBDBDBD" />
+    <path android:pathData="M43,58h15a8,8 0 0 1 8,8v8a8,8 0 0 1 -8,8h-15a8,8 0 0 1 -8,-8v-8a8,8 0 0 1 8,-8Z" android:fillColor="#FF737373" />
+    <path android:pathData="M88 43H78A27 27 0 0 0 78 97H88Z" android:fillColor="#FF999999" />
+    <path android:pathData="M89,40h3a5,5 0 0 1 5,5v50a5,5 0 0 1 -5,5h-3a5,5 0 0 1 -5,-5v-50a5,5 0 0 1 5,-5Z" android:fillColor="#FF737373" />
+    <path android:pathData="M65 64V76M74 61V79" android:strokeColor="#FFEDEDED" android:strokeWidth="4" android:strokeLineCap="round" />
+  </group>
+</vector>

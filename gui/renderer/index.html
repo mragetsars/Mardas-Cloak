@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; frame-src https://www.youtube-nocookie.com https://www.aparat.com">
-<title>Foxhole Minimal</title>
+<title>Mardas Cloak</title>
 <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="controls.css">
@@ -13,6 +13,10 @@
 <link rel="stylesheet" href="flows.css">
 <script src="fa.js" defer></script>
 <script src="ru.js" defer></script>
+<link rel="stylesheet" href="configs.css">
+<script src="controls.js" defer></script>
+<script src="config-details.js" defer></script>
+<script src="configs-panel.js" defer></script>
 <script src="app.js" defer></script>
 <script src="layers.js" defer></script>
 </head>
@@ -25,7 +29,7 @@
       <stop offset="0" stop-color="#2aabee"/><stop offset="1" stop-color="#229ed9"/>
     </linearGradient>
   </defs>
-  <symbol id="fox" viewBox="0 0 64 64"><path fill="#ff7139" fill-rule="evenodd" d="M11 27L16 7Q17 4 19 6L28 18H36L45 6Q47 4 48 7L53 27C54 32 56 34 60 36C63 37.5 62.5 40 59 40.5C48 42 44 47 40 48C37.6 48.6 36.8 46.4 32 46.4S26.4 48.6 24 48C20 47 16 42 5 40.5C1.5 40 1 37.5 4 36C8 34 10 32 11 27ZM16 28Q16 37 26 37Q26 28 16 28ZM48 28Q48 37 38 37Q38 28 48 28ZM32 50C36 50 38 51 37 53C36 55 34 57 32 57S28 55 27 53C26 51 28 50 32 50Z"/></symbol>
+  <symbol id="cloak" viewBox="0 0 1024 1024"><path fill="#742bf4" d="M831,471.5c-2,9.7-2.4,15.9-0.7,20.9c1.6,4.5,4.9,8,9.1,9.3s8.9,0.3,12.7-2.6c4.5-3.4,8.2-9.6,11.4-17.7 c9.5-24,14.6-64.3,14.6-94.4c0-84.7-40.2-152.9-94.9-209.9C717.3,108.4,636,62,537,62c-100.4,0-210.1,47.8-272.8,114.8 c-6.8,7.3-9.8,11.3-11.3,15.1c-1.7,4.5-1.4,9.2,1,12.9c2.4,3.7,6.6,5.9,11.4,6.2c4.6,0.2,9.5-1.4,17-3.6 c14.1-4.2,33.1-9.5,47.2-11.7c5.5-0.9,12.8-1.7,17.9-0.6c4.7,1,8.5,3.9,10.3,7.9s1.4,8.8-1,12.9c-2.4,4.1-6.6,7.5-14.4,14.1 c-95.8,82-196.4,209.7-196.4,368.8c0,157.5,98.5,315.9,270.7,315.9c36.1,0,72.7-7,107.2-18.5c94.8-31.7,151.2-90.3,195.8-90.3 c17.2,0,30.3,8.7,30.3,28.4c0,44.3-66.2,75.6-95.1,92.9c-8.3,5-13.5,8.8-16.3,13.3c-2.5,4.1-3,8.9-1.2,12.9c1.7,4.1,5.5,7,10.2,8.1 c4.3,1,10.5,0.6,21-2.3C739.3,939.5,855,846.5,855,748.8c0-46.2-25.8-90.7-75.5-90.7c-72.2,0-136.7,94-238.3,94 c-85.8,0-136-66.9-136-152.5c0-84.7,49.2-179.5,108.1-243c44.3-47.8,116.5-102.1,184.2-102.1c85.6,0,142.5,87.1,142.5,161.4 C839.7,439.3,834.1,455.9,831,471.5z"/></symbol>
   <symbol id="i-unlimited" viewBox="0 0 24 24"><path d="M12 12C9 8.5 8 7 6 7a5 5 0 0 0 0 10c4 0 8-10 12-10a5 5 0 0 1 0 10c-2 0-3-1.5-6-5Z"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8.5"/><path class="arc" d="M6.3 6.8a8 8 0 1 0 11.4 0"/></symbol>
   <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.6 12.4a9.5 9.5 0 0 1 12.8 0"/><path d="M8.7 15.8a5 5 0 0 1 6.6 0"/><path d="M12 19.5h.01"/></symbol>
@@ -84,10 +88,7 @@
 
 <header class="titlebar">
   <div class="brand">
-    <!-- the logo and the wordmark, one button: where the version's hidden (a narrow window: style.css), a click on
-         either says it (app.js renderVerTip) -->
-    <button class="brand-btn" type="button" id="brand-btn" aria-label="Version" aria-controls="ver-tip" aria-expanded="false" disabled><svg class="logo" aria-hidden="true"><use href="#fox"/></svg><span class="word">Foxhole Minimal</span></button>
-    <span class="ver" id="ver"></span>
+    <button class="brand-btn" type="button" id="brand-btn" aria-label="Version" aria-controls="ver-tip" aria-expanded="false" disabled><svg class="logo" aria-hidden="true"><use href="#cloak"/></svg><span class="word">Mardas Cloak</span></button>
   </div>
   <div class="grow"></div>
   <button class="pill update" id="update" hidden><i class="wave" aria-hidden="true"></i><svg class="i"><use href="#i-up"/></svg><span></span></button>
@@ -101,7 +102,7 @@
     </span>
     <div class="txt"><span class="k" id="data-k">Data</span><span class="v" id="data-v">—</span></div>
   </button>
-  <button class="chip account" id="account" aria-controls="sheet-settings" aria-expanded="false" title="Account and settings">
+  <button class="chip account" id="account" aria-controls="sheet-account" aria-expanded="false" title="Account">
     <span class="avatar" id="acct-avatar">?</span><span class="name" id="acct-name"></span>
   </button>
   <button class="icon-btn" id="open-logs" aria-controls="sheet-logs" aria-expanded="false" title="Logs" aria-label="Logs"><svg class="i"><use href="#i-terminal"/></svg></button>
@@ -114,22 +115,22 @@
   <button class="mini" type="button" id="update-tip-close" title="Close" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button>
 </div>
 
-<!-- The brand's popover: the version, where the bar hides it (app.js renderVerTip) -->
+<!-- The brand's popover: the version on demand (app.js renderVerTip) -->
 <div class="popover" id="ver-tip" role="dialog" aria-labelledby="ver-tip-title" inert>
   <svg class="popover-arrow" viewBox="0 0 20 9" aria-hidden="true"><path class="fill" d="M0 8.5Q2 8.5 3.17 7.41L7.81 3.05Q10 1 12.19 3.05L16.83 7.41Q18 8.5 20 8.5L20 10.5L0 10.5Z"/><path class="edge" d="M0 8.5Q2 8.5 3.17 7.41L7.81 3.05Q10 1 12.19 3.05L16.83 7.41Q18 8.5 20 8.5"/></svg>
-  <span class="words"><b id="ver-tip-title">Foxhole</b><span id="ver-tip-ver"></span></span>
+  <span class="words"><b id="ver-tip-title">Mardas Cloak</b><span id="ver-tip-ver"></span></span>
 </div>
 
 <!-- The Bridge tag's note (app.js bridgeTip): why a location goes through the bridge, over the tag the pointer's on -->
 <div class="popover" id="bridge-tip" role="tooltip">
   <svg class="popover-arrow" viewBox="0 0 20 9" aria-hidden="true"><path class="fill" d="M0 8.5Q2 8.5 3.17 7.41L7.81 3.05Q10 1 12.19 3.05L16.83 7.41Q18 8.5 20 8.5L20 10.5L0 10.5Z"/><path class="edge" d="M0 8.5Q2 8.5 3.17 7.41L7.81 3.05Q10 1 12.19 3.05L16.83 7.41Q18 8.5 20 8.5"/></svg>
-  <span class="words"><b>Why through the bridge?</b><span>This network blocks Firefox VPN's servers for this location. Foxhole reaches them through your bridge, your own Cloudflare Worker, which the network lets through.</span></span>
+  <span class="words"><b>Why through the bridge?</b><span>This network blocks Firefox VPN's servers for this location. Mardas Cloak reaches them through your bridge, your own Cloudflare Worker, which the network lets through.</span></span>
 </div>
 
 <!-- The kill switch's note (app.js ksTip): what it is, and what it's doing now, from its info mark as the Bridge tag's -->
 <div class="popover" id="ks-tip" role="tooltip">
   <svg class="popover-arrow" viewBox="0 0 20 9" aria-hidden="true"><path class="fill" d="M0 8.5Q2 8.5 3.17 7.41L7.81 3.05Q10 1 12.19 3.05L16.83 7.41Q18 8.5 20 8.5L20 10.5L0 10.5Z"/><path class="edge" d="M0 8.5Q2 8.5 3.17 7.41L7.81 3.05Q10 1 12.19 3.05L16.83 7.41Q18 8.5 20 8.5"/></svg>
-  <span class="words"><b>What's the kill switch?</b><span>In Whole system mode, if the VPN drops or Foxhole stops unexpectedly, it blocks the internet, so nothing leaves this computer outside the VPN. It stays blocked till you reconnect or disconnect. Your local network and split tunneling's direct sites still work.</span><span class="now"></span></span>
+  <span class="words"><b>What's the kill switch?</b><span>In Whole system mode, if the VPN drops or Mardas Cloak stops unexpectedly, it blocks the internet, so nothing leaves this computer outside the VPN. It stays blocked till you reconnect or disconnect. Your local network and split tunneling's direct sites still work.</span><span class="now"></span></span>
 </div>
 
 <main class="stage">
@@ -170,6 +171,23 @@
           </g>
         </g>
       </svg>
+      <svg class="connection-cable" aria-hidden="true" focusable="false" viewBox="0 0 240 140">
+        <g class="plug">
+          <path fill="none" stroke="var(--wire)" stroke-width="10" stroke-linecap="round" d="M7 70H43"/>
+          <path fill="var(--metal)" d="M92 55H114A5 5 0 0 1 114 65H92ZM92 75H114A5 5 0 0 1 114 85H92Z"/>
+          <rect fill="var(--rim)" x="35" y="58" width="31" height="24" rx="8"/>
+          <path fill="var(--case)" d="M88 43H78A27 27 0 0 0 78 97H88Z"/>
+          <rect fill="var(--rim)" x="84" y="40" width="13" height="60" rx="5"/>
+          <path fill="none" stroke="var(--shine)" stroke-width="4" stroke-linecap="round" d="M65 64V76M74 61V79"/>
+        </g>
+        <g class="socket">
+          <path fill="none" stroke="var(--wire)" stroke-width="10" stroke-linecap="round" d="M233 70H197"/>
+          <rect fill="var(--rim)" x="174" y="58" width="31" height="24" rx="8"/>
+          <path fill="var(--case)" d="M152 43H162A27 27 0 0 1 162 97H152Z"/>
+          <rect fill="var(--rim)" x="143" y="40" width="13" height="60" rx="5"/>
+          <path fill="var(--shine)" d="M174 55L160 72H168L165 85L180 67H171Z"/>
+        </g>
+      </svg>
       <div class="status" role="status" aria-atomic="true">
         <h1 id="status-title">Not connected</h1>
         <p id="status-sub"></p>
@@ -189,7 +207,7 @@
       <button class="card link" id="c-shield" aria-controls="sheet-shield" aria-expanded="false"><span class="ico"><svg class="i"><use href="#i-shield"/></svg></span><div class="body"><div class="k">Shield<span class="feature-dot" data-badge="shield" hidden></span></div><div class="v"></div><div class="s"></div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
       <!-- Foxhole on your phone, offered once (app.js renderPhone): from the second day Foxhole's connected, till it's opened or closed.
            Here in a window narrower than 1000 px, whose column scrolls; a wider one's is in the Locations, as there's no room here -->
-      <div class="card promo" id="c-phone" hidden><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><div class="k">For your phone</div><div class="v">Foxhole on Android too</div><div class="s">On mobile data and away from home, with this computer off</div></div><button class="btn primary" type="button" id="c-phone-get">Get it</button><button class="mini" type="button" id="c-phone-close" title="Don't show this again" aria-label="Don't show this again"><svg class="i"><use href="#i-close"/></svg></button></div>
+      <div class="card promo" id="c-phone" hidden><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><div class="k">For your phone</div><div class="v">Mardas Cloak on Android too</div><div class="s">On mobile data and away from home, with this computer off</div></div><button class="btn primary" type="button" id="c-phone-get">Get it</button><button class="mini" type="button" id="c-phone-close" title="Don't show this again" aria-label="Don't show this again"><svg class="i"><use href="#i-close"/></svg></button></div>
     </div>
   </section>
 
@@ -200,7 +218,7 @@
     <div class="sort-tabs" id="loc-sort" role="radiogroup" aria-label="Sort locations" data-v="2"><button type="button" role="radio" data-sort="free" title="Free locations first, then paid, each by name">Free first</button><button type="button" role="radio" data-sort="name" title="All locations by name">A–Z</button><button type="button" role="radio" data-sort="speed" title="Those that work on this network first, the quickest first">Fastest</button></div>
     <div class="list" id="list"></div>
     <!-- a wide window's Foxhole on your phone (the cards' has no room there): in place of the tip, while it's offered -->
-    <div class="card promo" id="l-phone" hidden><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><div class="k">For your phone</div><div class="v">Foxhole on Android too</div><div class="s">On mobile data and away from home, with this computer off</div></div><button class="btn primary" type="button" id="l-phone-get">Get it</button><button class="mini" type="button" id="l-phone-close" title="Don't show this again" aria-label="Don't show this again"><svg class="i"><use href="#i-close"/></svg></button></div>
+    <div class="card promo" id="l-phone" hidden><span class="ico"><svg class="i"><use href="#i-phone"/></svg></span><div class="body"><div class="k">For your phone</div><div class="v">Mardas Cloak on Android too</div><div class="s">On mobile data and away from home, with this computer off</div></div><button class="btn primary" type="button" id="l-phone-get">Get it</button><button class="mini" type="button" id="l-phone-close" title="Don't show this again" aria-label="Don't show this again"><svg class="i"><use href="#i-close"/></svg></button></div>
   </aside>
 </main>
 
@@ -262,7 +280,7 @@
     <details class="group" id="shield-recent">
       <summary class="label"><svg class="i"><use href="#i-eye-off"/></svg><span>Recently blocked</span> <span class="count" id="shield-recent-count"></span><svg class="i chev"><use href="#i-chevron"/></svg></summary>
       <div class="rules" id="shield-recent-list"></div>
-      <p class="fine">A site that won't open may be here. Let through adds an Allow rule for it to your custom rules. Kept on this device only till Foxhole quits.</p>
+      <p class="fine">A site that won't open may be here. Let through adds an Allow rule for it to your custom rules. Kept on this device only till Mardas Cloak quits.</p>
     </details>
     <details class="group" id="shield-custom">
       <summary class="label"><svg class="i"><use href="#i-sliders"/></svg><span>Manage custom rules</span> <span class="count" id="shield-count"></span><svg class="i chev"><use href="#i-chevron"/></svg></summary>
@@ -277,6 +295,57 @@
       <div class="rules" id="shield-rules"></div>
       <p class="fine">A rule covers the site's subdomains, and the most specific one wins: block a site no list has, or allow one a list blocks. Changes apply to new connections.</p>
     </details>
+  </div>
+</section>
+
+<section class="sheet" id="sheet-account" aria-labelledby="account-heading">
+  <header><div><h2 id="account-heading" tabindex="-1">Account</h2></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <div class="scroll">
+    <!-- Mozilla accounts -->
+    <div class="relay-zone accounts-zone" id="accounts-zone">
+      <div class="group">
+        <div class="label">Mozilla accounts</div>
+        <div class="hint" id="account-hint">The VPN uses the one in use, from now on too. Tap another to switch to it.</div>
+        <div class="accounts" id="accounts"></div>
+        <div class="acct-foot">
+          <div class="acct-btns">
+            <button class="btn primary" type="button" id="account-signin" data-signin-show hidden><svg class="i"><use href="#i-user"/></svg>Sign in</button>
+            <button class="btn primary" type="button" id="add-account"><svg class="i"><use href="#i-plus"/></svg>Add account</button>
+            <button class="btn" type="button" id="tvsend-open"><svg class="i"><use href="#i-tv"/></svg>Sign in a TV or phone</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <h3>Connection methods</h3>
+    <!-- The user's own ways through where Firefox VPN, Mozilla or Foxhole's updates are blocked, a section each, in short:
+         the bridge (bridge.ts), tried first for every job, in Cloudflare's orange; and Relay (httprelay.ts, relaymode.ts)
+         behind its switch, in its purple. Each one's Manage opens its own (#ways-modal, app.js waysOpen); its Send gives
+         it alone to a TV or phone (app.js tvSendOpen "bridge" or "relay") -->
+    <div class="relay-zone bridge-zone" id="bridge-zone">
+      <div class="group">
+        <div class="label">Bridge</div>
+        <div class="hint" id="bridge-about"></div>
+        <div class="way-sum cf" id="ways-sum-bridge"></div>
+        <div class="note" id="bridge-warn" data-tone="warn"></div>
+        <div class="row-btns fit">
+          <button class="btn primary" type="button" id="bridge-manage"><svg class="i"><use href="#i-sliders"/></svg>Manage</button>
+          <button class="btn" type="button" id="bridge-send" hidden><svg class="i"><use href="#i-share"/></svg>Send to a TV or phone</button>
+        </div>
+      </div>
+    </div>
+    <div class="relay-zone" id="relay-zone">
+      <div class="group">
+        <div class="label">Relay</div>
+        <div class="hint" id="relay-zone-about"></div>
+        <div class="way-sum gs" id="ways-sum-relay"></div>
+        <div class="note" id="relay-warn" data-tone="warn"></div>
+        <div class="row-btns fit">
+          <button class="btn primary" type="button" id="relay-manage"><svg class="i"><use href="#i-sliders"/></svg>Manage</button>
+          <button class="btn" type="button" id="relay-send" hidden><svg class="i"><use href="#i-share"/></svg>Send to a TV or phone</button>
+        </div>
+      </div>
+    </div>
+    <div class="note" id="account-note"></div>
   </div>
 </section>
 
@@ -305,7 +374,7 @@
     <!-- Foxhole on your phone (app.js phoneOpen, controller.js phoneOpen): the Android app from this computer, over the Wi-Fi -->
     <div class="group" id="phone-group" hidden>
       <div class="row-line">
-        <div><div class="label">Foxhole on your phone<span class="tier new" id="phone-new">New</span></div><div class="hint" id="phone-hint"></div></div>
+        <div><div class="label">Mardas Cloak on your phone<span class="tier new" id="phone-new">New</span></div><div class="hint" id="phone-hint"></div></div>
         <button class="btn" type="button" id="phone-open">Get it</button>
       </div>
     </div>
@@ -342,7 +411,7 @@
     </form>
     <!-- Share Foxhole: hidden for now (app.js SHARE_FOXHOLE shows it again) -->
     <div class="group" id="give-group" hidden>
-      <div class="label">Share Foxhole</div>
+      <div class="label">Share Mardas Cloak</div>
       <div class="hint" id="give-hint"></div>
       <div class="row-btns">
         <button class="btn" type="button" id="give-open"><svg class="i"><use href="#i-share"/></svg>Share</button>
@@ -356,70 +425,26 @@
       </div>
       <div class="share-box" id="dns-box"></div>
     </div>
-    <h3>Connection methods</h3>
-    <!-- The user's own ways through where Firefox VPN, Mozilla or Foxhole's updates are blocked, a section each, in short:
-         the bridge (bridge.ts), tried first for every job, in Cloudflare's orange; and Relay (httprelay.ts, relaymode.ts)
-         behind its switch, in its purple. Each one's Manage opens its own (#ways-modal, app.js waysOpen); its Send gives
-         it alone to a TV or phone (app.js tvSendOpen "bridge" or "relay") -->
-    <div class="relay-zone bridge-zone" id="bridge-zone">
-      <div class="group">
-        <div class="label">Bridge</div>
-        <div class="hint" id="bridge-about"></div>
-        <div class="way-sum cf" id="ways-sum-bridge"></div>
-        <div class="note" id="bridge-warn" data-tone="warn"></div>
-        <div class="row-btns fit">
-          <button class="btn primary" type="button" id="bridge-manage"><svg class="i"><use href="#i-sliders"/></svg>Manage</button>
-          <button class="btn" type="button" id="bridge-send" hidden><svg class="i"><use href="#i-share"/></svg>Send to a TV or phone</button>
-        </div>
-      </div>
-    </div>
-    <div class="relay-zone" id="relay-zone">
-      <div class="group">
-        <div class="label">Relay</div>
-        <div class="hint" id="relay-zone-about"></div>
-        <div class="way-sum gs" id="ways-sum-relay"></div>
-        <div class="note" id="relay-warn" data-tone="warn"></div>
-        <div class="row-btns fit">
-          <button class="btn primary" type="button" id="relay-manage"><svg class="i"><use href="#i-sliders"/></svg>Manage</button>
-          <button class="btn" type="button" id="relay-send" hidden><svg class="i"><use href="#i-share"/></svg>Send to a TV or phone</button>
-        </div>
-      </div>
-    </div>
     <div class="note" id="settings-note"></div>
-    <h3 id="account-heading" tabindex="-1">Account</h3>
-    <!-- Mozilla accounts -->
-    <div class="relay-zone accounts-zone" id="accounts-zone">
-      <div class="group">
-        <div class="label">Mozilla accounts</div>
-        <div class="hint">The VPN uses the one in use, from now on too. Tap another to switch to it.</div>
-        <div class="accounts" id="accounts"></div>
-        <div class="acct-foot">
-          <div class="acct-btns">
-            <button class="btn primary" type="button" id="add-account"><svg class="i"><use href="#i-plus"/></svg>Add account</button>
-            <button class="btn" type="button" id="tvsend-open"><svg class="i"><use href="#i-tv"/></svg>Sign in a TV or phone</button>
-          </div>
-        </div>
-      </div>
-    </div>
     <!-- Usage reports (reports.ts; app.js renderReports): off unless the question's answered Share, or turned on here -->
     <div class="group" id="reports-group" hidden>
       <div class="row-line">
-        <div><div class="label">Share usage reports</div><div class="hint">Foxhole's version, your device and system, which features you use, how often and for how long, and how well it works, sent to Google Analytics through the VPN with a random ID. Turning this off deletes the ID.</div><button class="link" type="button" id="reports-more" data-reports-more>See what's sent</button></div>
+        <div><div class="label">Share usage reports</div><div class="hint">Mardas Cloak's version, your device and system, which features you use, how often and for how long, and how well it works, sent to Google Analytics through the VPN with a random ID. Turning this off deletes the ID.</div><button class="link" type="button" id="reports-more" data-reports-more>See what's sent</button></div>
         <button class="switch" id="reports" role="switch" aria-checked="false" aria-label="Share usage reports"></button>
       </div>
     </div>
     <h3>About</h3>
     <!-- Foxhole channel -->
     <div class="group">
-      <button class="card link tg-card" type="button" data-open="telegram"><span class="ico"><svg class="i"><use href="#i-telegram-logo"/></svg></span><div class="body"><div class="k">Telegram</div><div class="v">Fox Knocks</div><div class="s">Foxhole's news and new versions</div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
+      <button class="card link tg-card" type="button" data-open="telegram"><span class="ico"><svg class="i"><use href="#i-telegram-logo"/></svg></span><div class="body"><div class="k">Telegram</div><div class="v">Fox Knocks</div><div class="s">Mardas Cloak's news and new versions</div></div><svg class="i chev"><use href="#i-chevron"/></svg></button>
     </div>
     <!-- Foxhole's news (news.ts; app.js renderPosts): the newest post's title, and the way to all of them -->
     <div class="group" id="news-group" hidden>
       <button class="card link news-card" type="button" id="open-news" aria-controls="sheet-news" aria-expanded="false"><span class="ico"><svg class="i"><use href="#i-news"/></svg></span><div class="body"><div class="k">News</div><div class="v" id="news-latest"></div><div class="s" id="news-meta"></div></div><span class="tier new" id="news-new" hidden>New</span><svg class="i chev"><use href="#i-chevron"/></svg></button>
     </div>
     <div class="group about">
-      <svg class="logo" aria-hidden="true"><use href="#fox"/></svg>
-      <div class="grow"><b>Foxhole Minimal <span id="about-ver"></span></b><span id="about-update">Firefox's free VPN for your whole system. Unofficial, not affiliated with Mozilla.</span></div>
+      <svg class="logo" aria-hidden="true"><use href="#cloak"/></svg>
+      <div class="grow"><b>Mardas Cloak <span id="about-ver"></span></b><span id="about-update">Firefox's free VPN for your whole system. Unofficial, not affiliated with Mozilla.</span></div>
       <button class="btn" id="open-repo"><svg class="i"><use href="#i-github"/></svg>GitHub</button>
     </div>
   </div>
@@ -427,7 +452,7 @@
 
 <!-- Settings → News: every post there is for this device, the newest first (app.js drawPosts); one opens in its dialog -->
 <section class="sheet" id="sheet-news" aria-label="News">
-  <header><span class="badge"><svg class="i"><use href="#i-news"/></svg></span><div><h2>News</h2><p>From Foxhole's developer, the newest first.</p></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
+  <header><span class="badge"><svg class="i"><use href="#i-news"/></svg></span><div><h2>News</h2><p>From Mardas Cloak's developer, the newest first.</p></div><button class="icon-btn close" aria-label="Close" data-close><svg class="i"><use href="#i-close"/></svg></button></header>
   <div class="scroll">
     <div class="group"><div class="posts" id="posts"></div></div>
   </div>
@@ -457,7 +482,7 @@
         <button class="switch" id="data-count" role="switch" aria-checked="false" aria-label="Usage monitor"></button>
       </div>
     </div>
-    <p class="fine" id="data-fine">Counted by Foxhole on this computer, the sites' own data only. Your other devices on this account spend the same month's data.</p>
+    <p class="fine" id="data-fine">Counted by Mardas Cloak on this computer, the sites' own data only. Your other devices on this account spend the same month's data.</p>
   </div>
 </section>
 
@@ -523,7 +548,7 @@
       </section>
       <div class="group" id="cert-group">
         <div class="label"><svg class="i"><use href="#i-lock"/></svg>Relay certificate</div>
-        <div class="hint">The relay can only fetch web pages, so Foxhole opens each site's encryption on this computer, with certificates from its own authority: made here, and never sent anywhere. Browsers and apps trust it once.</div>
+        <div class="hint">The relay can only fetch web pages, so Mardas Cloak opens each site's encryption on this computer, with certificates from its own authority: made here, and never sent anywhere. Browsers and apps trust it once.</div>
         <div class="cert-line"><span id="cert-state"></span><button class="btn" type="button" id="cert-btn"></button></div>
         <div class="hint">Terminal tools (npm, pip, git, curl…) keep their own list: paste this into a terminal and they trust it too, and use the proxy.</div>
         <button class="btn" type="button" data-act="copyEnv" data-copied><svg class="i"><use href="#i-copy"/></svg>Copy terminal setup</button>
@@ -552,7 +577,7 @@
     <div class="lock-orb"><svg class="i"><use href="#i-shield"/></svg></div>
     <h2 id="blocked-title">Mozilla's VPN service is blocked here</h2>
     <p id="blocked-why">It seems your government or internet provider blocks Firefox's VPN service (vpn.mozilla.org) in your country.</p>
-    <p id="blocked-how">Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Foxhole's updates past the block. Setting it up takes a few minutes, and Foxhole shows you each click.</p>
+    <p id="blocked-how">Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Mardas Cloak's updates past the block. Setting it up takes a few minutes, and Mardas Cloak shows you each click.</p>
     <div class="actions">
       <button class="btn" type="button" id="blocked-later">Not now</button>
       <button class="btn primary" type="button" id="blocked-bridge"><svg class="i"><use href="#i-spark"/></svg><span>Set up a bridge</span></button>
@@ -568,7 +593,7 @@
     <h2>Relay: for emergencies</h2>
     <p>For when Firefox VPN can't be used at all: a free script on your own Google account fetches web pages for you. It's slow, opens web pages only, sites still see your IP, and heavy use puts your Google account at risk.</p>
     <p id="relay-instead">Where Firefox VPN is blocked, set up your own Cloudflare bridge instead: it carries Firefox VPN itself, for every app.</p>
-    <p>Setting either up takes a few minutes, and Foxhole shows you each click.</p>
+    <p>Setting either up takes a few minutes, and Mardas Cloak shows you each click.</p>
     <div class="actions">
       <button class="btn" type="button" id="relay-setup"><svg class="i"><use href="#i-spark"/></svg><span>Relay anyway</span></button>
       <button class="btn primary cf" type="button" id="relay-bridge"><svg class="i"><use href="#i-shield"/></svg><span>Set up a bridge</span></button>
@@ -581,8 +606,8 @@
 <div class="modal backdrop relay" id="trust-modal">
   <div class="box">
     <div class="lock-orb relay"><svg class="i"><use href="#i-lock"/></svg></div>
-    <h2>One more step: trust Foxhole's certificate</h2>
-    <p id="trust-why">The relay can only fetch web pages, so Foxhole opens each site's encryption on this computer to carry it, with certificates from its own authority: made on this computer, and never sent anywhere.</p>
+    <h2>One more step: trust Mardas Cloak's certificate</h2>
+    <p id="trust-why">The relay can only fetch web pages, so Mardas Cloak opens each site's encryption on this computer to carry it, with certificates from its own authority: made on this computer, and never sent anywhere.</p>
     <p id="trust-how"></p>
     <div class="actions">
       <button class="btn" type="button" id="trust-later">Not now</button>
@@ -597,7 +622,7 @@
     <div class="lock-orb"><svg class="i"><use href="#i-up"/></svg></div>
     <h2 id="notes-title"></h2>
     <div class="notes" id="notes-body" tabindex="0"></div>
-    <p class="fine notes-tg" data-t>Foxhole's news on Telegram: <button type="button" class="link" data-open="telegram">Fox Knocks</button></p>
+    <p class="fine notes-tg" data-t>Mardas Cloak's news on Telegram: <button type="button" class="link" data-open="telegram">Fox Knocks</button></p>
     <div class="actions">
       <button class="btn" type="button" id="notes-later">Later</button>
       <button class="btn primary" type="button" id="notes-update"></button>
@@ -609,7 +634,7 @@
   <div class="box">
     <div class="lock-orb"><svg class="i"><use href="#i-up"/></svg></div>
     <h2>The update is ready</h2>
-    <p>Restart Foxhole to switch to the new version. The VPN drops for a few seconds and connects again by itself.</p>
+    <p>Restart Mardas Cloak to switch to the new version. The VPN drops for a few seconds and connects again by itself.</p>
     <div class="actions">
       <button class="btn" type="button" id="up-later">Later</button>
       <button class="btn primary" type="button" id="up-restart">Restart now</button>
@@ -668,10 +693,10 @@
 <div class="modal backdrop" id="reports-modal" role="dialog" aria-modal="true" aria-labelledby="reports-title" aria-describedby="reports-text">
   <div class="box">
     <div class="lock-orb"><svg class="i"><use href="#i-chart"/></svg></div>
-    <h2 id="reports-title">Help improve Foxhole?</h2>
-    <p id="reports-text">Help us decide what to improve next. While you're connected, Foxhole can send small usage reports to Google Analytics, through the VPN.</p>
+    <h2 id="reports-title">Help improve Mardas Cloak?</h2>
+    <p id="reports-text">Help us decide what to improve next. While you're connected, Mardas Cloak can send small usage reports to Google Analytics, through the VPN.</p>
     <div class="what-sent">
-      <div class="yes"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span><div><b>What it sends</b><span>Foxhole's version, your device and system, which features you use, how often and for how long, and how well it works, such as failed connections or crashes.</span></div></div>
+      <div class="yes"><span class="ico"><svg class="i"><use href="#i-check"/></svg></span><div><b>What it sends</b><span>Mardas Cloak's version, your device and system, which features you use, how often and for how long, and how well it works, such as failed connections or crashes.</span></div></div>
       <div class="no"><span class="ico"><svg class="i"><use href="#i-close"/></svg></span><div><b>What it never sends</b><span>The sites you visit, your account or your real IP address.</span></div></div>
     </div>
     <div class="actions"><button class="btn" type="button" id="reports-no">No thanks</button><button class="btn" type="button" id="reports-yes">Share</button></div>
@@ -765,7 +790,7 @@
      it, then the phone signed in from here (tvsend-modal, which comes over this one) -->
 <div class="modal backdrop" id="phone-modal" role="dialog" aria-modal="true" aria-labelledby="phone-title">
   <div class="box">
-    <h2 id="phone-title">Foxhole on your phone</h2>
+    <h2 id="phone-title">Mardas Cloak on your phone</h2>
     <div id="phone-body"></div>
     <button type="button" class="link fine" id="phone-close">Close</button>
   </div>
@@ -803,7 +828,7 @@
 <div class="modal backdrop" id="give-modal">
   <div class="box">
     <div class="lock-orb"><svg class="i"><use href="#i-share"/></svg></div>
-    <h2>Share Foxhole</h2>
+    <h2>Share Mardas Cloak</h2>
     <div id="give-body"></div>
     <button type="button" class="link fine" id="give-close">Close</button>
   </div>
@@ -814,7 +839,7 @@
   <form class="box" id="take-form">
     <div class="lock-orb"><svg class="i"><use href="#i-share"/></svg></div>
     <h2>Import settings</h2>
-    <p data-t>Paste a Foxhole settings link (<span class="mono">foxhole://settings…</span>), from someone you trust.</p>
+    <p data-t>Paste a Mardas Cloak settings link (<span class="mono">foxhole://settings…</span>), from someone you trust.</p>
     <textarea id="take-link" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="The settings link"></textarea>
     <ul class="give-what" id="take-what"></ul>
     <div class="note" id="take-note"></div>
@@ -831,7 +856,7 @@
     <div class="lock-orb"><svg class="i"><use href="#i-wifi"/></svg></div>
     <h2>Show your Wi-Fi's name?</h2>
     <p id="wifi-why"></p>
-    <p>Foxhole reads only the name, to show it here, so you can see which network you're on. It never reads where you are, and the name stays on this device.</p>
+    <p>Mardas Cloak reads only the name, to show it here, so you can see which network you're on. It never reads where you are, and the name stays on this device.</p>
     <p id="wifi-how"></p>
     <div class="note" id="wifi-note"></div>
     <div class="actions">
@@ -859,10 +884,10 @@
   <div class="box">
     <div class="lock-orb"><svg class="i"><use href="#i-chart"/></svg></div>
     <h2 id="count-title">Turn off the usage monitor?</h2>
-    <p>Foxhole stops counting which sites spend the VPN's data on this computer. Data left still shows: it's Mozilla's own count.</p>
+    <p>Mardas Cloak stops counting which sites spend the VPN's data on this computer. Data left still shows: it's Mozilla's own count.</p>
     <p>Always also forgets this month's list. You can turn it back on here any time.</p>
     <div class="actions">
-      <button class="btn" type="button" id="count-pause">Till Foxhole restarts</button>
+      <button class="btn" type="button" id="count-pause">Till Mardas Cloak restarts</button>
       <button class="btn primary" type="button" id="count-off">Always</button>
     </div>
     <button type="button" class="link fine" id="count-cancel">Keep it on</button>
@@ -906,11 +931,11 @@
 
 <div class="overlay" id="restoring">
   <div class="box">
-    <div class="fox-spin"><span class="orbit"></span><svg class="fox-hero"><use href="#fox"/></svg></div>
+    <div class="fox-spin"><span class="orbit"></span><svg class="fox-hero"><use href="#cloak"/></svg></div>
     <h2>Restoring networking…</h2>
     <p>The fox is putting your routes and DNS back exactly where it found them.</p>
     <p class="warn">Please don't force quit: a half-tidied den means no internet until you reboot.</p>
-    <p class="fine">Just a moment, then Foxhole closes by itself.</p>
+    <p class="fine">Just a moment, then Mardas Cloak closes by itself.</p>
   </div>
 </div>
 

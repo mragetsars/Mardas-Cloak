@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { download, throughWays, triedText } from "./dist/ways.js";
 import { log } from "./dist/log.js";
 import { newer, VERSION } from "./dist/update.js";
-import { ASSET, RELEASES, latest } from "./updater.js";
+import { ASSET, RELEASES, latest } from "./dist/application/updater.js";
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
 const [PRE, POST] = ASSET.apk("\0").split("\0");

@@ -10,8 +10,8 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { execFile } from "node:child_process";
-import { parseSite, parseRule, ruleFor, useSplit, route, viaOf, hits, recentSites, splitOn, splitSummary, appsOn, NO_SPLIT } from "../dist/split.js";
-import { parseLsof, parseSs, parseWin, appName, appFor, desktopIcon } from "../dist/apps.js";
+import { parseSite, parseRule, ruleFor, useSplit, setVpnAppsOnly, route, viaOf, hits, recentSites, splitOn, splitSummary, appsOn, NO_SPLIT } from "../dist/split.js";
+import { parseLsof, parseSs, parseWin, ownerOf, appName, appFor, desktopIcon } from "../dist/apps.js";
 import { startProxy, sniffHost, setDirectFrom, holdDirect, onProxyWarning } from "../dist/proxy.js";
 import { questionName, answerAddrs } from "../dist/dns.js";
 import { directRoutes } from "../dist/relay.js";
@@ -138,9 +138,27 @@ assert.deepEqual(desktopIcon("[Desktop Entry]\nName=Telegram\nExec=env BAMF_DESK
 assert.deepEqual(desktopIcon('Exec="/opt/Signal/signal-desktop" --no-sandbox\nIcon=signal-desktop'), { proc: "signal-desktop", icon: "signal-desktop" });
 assert.equal(desktopIcon("Exec=/usr/bin/flatpak run org.x.App\nIcon=org.x.App"), null, "a Flatpak's process isn't in its launcher");
 assert.equal(desktopIcon("Name=x\nIcon=y"), null);
+const tunnel = { local:"proxy-client", remote:"proxy", pid:9991, app:"tun2socks" };
+const browser = { local:"tcp1", remote:"site", pid:9992, app:"Browser" };
+const other = { ...browser, local:"tcp2", pid:9993, app:"Other" };
+const owner = rows => ownerOf(rows, "proxy-client", "proxy", "site");
+assert.equal(owner([tunnel,browser]),"Browser");
+assert.equal(owner([tunnel,browser,other]),undefined);
+assert.equal(owner([tunnel,other,browser]),undefined);
+assert.equal(owner([browser]),undefined);
+assert.equal(owner([{...tunnel,app:"Client"},browser,other]),"Client");
+assert.equal(parseSite("IR."),"ir");
+assert.equal(ruleFor({rules:[{match:parseSite("рф")}]}, "банк.РФ.")?.match,"xn--p1ai");
 assert.equal(await appFor({ remoteAddress: "192.168.1.9", remotePort: 5, localAddress: "192.168.1.2", localPort: 1080 }, { host: "x.com", port: 443 }), undefined, "another device's: no app");
 
 // Live rules, counted connections, recent sites
+useSplit(() => ({default:"direct",rules:[{match:"app:org.test",via:"vpn"}]}));
+setVpnAppsOnly(true);
+assert.equal(route("other.example"),"vpn","an app admitted by the Android VPN cannot fall through to direct");
+setVpnAppsOnly(false);
+assert.equal(route("other.example"),"direct");
+hits.clear();
+recentSites.length = 0;
 useSplit(() => split);
 assert.equal(route("www.digikala.ir"), "direct");
 assert.equal(route("example.com"), "vpn", "the default");

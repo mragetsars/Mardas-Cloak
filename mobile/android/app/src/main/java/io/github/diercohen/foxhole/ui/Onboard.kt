@@ -103,6 +103,11 @@ fun Onboard(s: State, nav: Nav) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
         val w = LocalWords.current
+        if (!tv) Btn(w.profile("mine"), Modifier.fillMaxWidth().padding(top = 22.dp), icon = R.drawable.ic_plug) {
+          Client.fire("hideSignIn")
+          nav.profiles = true
+          nav.open(SheetId.LOCATIONS)
+        }
         val html = onboardHtml(said, s, w, tv)
         val nodes = remember(html) { parseHtml(html) }
         val others = s.accounts.filter { !it.current }
@@ -148,7 +153,7 @@ private fun stageHtml(a: Auth, s: State, w: Words, tv: Boolean): String {
   val rest = if (others.isNotEmpty()) w.t("""<p class="fine">Or use another account:</p><div class="accounts">{}</div>""", "") else ""
   // or a sign-in sent from a device that's signed in, as a TV gets its own (tvModal)
   val from = """<button class="btn" type="button" data-from>${icon("monitor")}${w.t("Sign in from another device")}</button>"""
-  val fromToo = if (tv) "" else w.t("""<p class="fine">Or <span class="link" data-from>get the sign-in from another device</span> with Foxhole, signed in to it.</p>""")
+  val fromToo = if (tv) "" else w.t("""<p class="fine">Or <span class="link" data-from>get the sign-in from another device</span> with Mardas Cloak, signed in to it.</p>""")
   val email = esc(a.email ?: w.t("your account"))
   // the user's own bridge, the way past a block: a TV's from a phone or computer; a phone's set up here, step by step
   val bridged = s.settings.bridges.isNotEmpty()
@@ -159,13 +164,13 @@ private fun stageHtml(a: Auth, s: State, w: Words, tv: Boolean): String {
     "checking" -> return checking
     "choose" -> return w.t(
       """<h2>Sign in to your Mozilla account</h2>
-        <p>Foxhole uses Firefox's free VPN, which comes with a <b>Mozilla account</b>. Sign in to yours from your phone or computer, with Foxhole on it:</p>
+        <p>Mardas Cloak uses Firefox's free VPN, which comes with a <b>Mozilla account</b>. Sign in to yours from your phone or computer, with Mardas Cloak on it:</p>
         {}{}""",
       err, tvPanel(s, w, true),
     )
     "expired" -> return w.t(
       """<h2>Sign in again</h2>
-        <p>The sign-in to <b>{}</b> has ended. Sign in again from your phone or computer, with Foxhole on it:</p>
+        <p>The sign-in to <b>{}</b> has ended. Sign in again from your phone or computer, with Mardas Cloak on it:</p>
         {}<div class="buttons"><button class="btn" data-act="removeAccount" data-arg="{}">{}Remove it</button></div>{}""",
       email, tvPanel(s, w, true), esc(a.id), icon("logout"), rest,
     )
@@ -174,10 +179,10 @@ private fun stageHtml(a: Auth, s: State, w: Words, tv: Boolean): String {
   when (a.stage) {
     "choose" -> return w.t(
       """{}<h2>Sign in to your Mozilla account</h2>
-        <p>Foxhole uses Firefox's free VPN, which comes with a <b>Mozilla account</b>: the one Firefox signs in with. Sign in with yours, or make one: it's free.</p>
+        <p>Mardas Cloak uses Firefox's free VPN, which comes with a <b>Mozilla account</b>: the one Firefox signs in with. Sign in with yours, or make one: it's free.</p>
         {}
         <div class="buttons"><button class="btn primary" data-act="addAccount" data-arg="mozilla">{}Sign in</button>{}</div>
-        <p class="fine">You sign in on Mozilla's own page. Foxhole keeps the sign-in on this phone, to get the VPN's token with.</p>{}""",
+        <p class="fine">You sign in on Mozilla's own page. Mardas Cloak keeps the sign-in on this phone, to get the VPN's token with.</p>{}""",
       fox, err, icon("user"), from, "",
     )
     "expired" -> return w.t(
@@ -191,12 +196,12 @@ private fun stageHtml(a: Auth, s: State, w: Words, tv: Boolean): String {
     "offline" -> return when {
       a.blocked != null -> w.t(
         """{}<h2>Mozilla's VPN service is blocked here</h2>
-          <p>It seems your government or internet provider blocks Mozilla's server for the VPN (<b>{}</b>), so Foxhole can't get the VPN's token for <b>{}</b>.</p>""",
+          <p>It seems your government or internet provider blocks Mozilla's server for the VPN (<b>{}</b>), so Mardas Cloak can't get the VPN's token for <b>{}</b>.</p>""",
         fox, esc(a.blocked), email,
       ) +
         // the bridge, alone (the relay's for emergencies, and Mozilla's account server turns it away); one kept that
         // doesn't get through either: its Manage
-        "<p>" + (if (bridged) w.t("Your bridge didn't get through either: check it in Manage.") else if (tv) w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Foxhole's updates past the block. It's made on a computer, then brought here.") else w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Foxhole's updates past the block. Setting it up takes a few minutes, and Foxhole shows you each click.")) + "</p>" +
+        "<p>" + (if (bridged) w.t("Your bridge didn't get through either: check it in Manage.") else if (tv) w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Mardas Cloak's updates past the block. It's made on a computer, then brought here.") else w.t("Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Mardas Cloak's updates past the block. Setting it up takes a few minutes, and Mardas Cloak shows you each click.")) + "</p>" +
         """<div class="buttons">${if (bridged) """<button class="btn primary cf" id="onboard-bridge">${icon("sliders")}${w.t("Manage")}</button>""" else getBridge(true)}<button class="btn" data-act="retrySignIn">${icon("refresh")}${w.t("Try again")}</button></div>
           ${wait(w.t("Trying again in a moment…"))}$rest"""
       // no internet (controller.js #netOff): it signs in by itself once it's back
@@ -204,13 +209,13 @@ private fun stageHtml(a: Auth, s: State, w: Words, tv: Boolean): String {
         val cut = a.net == "cut"
         val how = if (tv) w.t("Check the TV's Wi-Fi or its cable.") else w.t("Turn on Wi-Fi or mobile data.")
         "$fox<h2>${if (cut) w.t("International internet looks cut off") else w.t("You're offline")}</h2>" +
-          "<p>${if (cut) w.t("Your country's own sites open, but nothing abroad does, so Foxhole can't reach Mozilla for the VPN's token. It isn't your Wi-Fi, nor Foxhole.") else w.t("Foxhole can't reach the internet, so it can't get the VPN's token for <b>{}</b> yet. {}", email, how)}</p>" +
+          "<p>${if (cut) w.t("Your country's own sites open, but nothing abroad does, so Mardas Cloak can't reach Mozilla for the VPN's token. It isn't your Wi-Fi, nor Mardas Cloak.") else w.t("Mardas Cloak can't reach the internet, so it can't get the VPN's token for <b>{}</b> yet. {}", email, how)}</p>" +
           """<div class="buttons"><button class="btn primary" data-act="retrySignIn">${icon("refresh")}${w.t("Try again")}</button></div>""" +
-          wait(if (cut) w.t("Waiting for it to come back… Foxhole signs in by itself as soon as it does.") else w.t("Waiting for the internet… Foxhole signs in by itself as soon as you're back online.")) + rest
+          wait(if (cut) w.t("Waiting for it to come back… Mardas Cloak signs in by itself as soon as it does.") else w.t("Waiting for the internet… Mardas Cloak signs in by itself as soon as you're back online.")) + rest
       }
       else -> w.t(
         """{}<h2>Can't reach Mozilla</h2>
-        <p>Foxhole couldn't get the VPN's token for <b>{}</b>.</p>{}
+        <p>Mardas Cloak couldn't get the VPN's token for <b>{}</b>.</p>{}
         <div class="buttons"><button class="btn primary" data-act="retrySignIn">{}Try again</button>{}</div>
         {}{}{}""",
         // it may be blocked, though it isn't known to be (the relay turned away says so): a bridge, while there's none

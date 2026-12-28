@@ -11,8 +11,8 @@
   box-shadow: var(--small-shadow); overflow-wrap: anywhere;
 }
 .btn:hover, .mini-btn:hover, .chip-btn:hover { background: var(--hover); border-color: var(--outline); }
-.btn.primary { color: var(--on-ink); background: var(--contrast); border-color: transparent; }
-.btn.primary:hover { background: var(--contrast-hover); }
+.btn.primary { color: #fff; background: var(--cloak); border-color: transparent; }
+.btn.primary:hover { background: color-mix(in srgb, var(--cloak) 90%, black); }
 .btn.primary:is(#logout-ok,.danger) { background: #d93036; color: #fff; }
 .btn.primary:is(#logout-ok,.danger):hover { background: #bf202d; }
 .btn.done, .mini.done, .copy.ok { color: var(--mint); background: var(--mint-soft); border-color: transparent; }

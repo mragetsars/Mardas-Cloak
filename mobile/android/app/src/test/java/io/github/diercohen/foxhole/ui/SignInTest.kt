@@ -11,7 +11,7 @@ class SignInTest {
   private val fa = Words.of(
     "fa",
     JSONObject()
-      .put("words", JSONObject().put("One moment…", "WAIT").put("Signed in", "DONE").put("Foxhole is finishing up. This page closes by itself.", "FINISHING"))
+      .put("words", JSONObject().put("One moment…", "WAIT").put("Signed in", "DONE").put("Mardas Cloak is finishing up. This page closes by itself.", "FINISHING"))
       .put("countries", JSONObject())
       .toString(),
   )
@@ -28,7 +28,7 @@ class SignInTest {
     assertFalse(m.has("state"))
     assertEquals("One moment…", m.getJSONObject("words").getString("wait"))
     assertEquals("Signed in", m.getJSONObject("words").getString("done"))
-    assertEquals("Foxhole is finishing up. This page closes by itself.", m.getJSONObject("words").getString("doneText"))
+    assertEquals("Mardas Cloak is finishing up. This page closes by itself.", m.getJSONObject("words").getString("doneText"))
     assertFalse(m.getBoolean("rtl"))
     assertFalse(m.getBoolean("calm"))
   }

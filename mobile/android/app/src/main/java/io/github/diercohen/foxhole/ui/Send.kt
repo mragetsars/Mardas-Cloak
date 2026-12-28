@@ -105,7 +105,7 @@ fun ColumnScope.AddAccount(nav: Nav) {
   LockOrb(R.drawable.ic_user)
   Title(w.t("Add a Mozilla account"), BlockLook.DIALOG)
   val own = w.t(
-    """<button class="choice primary" type="button" data-act="addAccount" data-arg="mozilla">{}<span><b>Sign in to a Mozilla account</b> <span>Mozilla's own page opens in Foxhole. Nothing to allow, and no Firefox needed.</span></span></button>{}""",
+    """<button class="choice primary" type="button" data-act="addAccount" data-arg="mozilla">{}<span><b>Sign in to a Mozilla account</b> <span>Mozilla's own page opens in Mardas Cloak. Nothing to allow, and no Firefox needed.</span></span></button>{}""",
     "", "",
   )
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -114,7 +114,7 @@ fun ColumnScope.AddAccount(nav: Nav) {
       Client.fire("addAccount", "mozilla")
     }
     // the sign-in of a device that's signed in already, sent here as a TV gets its own (tvModal)
-    Choice(R.drawable.ic_monitor, w.t("Sign in from another device"), w.t("Foxhole on your computer, phone or TV, signed in, sends its sign-in here: with a QR code, or a 6-character code.")) {
+    Choice(R.drawable.ic_monitor, w.t("Sign in from another device"), w.t("Mardas Cloak on your computer, phone or TV, signed in, sends its sign-in here: with a QR code, or a 6-character code.")) {
       nav.hide(DialogId.ADD)
       nav.show(DialogId.TV_WAIT)
     }
@@ -160,8 +160,8 @@ fun ColumnScope.Logout(s: State, nav: Nav) {
   val name = a.email ?: if (a.firefox) w.t("Firefox's account") else w.t("this account")
   Title(esc(if (a.firefox) w.t("Stop using Firefox's sign-in?") else w.t("Sign out of {}?", name)), BlockLook.DIALOG)
   CssText(
-    if (a.firefox) w.t("Foxhole stops using {}. Firefox itself stays signed in, and you can add it again any time.", name)
-    else w.t("Foxhole signs out of it and forgets it. You can sign in again any time."),
+    if (a.firefox) w.t("Mardas Cloak stops using {}. Firefox itself stays signed in, and you can add it again any time.", name)
+    else w.t("Mardas Cloak signs out of it and forgets it. You can sign in again any time."),
     style = blockText(BlockLook.DIALOG, null).copy(textAlign = TextAlign.Center),
   )
   Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -240,7 +240,7 @@ fun ColumnScope.TvSend(s: State, nav: Nav) {
       // what a TV waiting for them alone got, from Sign in a TV or phone: the bridge and relay's dialog, in its purple
       if (!got.optBoolean("account") && !relay) d.gotRelay = true
       val both = got.optBoolean("bridge") && got.optBoolean("relay")
-      val old = got.optBoolean("old") // an older Foxhole there left the bridge
+      val old = got.optBoolean("old") // an older Mardas Cloak there left the bridge
       val said = when {
         !got.optBoolean("account") && both -> w.t("{} has your bridge and VPN relay now.", name)
         !got.optBoolean("account") && got.optBoolean("relay") -> w.t("{} has your VPN relay now.", name)
@@ -250,7 +250,7 @@ fun ColumnScope.TvSend(s: State, nav: Nav) {
         got.optBoolean("bridge") -> w.t("{} is signed in, with your bridge.", name)
         else -> w.t("{} is signed in.", name)
       }
-      d.note = Note("ok", if (old) "$said ${w.t("Its Foxhole is older and left the bridge: update Foxhole there, then send again.")}" else said)
+      d.note = Note("ok", if (old) "$said ${w.t("Its Mardas Cloak is older and left the bridge: update Mardas Cloak there, then send again.")}" else said)
       d.sending = false
       delay(if (old) 8000 else 2500)
       nav.hide(DialogId.TVSEND)
@@ -265,7 +265,7 @@ fun ColumnScope.TvSend(s: State, nav: Nav) {
   }
   // opened: what it says first, and a QR code's link (scanned with the camera app) sent at once
   LaunchedEffect(d.opened) {
-    d.note = if (relay || accts.isNotEmpty()) null else Note("", w.t("Sign in to a Mozilla account on this device first: Foxhole sends the other one a sign-in of it."))
+    d.note = if (relay || accts.isNotEmpty()) null else Note("", w.t("Sign in to a Mozilla account on this device first: Mardas Cloak sends the other one a sign-in of it."))
     d.link?.let { send(mapOf("link" to it)) }
   }
   // what's waiting here, looked for again every 4 s while there's none
@@ -283,7 +283,7 @@ fun ColumnScope.TvSend(s: State, nav: Nav) {
     }
   }
   val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-    if (ok) d.scanning = true else d.note = Note("error", w.t("Foxhole isn't allowed to use the camera. Type the code instead."))
+    if (ok) d.scanning = true else d.note = Note("error", w.t("Mardas Cloak isn't allowed to use the camera. Type the code instead."))
   }
   LaunchedEffect(d.scanning) { if (d.scanning) d.note = Note("", w.t("Point the camera at the QR code on the other screen.")) }
 
@@ -299,9 +299,9 @@ fun ColumnScope.TvSend(s: State, nav: Nav) {
     BlockLook.DIALOG,
   )
   CssText(
-    if (bridgeOnly) w.t("On the TV or phone, open Foxhole, then Settings → Bridge → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.")
-    else if (relay) w.t("On the TV or phone, open Foxhole, then Settings → Relay → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.")
-    else w.t("Open Foxhole on the TV: it shows a QR code and a 6-character code. On a phone or computer, pick Sign in from another device, where it asks to sign in. Scan the QR code, or type the code."),
+    if (bridgeOnly) w.t("On the TV or phone, open Mardas Cloak, then Settings → Bridge → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.")
+    else if (relay) w.t("On the TV or phone, open Mardas Cloak, then Settings → Relay → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.")
+    else w.t("Open Mardas Cloak on the TV: it shows a QR code and a 6-character code. On a phone or computer, pick Sign in from another device, where it asks to sign in. Scan the QR code, or type the code."),
     style = blockText(BlockLook.DIALOG, null).copy(textAlign = TextAlign.Center),
   )
   // .tv-nets: this device's network, and what's waiting on it
@@ -355,7 +355,7 @@ fun ColumnScope.TvSend(s: State, nav: Nav) {
     if (TV_LINK.matches(read)) {
       d.scanning = false
       send(mapOf("link" to read))
-    } else if (d.note?.tone != "warn") d.note = Note("warn", w.t("That isn't one of Foxhole's QR codes."))
+    } else if (d.note?.tone != "warn") d.note = Note("warn", w.t("That isn't one of Mardas Cloak's QR codes."))
   }
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
     TextBox(
@@ -397,7 +397,7 @@ private fun NetLine(icon: Int, html: String, ink: Color, warn: Boolean, onTap: (
  * goes to `onRead`.
  */
 @Composable
-private fun Scanner(onRead: (String) -> Unit) {
+internal fun Scanner(onRead: (String) -> Unit) {
   val ctx = LocalContext.current
   val owner = LocalActivity.current as? LifecycleOwner ?: return
   val read by rememberUpdatedState(onRead)

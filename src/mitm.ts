@@ -7,7 +7,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { isIP } from "node:net";
 import { dirname, join } from "node:path";
 import tls from "node:tls";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 // ── DER, as much as a certificate needs ─────────────────────────────────────────────────────
 

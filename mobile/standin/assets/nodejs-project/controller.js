@@ -1,4 +1,4 @@
-// The stand-in core (NATIVE-UI.md): in place of gui/controller.js in a test build (gradlew -Pstandin, debug only),
+// The stand-in core (NATIVE-UI.md): in place of src/application/controller.js in a test build (gradlew -Pstandin, debug only),
 // fixed states for the native screens and the window to be checked side by side. Never shipped.
 //
 // The states are switched from the computer, over a local port:
@@ -363,7 +363,7 @@ const STATES = {
     },
   },
   downloading: { update: { version: "10.0.0", auto: true, kind: "apk", phase: "downloading", progress: 42, via: "direct", ready: false, error: null, file: null, notes: null } },
-  // an error too long for the toast's two lines: a tap on it opens the Logs at its line (#switch logs it, as the core does)
+  // an error too long for the toast's two lines: a tap on it opens the Logs at its line (switchState logs it, as the core does)
   message: {
     message: {
       tone: "error", id: 7, line: true,
@@ -451,14 +451,29 @@ function splitSummary(sp) {
 }
 
 export class Controller extends EventEmitter {
+  // This core displays fixtures only. Never attach a real store or launch an engine.
+  useConfigs() {}
+  activeLatency() { return null; }
+  downloadWays() { return []; }
+  noticeSeen() { this.#set({ notice: null }); }
+  setPush(push) { this.#set({ split: { push } }); }
+  #attempt = 0;
+  cancelConnect() {
+    ++this.#attempt;
+    this.#set({ busy: false, connecting: null });
+  }
+  connectHub() { return this.connect("HUB"); }
+  config() { return { error: "storage" }; }
+
   #s = base();
   #names = ["off"];
   #openSignIn;
 
   /** `android.openSignIn`: the app's sign-in page opens (mobile/node/main.mjs), as the core's addAccount("mozilla") does. */
-  constructor({ android = null } = {}) {
+  constructor({ android = null, listen = true } = {}) {
     super();
     this.#openSignIn = android?.openSignIn ?? null;
+    if (!listen) return;
     net.createServer((sock) => {
       let buf = "";
       sock.setEncoding("utf8");
@@ -467,7 +482,7 @@ export class Controller extends EventEmitter {
         for (let i; (i = buf.indexOf("\n")) >= 0; ) {
           const line = buf.slice(0, i).trim();
           buf = buf.slice(i + 1);
-          if (line) sock.write(`${this.#switch(line)}\n`);
+          if (line) sock.write(`${this.switchState(line)}\n`);
         }
       });
       sock.on("error", () => {});
@@ -475,7 +490,7 @@ export class Controller extends EventEmitter {
   }
 
   /** "connected low fa {…}": the states named, laid over signed in and off, in turn. */
-  #switch(line) {
+  switchState(line) {
     const s = base();
     const names = [];
     const json = line.indexOf("{");
@@ -500,12 +515,13 @@ export class Controller extends EventEmitter {
     // the sign-in screen closed (hideSignIn), as a state says; up again with the next
     this.#signInClosed = !!s.signInClosed;
     delete s.signInClosed;
+    ++this.#attempt;
     this.#s = s;
     this.#names = names;
     this.#log(`stand-in: ${line}`);
-    // a warning's or error's line is its own text, logged (gui/controller.js)
+    // a warning's or error's line is its own text, logged (src/application/controller.js)
     if (s.message?.line === true) s.message.line = this.#log(s.message.text);
-    // the notification of a bridge's requests run out (gui/controller.js #usageSaid): '{"bridgeOut":{"title":…,"body":…}}'
+    // the notification of a bridge's requests run out (src/application/controller.js #usageSaid): '{"bridgeOut":{"title":…,"body":…}}'
     if (s.bridgeOut) this.emit("bridgeOut", { until: Date.now() + 3600_000, ...s.bridgeOut });
     // and of Fox Knocks Hub moved to another proxy (#tellHub): '{"hubNote":{"title":…,"body":…}}'
     if (s.hubNote) this.emit("hubNote", s.hubNote);
@@ -643,11 +659,14 @@ export class Controller extends EventEmitter {
       return this.emit("change");
     }
     // "Fastest here": the quickest heard (Netherlands, as the states have it), it staying the one picked
+    const attempt = ++this.#attempt;
     const fastest = code === FASTEST;
     const to = fastest ? "NL" : code;
     this.#set({ busy: true, connecting: to, selected: code, message: null });
     await new Promise((r) => setTimeout(r, 1200));
+    if (attempt !== this.#attempt) return false;
     this.#set({ busy: false, connecting: null, active: to, viaFastest: fastest, proxy });
+    return true;
   }
   async power() {
     if (this.#s.active) return this.disconnect();
@@ -670,7 +689,7 @@ export class Controller extends EventEmitter {
   async connectRelay() {
     this.#signInClosed = true;
     this.#set({ settings: { relayOn: true }, offline: null });
-    await this.connect("RELAY");
+    if (!(await this.connect("RELAY"))) return false;
     this.#set({ relayOn: true, global: "RELAY", globalOn: true, relayStats: { relayed: 0, fronted: 0 } });
     return true;
   }
@@ -756,7 +775,8 @@ export class Controller extends EventEmitter {
     return true;
   }
   async disconnect() {
-    this.#set({ busy: true });
+    ++this.#attempt;
+    this.#set({ busy: true, connecting: null });
     await new Promise((r) => setTimeout(r, 400));
     this.#set({ busy: false, active: null, global: null, globalOn: false, proxy: null, relayOn: false, lost: null });
   }

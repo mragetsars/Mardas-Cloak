@@ -138,8 +138,8 @@ fun ColumnScope.Data(s: State, nav: Nav) {
           { IconLabel(R.drawable.ic_chart, w.t("Usage monitor")) },
           when (t.counting) {
             "on" -> page("Which sites spend the VPN's data, kept on this computer for the month.")
-            "paused" -> w.t("Paused till Foxhole restarts.")
-            else -> w.t("Off: Foxhole keeps no list of the sites.")
+            "paused" -> w.t("Paused till Mardas Cloak restarts.")
+            else -> w.t("Off: Mardas Cloak keeps no list of the sites.")
           },
           t.on, w.t("Usage monitor"),
         ) { if (t.on) nav.show(DialogId.COUNT) else then("setCounting", "on") }
@@ -147,7 +147,7 @@ fun ColumnScope.Data(s: State, nav: Nav) {
     }
     // .fine: under the groups, 16 px down; the list's, so not while it's not counted
     if (tf?.on != false) CssText(
-      page("Counted by Foxhole on this computer, the sites' own data only. Your other devices on this account spend the same month's data."),
+      page("Counted by Mardas Cloak on this computer, the sites' own data only. Your other devices on this account spend the same month's data."),
       Modifier.padding(top = 16.dp),
       style = baseText().css(12f, 400, p.ink3, lineHeight = 1.55f),
     )
@@ -238,10 +238,10 @@ fun ColumnScope.CountDialog(nav: Nav) {
   }
   LockOrb(R.drawable.ic_chart)
   Title(w.t("Turn off the usage monitor?"), BlockLook.DIALOG)
-  CssText(page("Foxhole stops counting which sites spend the VPN's data on this computer. Data left still shows: it's Mozilla's own count."), style = text)
+  CssText(page("Mardas Cloak stops counting which sites spend the VPN's data on this computer. Data left still shows: it's Mozilla's own count."), style = text)
   CssText(w.t("Always also forgets this month's list. You can turn it back on here any time."), style = text)
   WrapActions(
-    { Btn(w.t("Till Foxhole restarts"), it) { off("paused") } },
+    { Btn(w.t("Till Mardas Cloak restarts"), it) { off("paused") } },
     { Btn(w.t("Always"), it, primary = true) { off("off") } },
   )
   LinkPill(w.t("Keep it on")) { nav.hide(DialogId.COUNT) }

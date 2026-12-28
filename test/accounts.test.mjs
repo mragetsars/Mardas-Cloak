@@ -59,9 +59,9 @@ assert.equal(next.own.length, 3);
 assert.equal(took.replaced, null, "none replaced");
 assert.deepEqual(withSent({ ...list, lowSeen: { u1: "Dec" } }, took).lowSeen, { u1: "Dec" }, "on the list as it is when it's saved: what changed while Mozilla was asked stays");
 await assert.rejects(takeSent(list, sent("u4", "four@example.com", "d")), /has ended/, "what Mozilla turns down isn't taken: the sender's told why");
-await assert.rejects(takeSent(list, { uid: "u4", email: "four@example.com", refreshToken: "short" }), /isn't a sign-in Foxhole can keep/);
+await assert.rejects(takeSent(list, { uid: "u4", email: "four@example.com", refreshToken: "short" }), /isn't a sign-in Mardas Cloak can keep/);
 alive.add(tok("d"));
-await assert.rejects(takeSent(list, sent("u4", "four\x1b[2J@example.com", "d")), /isn't a sign-in Foxhole can keep/, "nothing a terminal would act on");
+await assert.rejects(takeSent(list, sent("u4", "four\x1b[2J@example.com", "d")), /isn't a sign-in Mardas Cloak can keep/, "nothing a terminal would act on");
 
 // the account's on the list already: a sign-in that still works stays (a full one isn't given up for a VPN-only one)
 alive.add(tok("a"));

@@ -32,7 +32,7 @@ const gh = https.createServer({ key: readFileSync(key), cert: readFileSync(cert)
   if (down) return req.socket.destroy();
   const base = `https://127.0.0.1:${gh.address().port}`;
   if (req.url === "/releases/latest") return res.writeHead(302, { location: `${base}/releases/tag/v${newest}` }).end();
-  if (req.url === "/releases/download/v9.9.9/app.dmg" || req.url === "/releases/download/v9.9.9/Foxhole-9.9.9.AppImage" || req.url === "/releases/download/v9.9.9/phone-and-TV-android-foxhole-9.9.9.apk") return res.writeHead(302, { location: "/cdn/app.dmg" }).end(); // GitHub sends files from elsewhere
+  if (req.url === "/releases/download/v9.9.9/app.dmg" || req.url === "/releases/download/v9.9.9/Mardas-Cloak-9.9.9.AppImage" || req.url === "/releases/download/v9.9.9/phone-and-TV-android-foxhole-9.9.9.apk") return res.writeHead(302, { location: "/cdn/app.dmg" }).end(); // GitHub sends files from elsewhere
   if (req.url === "/releases.atom") return res.writeHead(200).end(`<feed><entry><link href="${base}/releases/tag/v9.9.9"/><content type="html">&lt;ul&gt;&lt;li&gt;New&lt;/li&gt;&lt;/ul&gt;</content></entry></feed>`);
   if (req.url !== "/cdn/app.dmg") return res.writeHead(404).end();
   ranges.push(req.headers.range ?? null);
@@ -60,7 +60,7 @@ const direct = { via: "direct" };
 const vpn = { via: "vpn", proxy: via };
 
 process.env.FOXHOLE_RELEASES = `https://127.0.0.1:${gh.address().port}/releases`;
-const { latest } = await import("./updater.js");
+const { latest } = await import("./dist/application/updater.js");
 const { download } = await import("./dist/ways.js");
 
 assert.equal(await latest(direct), "9.9.9", "the version from /releases/latest's redirect");
@@ -83,7 +83,10 @@ await assert.rejects(download(`${process.env.FOXHOLE_RELEASES}/download/v9.9.9/o
 
 // The Update button, on an AppImage (the kind that needs no system tools): found, downloaded to Downloads, ready, put in on
 // the quit; the file stays there to install by hand until the new version runs
-const { Updater } = await import("./updater.js");
+const { Updater, ASSET } = await import("./dist/application/updater.js");
+assert.equal(ASSET.mac("9.9.9"), "Mardas-Cloak-9.9.9-" + process.arch + ".dmg");
+assert.equal(ASSET.win("9.9.9"), "Mardas-Cloak-9.9.9-setup.exe");
+assert.equal(ASSET.deb("9.9.9"), "foxhole-desktop_9.9.9_amd64.deb");
 const appImage = path.join(dir, "Foxhole.AppImage");
 const downloads = path.join(dir, "Downloads");
 const upd = path.join(dir, "upd");
@@ -99,7 +102,7 @@ assert.deepEqual(u.state(), { version: "9.9.9", auto: true, kind: "appimage", ph
 assert.equal(await u.update(), true, "the button's download ends ready");
 assert.ok(phases.includes("downloading vpn") && phases.includes("downloading direct") && phases.includes("installing direct"), "the window sees it download (by one way, then the next), then install");
 assert.equal(u.state().via, null, "and no way once it's done");
-const saved = path.join(downloads, "Foxhole-9.9.9.AppImage");
+const saved = path.join(downloads, "Mardas-Cloak-9.9.9.AppImage");
 assert.equal(u.state().file, saved, "the file is in Downloads");
 assert.equal(readFileSync(appImage, "utf8"), "the old version", "nothing changes before the quit");
 assert.equal(u.install({ relaunch: true }), false, "the app relaunches itself (from the AppImage's file)");
@@ -168,7 +171,7 @@ assert.equal(w.installByHand(), false);
   newest = "9.9.9";
   assert.equal(await s.update(), true);
   assert.equal(s.state().version, "9.9.9", "the latest is asked for again at the press");
-  assert.ok(existsSync(path.join(dir, "stale", "Foxhole-9.9.9.AppImage")), "and it's the one downloaded");
+  assert.ok(existsSync(path.join(dir, "stale", "Mardas-Cloak-9.9.9.AppImage")), "and it's the one downloaded");
 }
 
 // no way gets to GitHub, and nothing came: the error says which ways were tried
@@ -211,7 +214,7 @@ if (process.platform !== "win32") {
   const flag = path.join(dir, "after-exit");
   const child = spawn(process.execPath, ["--input-type=module", "-e", `
     import { existsSync } from "node:fs";
-    import { afterExit } from ${JSON.stringify(new URL("./updater.js", import.meta.url).href)};
+    import { afterExit } from ${JSON.stringify(new URL("./dist/application/updater.js", import.meta.url).href)};
     afterExit(["sh", "-c", 'touch "$0"', ${JSON.stringify(flag)}]);
     setTimeout(() => process.exit(existsSync(${JSON.stringify(flag)}) ? 1 : 0), 700);`], { stdio: "inherit" });
   assert.equal(await new Promise((r) => child.on("exit", r)), 0, "not while it runs");

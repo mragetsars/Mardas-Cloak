@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.HOME = process.env.USERPROFILE = mkdtempSync(join(tmpdir(), "foxhole-gui-push-")); // userHome()
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const { pushOn, currentSplit } = await import("./dist/split.js");
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 const kept = () => JSON.parse(readFileSync(join(process.env.HOME, ".config", "foxhole-vpn", "settings.json"), "utf8")).split;

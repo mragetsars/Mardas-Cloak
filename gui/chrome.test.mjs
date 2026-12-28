@@ -75,11 +75,11 @@ app.whenReady().then(async () => {
       // A hidden window can suspend the CSS color transition between themes.
       for (const effect of selected.getAnimations()) if (effect.transitionProperty === "color") effect.finish();
       const active = getComputedStyle(selected);
-      const mark = document.querySelector("#fox path");
-      return [mark.getAttribute("fill-rule"), mark.getAttribute("fill"), thumb.backgroundImage,
+      const mark = document.querySelector("#cloak path");
+      return [mark.closest("symbol").getAttribute("viewBox"), mark.getAttribute("fill"), thumb.backgroundImage,
         thumb.backgroundColor, active.color, !!document.querySelector('.connection > .connection-fox[aria-hidden="true"]')];
     })()`);
-    assert.deepEqual(brand, ["evenodd", "#ff7139", "none",
+    assert.deepEqual(brand, ["0 0 1024 1024", "#742bf4", "none",
       mode === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)",
       mode === "dark" ? "rgb(237, 237, 237)" : "rgb(23, 23, 23)", true]);
     // A working proxy or a system tunnel wakes the fox. Busy, blocked and lost

@@ -56,7 +56,7 @@ globalThis.fetch = async (url) => {
 };
 const fxa = (status, errno, message) => () => Response.json({ code: status, errno, error: "Error", message }, { status });
 
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 (await import("./dist/guardian.js")).useDirect((url, init) => fetch(url, init)); // Mozilla, directly: the fetch() stood in for above
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 const auth = () => c.state().auth;

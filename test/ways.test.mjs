@@ -254,6 +254,11 @@ assert.ok(readFileSync(file("g")).equals(blob), "the last way isn't given up on"
   const local = http.createServer().on("connect", (req, client) => {
     connects.push(req.url);
     const up = net.connect(ghPort, "127.0.0.1", () => (client.write("HTTP/1.1 200 Connection established\r\n\r\n"), up.pipe(client).pipe(up)));
+    // CONNECT hands the socket to the test proxy. Either end can reset after a redirect.
+    client.on("error", error => {
+      up.destroy();
+      if (error.code !== "ECONNRESET") throw error;
+    });
     up.on("error", () => client.destroy());
   });
   const localPort = await listen(local);

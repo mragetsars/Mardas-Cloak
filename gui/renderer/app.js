@@ -80,6 +80,7 @@ function localize(s) {
   }
   for (const k of ["message", "splitNote", "shieldNote", "settingsNote", "notice", "pw", "auth", "tvWait", "share", "update", "smartDns", "smartRouter"])
     if (s[k]) for (const f of ["text", "title", "error"]) if (typeof s[k][f] === "string") s[k][f] = tr(s[k][f]);
+  if (s.configs && s.message && /^(Config |Checking the config|Proxy port )/.test(s.message.text)) s.message.text = configWords(s.message.text);
   for (const k of ["listError", "splitSummary"]) s[k] = tr(s[k]);
   if (s.share?.what) s.share.what = s.share.what.map(tr);
   for (const u of [s.usage, ...(s.accounts ?? []).map((a) => a.usage)]) if (u) (u.reset = tr(u.reset)), (u.runsOut = tr(u.runsOut));
@@ -141,7 +142,7 @@ document.body.dataset.platform = fh.platform;
 const markInactive = () => document.body.toggleAttribute("data-inactive", !document.hasFocus());
 addEventListener("focus", markInactive);
 addEventListener("blur", markInactive);
-const WIN = fh.platform === "win32"; // an update goes in by its installer, in its window, once Foxhole has closed (updater.js)
+const WIN = fh.platform === "win32"; // an update goes in by its installer, in its window, once Mardas Cloak has closed (updater.js)
 const DEVICE = t`computer`; // this device, in the words that name it ("this {}")
 
 // Reduced motion follows the system until the first settings snapshot arrives.
@@ -186,7 +187,8 @@ const RELAY = "RELAY"; // the Relay "location" (controller.js): the web through 
 const FASTEST = "FASTEST"; // "Fastest here" (servercheck.ts FASTEST_CODE): whichever answers here quickest, picked as it connects
 const HUB = "HUB"; // "Fox Knocks Hub" (serverlist.ts HUB_CODE): wherever Firefox VPN's network sends you from here (or the hub's proxies); no country's flag
 const flag = (code) =>
-  code === RELAY ? `<span class="flag relay">${icon("relay")}</span>`
+  code?.startsWith("cfg-") ? `<span class="cfg-icon">${icon("plug")}</span>`
+  : code === RELAY ? `<span class="flag relay">${icon("relay")}</span>`
   : code === FASTEST ? `<span class="flag fastest">${icon("bolt")}</span>`
   : code === HUB ? `<span class="flag hub"><img src="${flagSrc(code)}" alt=""></span>` // Firefox's logo, flags/hub.svg
   : FLAGS.has(code) ? `<span class="flag"><img src="${flagSrc(code)}" alt=""></span>` : `<span class="flag code">${esc(code)}</span>`;
@@ -251,7 +253,7 @@ function flash(btn, html) {
   }, 1400);
 }
 
-const country = (code) => S.countries.find((c) => c.code === code);
+const country = (code) => S.countries.find((c) => c.code === code) ?? S.configs?.rows.find(r => r.code === code);
 
 function phase() {
   if (S.restoring || S.busy) return "busy";
@@ -262,7 +264,7 @@ function render() {
   const ph = phase();
   put(document.body.dataset, "phase", ph);
   document.body.toggleAttribute("data-relay", S.relayOn); // purple, where Firefox VPN is mint and pink
-  document.body.toggleAttribute("data-lost", !!S.lost && ph !== "busy");
+  document.body.toggleAttribute("data-lost", (!!S.lost || !!S.configStopped) && ph !== "busy");
   document.body.toggleAttribute("data-blocking", !!S.killSwitch?.blocking);
   document.body.toggleAttribute("data-signin", !!S.signInOpen); // a way's Manage, and what it opens, over the sign-in screen (style.css)
   renderHeader();
@@ -316,30 +318,30 @@ function renderHeader() {
     avatarsAsked = S.avatars;
     void act("avatars").then((m) => ((avatars = m ?? {}), renderHeader(), renderAccounts()));
   }
-  section("head", [S.email, S.usage, S.update, S.version, S.relayStats, Object.keys(avatars).length, !!S.guest, updateAsked], () => {
+  const config = S.configs?.rows.find(r => r.code === (S.active ?? S.selected));
+  const balance = quotaView(configBalance(S));
+  section("head", [balance, config?.protocol, !!S.active, S.email, S.usage, S.update, S.version, S.relayStats, Object.keys(avatars).length, !!S.guest, updateAsked], () => {
     const u = S.usage;
     const r = S.relayStats; // relay mode: its requests instead of Firefox VPN's data
-    $("#ver").textContent = `v${S.version}`;
     $("#about-ver").textContent = S.version;
     $("#acct-avatar").innerHTML = avatar(S.email);
-    $("#acct-name").textContent = S.email || (S.guest ? t`Sign in` : t`Mozilla account`);
-    if (S.guest) {
-      $("#account").removeAttribute("aria-controls");
-      $("#account").removeAttribute("aria-expanded");
-    } else {
-      attr($("#account"), "aria-controls", "sheet-settings");
-      attr($("#account"), "aria-expanded", String(openSheet === "settings" && accountPanel));
-    }
-    $("#account").ariaLabel = $("#account").title = S.guest ? t`Sign in` : t`Account and settings`; // signed out, it brings the sign-in screen up
+    $("#acct-name").textContent = S.email || (S.guest ? t`Account` : t`Mozilla account`);
+    $("#account").ariaLabel = $("#account").title = t`Account`;
     $("#data-k").textContent = r ? t`Relay` : t`Data`;
     $("#data-v").textContent = r ? t`${r.relayed.toLocaleString()} sent` : !u ? "—" : u.unlimited ? t`Unlimited data` : t`${u.left} left`;
     $("#data-chip").title = r
-      ? t`${r.relayed.toLocaleString()} requests through your relay and ${r.fronted.toLocaleString()} straight to Google since Foxhole started. Google allows about 20,000 relayed a day.`
+      ? t`${r.relayed.toLocaleString()} requests through your relay and ${r.fronted.toLocaleString()} straight to Google since Mardas Cloak started. Google allows about 20,000 relayed a day.`
       : dataLeft(u) + (u?.runsOut ? t` At this rate it runs out around ${u.runsOut}.` : "");
     const part = r ? Math.max(0, 1 - r.relayed / 20000) : !u ? 0 : u.unlimited ? 1 : u.fraction;
     $("#data-ring").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - part));
     $("#data-chip").classList.toggle("unmetered", !r && !!u?.unlimited);
     $("#data-chip").ariaLabel = r ? `${$("#data-k").textContent} · ${$("#data-v").textContent}` : dataLeft(u);
+    if (config && (S.active || balance)) {
+      $("#data-v").textContent = balance?.label ?? config.protocol;
+      $("#data-chip").ariaLabel = $("#data-chip").title = balance?.detail ?? configWords("monitor");
+      $("#data-ring").style.strokeDashoffset = String(CIRCUMFERENCE * (1 - (balance?.fraction ?? 0)));
+      $("#data-chip").classList.remove("unmetered");
+    }
     // The title bar shows download progress, then offers to install or restart.
     const up = S.update;
     const pill = $("#update");
@@ -355,15 +357,15 @@ function renderHeader() {
     // the way the download goes (updater.js): directly, else through Firefox VPN, else the relay
     const via = up?.via === "vpn" ? t`through Firefox VPN` : up?.via === "bridge" ? t`through your bridge` : up?.via === "relay" ? t`through your relay` : up?.via === "direct" ? t`directly` : "";
     pill.title = !up ? "" : up.error ? t`Couldn't update: ${up.error}`
-      : up.ready ? (WIN ? t`Foxhole ${up.version} is downloaded: install it to switch to it` : t`Foxhole ${up.version} is ready: restart to switch to it`)
-      : up.phase === "downloading" && via ? t`Downloading Foxhole ${up.version} ${via}` : t`Foxhole ${up.version} is out`;
+      : up.ready ? (WIN ? t`Mardas Cloak ${up.version} is downloaded: install it to switch to it` : t`Mardas Cloak ${up.version} is ready: restart to switch to it`)
+      : up.phase === "downloading" && via ? t`Downloading Mardas Cloak ${up.version} ${via}` : t`Mardas Cloak ${up.version} is out`;
     $("#update span").textContent = !up ? "" : asked ? t`Starting download…` : updateWords(up, t`Update to ${up.version}`);
     const page = t`<span class="link" data-open="releases">download page</span>`;
     $("#about-update").innerHTML = !up
       ? t`Firefox's free VPN for your whole system. Unofficial, not affiliated with Mozilla.`
       : !up.auto ? t`Version ${esc(up.version)} is out. <span class="link" id="get-update">Download it</span>`
       : up.ready && WIN ? t`Version ${esc(up.version)} is downloaded${up.error ? t`, but couldn't be installed: ${esc(up.error)}` : ""}. <span class="link" id="get-update">${up.error ? t`Try again` : t`Install it`}</span>`
-      : up.ready ? t`Version ${esc(up.version)} is ready: restart Foxhole to switch to it. <span class="link" id="get-update">Restart now</span>`
+      : up.ready ? t`Version ${esc(up.version)} is ready: restart Mardas Cloak to switch to it. <span class="link" id="get-update">Restart now</span>`
       : up.phase === "downloading" && up.waiting && !up.progress && via ? t`Starting the download of version ${esc(up.version)} ${via}…`
       : up.phase === "downloading" && via ? t`Downloading version ${esc(up.version)} ${via} · ${up.progress ?? 0}%…`
       : up.phase === "downloading" ? t`Downloading version ${esc(up.version)} · ${up.progress ?? 0}%…`
@@ -388,7 +390,7 @@ function fitBar() {
     if (need > bar.getBoundingClientRect().width + 0.5) bar.classList.add(step);
   }
   renderUpdateTip(); // the button moved with the rest, or lost or found its words
-  renderVerTip(); // the version hidden or shown, the brand moved
+  renderVerTip(); // Reposition the popover after fitting the title bar.
 }
 const barWatch = new ResizeObserver(fitBar);
 barWatch.observe($(".titlebar")); // the window's width
@@ -423,7 +425,7 @@ function renderUpdateTip() {
   const bare = getComputedStyle($("#update span")).display === "none"; // the button without its words
   const on = tipSettled && !!up && bare && S.auth.stage === "ready" && localStorage.getItem(TIP_CLOSED) !== up.version && !covered;
   if (up) {
-    put($("#update-tip-title"), "textContent", t`Foxhole ${up.version} is out`);
+    put($("#update-tip-title"), "textContent", t`Mardas Cloak ${up.version} is out`);
     put($("#update-tip-action"), "textContent", updateWords(up, t`Update now`));
   }
   if (on) placeTip(tip, $("#update"));
@@ -455,21 +457,17 @@ function closeTip() {
 
 // ── The brand's popover ────────────────────────────────────────────────────────────────────
 
-// Where the bar hides the version (dashboard.css's narrow window, or fitBar's tight bar), a click on the brand (the logo
-// or the wordmark: one button) opens a popover under it that says it, laid out as the Update button's (placeTip). A
-// click on it again, or anywhere but the popover, or Escape closes it, as Radix's Popover; so does a sheet, a dialog or
-// the sign-in screen coming up, or the version showing again. Where the version shows, the brand is the bar's, to drag
-// the window by.
+// Keep the title bar to the brand name. The logo and wordmark reveal the version on demand.
 let verOpen = false;
 
 function renderVerTip() {
   if (!S) return;
   const tip = $("#ver-tip");
   const brand = $("#brand-btn");
-  const bare = getComputedStyle($("#ver")).display === "none" && brand.getClientRects().length > 0; // the brand without it
+  const visible = brand.getClientRects().length > 0;
   const covered = $("#scrim").classList.contains("on") || !!document.querySelector(".modal.on, .overlay.on");
-  if (!bare || covered) verOpen = false;
-  put(brand, "disabled", !bare);
+  if (!visible || covered) verOpen = false;
+  put(brand, "disabled", !visible);
   attr(brand, "aria-expanded", String(verOpen));
   put($("#ver-tip-ver"), "textContent", t`Version ${S.version}`);
   if (verOpen) placeTip(tip, brand);
@@ -494,8 +492,10 @@ for (const el of [$("#scrim"), $("#toast"), ...document.querySelectorAll(".sheet
 // ── Connection status and controls ────────────────────────────────────────────────────────────
 
 function renderHero(ph) {
-  const c = country(S.connecting ?? S.global ?? S.active ?? S.selected);
-  const where = c ? `${c.code === FASTEST ? icon("bolt") : flagInline(c.code)}${esc(c.name)}` : "";
+  const target = S.connecting ?? S.global ?? S.active ?? S.selected;
+  document.body.toggleAttribute("data-config", !!target?.startsWith("cfg-"));
+  const c = country(target);
+  const where = c ? `${c.code === FASTEST ? icon("bolt") : flagInline(c.flag ?? c.code)}${esc(c.name)}` : "";
   // "Fox Knocks Hub" has no country: where it comes out, once that's known (its row's `exit`), "for now!" while it's
   // what's connected, else where it came out last time
   const exit = c?.code === HUB ? c.exit : null;
@@ -529,12 +529,13 @@ function renderHero(ph) {
   // The proxy can still be running after a tunnel failure.
   else if (S.killSwitch?.blocking && S.active) [title, sub, label] = [t`Internet blocked`, t`Kill switch`, t`Disconnect`];
   // connected, but the internet's gone (controller.js #lose): it carries on by itself once it's back
+  else if (S.configStopped) [title, sub, label] = [configWords("stopped"), configWords("retry"), t`Disconnect`];
   else if (S.lost) {
     const cut = S.lost === "cut";
     title = cut ? t`International internet looks cut off` : t`You're offline`;
     sub = S.relayOn
-      ? cut ? t`Foxhole reconnects through your relay by itself once it's back` : t`Foxhole reconnects through your relay by itself once you're back online`
-      : cut ? t`Foxhole reconnects to ${where} by itself once it's back` : t`Foxhole reconnects to ${where} by itself once you're back online`;
+      ? cut ? t`Mardas Cloak reconnects through your relay by itself once it's back` : t`Mardas Cloak reconnects through your relay by itself once you're back online`
+      : cut ? t`Mardas Cloak reconnects to ${where} by itself once it's back` : t`Mardas Cloak reconnects to ${where} by itself once you're back online`;
     label = t`Disconnect`;
   }
   // relay mode carries the web only: the rest goes direct, so it isn't "fully protected"
@@ -675,9 +676,6 @@ addEventListener("focus", serversOnScreen);
 
 // ── Locations ──────────────────────────────────────────────────────────────────────────────
 
-// Match Persian and Arabic keyboards with or without a space or ZWNJ.
-const searchKey = (text) => text.toLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک").replace(/[\s\u200c]/g, "");
-
 function clearSearch() {
   $("#search").value = "";
   renderList();
@@ -747,11 +745,19 @@ function patchLocations(list, shown, last, separator) {
 
 const SORTS = ["free", "name", "speed"]; // index.html #loc-sort's, in its order (controller.js setSort)
 
+let configPanel;
 function renderList() {
   const raw = $("#search").value;
   const q = raw.trim();
   const match = searchKey(q);
   $("#clear-search").hidden = !raw;
+  if (S.configs) {
+    configPanel ??= createConfigPanel({
+      rail: $("#sheet-locations"), search: $("#search"), heading: $(".loc-head h2"),
+      act, section, renderList, readState: () => S,
+    });
+    if (configPanel.render(match)) return;
+  }
   // how they're listed: the core sends them in that order (controller.js #shownRows), the relay first
   const by = S.settings?.sort ?? "speed"; // the quickest here first, unless another's picked
   section("loc-sort", [by], () => {
@@ -947,8 +953,8 @@ function bridgeTip(tag) {
     // a hub proxy through the bridge (servercheck.ts: `hub` too): always so signed out (controller.js #guestHub), else
     // where the network blocks the hub's proxies as it does Firefox VPN's servers
     const c = country(tipTag.closest(".row")?.dataset.code ?? S.active ?? S.selected);
-    $("#bridge-tip .words > span").textContent = !c?.here?.hub ? t`This network blocks Firefox VPN's servers for this location. Foxhole reaches them through your bridge, your own Cloudflare Worker, which the network lets through.`
-      : S.guest ? t`Without a Mozilla account, Fox Knocks Hub's proxies go through your bridge, your own Cloudflare Worker: the network sees it, not them.` : t`This network blocks Firefox VPN's servers and the hub's proxies here. Foxhole reaches the hub's through your bridge, your own Cloudflare Worker, which the network lets through.`;
+    $("#bridge-tip .words > span").textContent = !c?.here?.hub ? t`This network blocks Firefox VPN's servers for this location. Mardas Cloak reaches them through your bridge, your own Cloudflare Worker, which the network lets through.`
+      : S.guest ? t`Without a Mozilla account, Fox Knocks Hub's proxies go through your bridge, your own Cloudflare Worker: the network sees it, not them.` : t`This network blocks Firefox VPN's servers and the hub's proxies here. Mardas Cloak reaches the hub's through your bridge, your own Cloudflare Worker, which the network lets through.`;
     placeNote(tip, tipTag);
   }
   tip.classList.toggle("on", !!tipTag);
@@ -1013,7 +1019,7 @@ function relayIntro() {
 /** A way's Manage over Settings (Settings → Bridge's or Relay's), from a news post's button (goPlace). */
 function goSetUp(kind) {
   closeSheet();
-  showSheet("settings");
+  showSheet("account");
   waysOpen(kind);
 }
 
@@ -1076,7 +1082,7 @@ function renderNews() {
     if (!S.news || S.news === newsOpen) return;
     $("#notice-modal").classList.remove("relay");
     $("#notice-modal use").setAttribute("href", "#i-spark");
-    $("#notice-title").textContent = t`News from Foxhole`;
+    $("#notice-title").textContent = t`News from Mardas Cloak`;
     $("#notice-text").textContent = newsOpen = S.news;
     accountNotice = false;
     if (motionOpen) motionSaid = motionOpen = false;
@@ -1160,7 +1166,7 @@ function renderBridgeUpdate() {
     $("#bridgeup-modal .lock-orb use").setAttribute("href", due.length ? "#i-up" : "#i-check");
     $("#bridgeup-title").textContent = due.length ? t`Update your bridge` : t`Your bridge is up to date`;
     $("#bridgeup-why").textContent = !due.length ? t`Its Worker has the new code: there's nothing more to do.`
-      : [u.why || t`Its Worker needs new code to keep working.`, u.stop && t`Foxhole doesn't use it till it's updated.`].filter(Boolean).join(" ");
+      : [u.why || t`Its Worker needs new code to keep working.`, u.stop && t`Mardas Cloak doesn't use it till it's updated.`].filter(Boolean).join(" ");
     setHtml($("#bridgeup-list"), u.bridges.map((b) =>
       `<li><svg class="brand"><use href="#i-cloudflare"/></svg><span class="mono" dir="ltr" title="${esc(b.host)}">${esc(b.host)}</span>`
       + (b.due ? `<button class="mini-btn" type="button" data-act="bridgeCode" data-arg="${esc(b.host)}" data-copied>${icon("copy")}${t`Copy its code`}</button>`
@@ -1215,10 +1221,10 @@ function renderRelayTest() {
     modal.dataset.tone = r.tone ?? "busy";
     $("#relaytest-title").textContent = r.tone ? tr(r.title) : t`Checking your relay…`;
     $("#relaytest-from").textContent =
-      r.via === "device" && r.bridge ? (r.from ? t`Your bridge and VPN relay came from ${r.from}. First, Foxhole checks that the relay works, and how steadily.` : t`Your bridge and VPN relay came from another device. First, Foxhole checks that the relay works, and how steadily.`)
-      : r.via === "device" ? (r.from ? t`Your VPN relay came from ${r.from}. First, Foxhole checks that it works, and how steadily.` : t`Your VPN relay came from another device. First, Foxhole checks that it works, and how steadily.`)
-      : r.via === "import" ? t`Your VPN relay came with the settings you imported. First, Foxhole checks that it works, and how steadily.`
-      : t`Your VPN relay is set up. First, Foxhole checks that it works, and how steadily.`;
+      r.via === "device" && r.bridge ? (r.from ? t`Your bridge and VPN relay came from ${r.from}. First, Mardas Cloak checks that the relay works, and how steadily.` : t`Your bridge and VPN relay came from another device. First, Mardas Cloak checks that the relay works, and how steadily.`)
+      : r.via === "device" ? (r.from ? t`Your VPN relay came from ${r.from}. First, Mardas Cloak checks that it works, and how steadily.` : t`Your VPN relay came from another device. First, Mardas Cloak checks that it works, and how steadily.`)
+      : r.via === "import" ? t`Your VPN relay came with the settings you imported. First, Mardas Cloak checks that it works, and how steadily.`
+      : t`Your VPN relay is set up. First, Mardas Cloak checks that it works, and how steadily.`;
     $("#relaytest-steps").innerHTML = relaySteps(r);
     $("#relaytest-text").textContent = !r.tone ? "" : tr(r.text);
     // an old script: its update's the way on (a check again would find it as old)
@@ -1306,16 +1312,16 @@ function renderOffline() {
     modal.classList.toggle("on", !!o);
     if (!o) return void (offlineTries = 0);
     const c = o.code ? country(o.code) : null;
-    const where = !c ? "" : c.code === RELAY ? t`your relay` : `${flagInline(c.code)}${esc(c.name)}`; // HTML: with its flag
+    const where = !c ? "" : c.code === RELAY ? t`your relay` : `${flagInline(c.flag ?? c.code)}${esc(c.name)}`; // HTML: with its flag
     const cut = o.why === "cut";
     $("#offline-title").textContent = cut ? t`International internet looks cut off` : t`You're offline`;
     $("#offline-why").textContent = cut
-      ? t`Your country's own sites open, but nothing abroad does, so the VPN can't connect. It isn't your Wi-Fi, nor Foxhole.`
-      : t`Foxhole can't reach the internet. ${ONLINE_HOW}`;
+      ? t`Your country's own sites open, but nothing abroad does, so the VPN can't connect. It isn't your Wi-Fi, nor Mardas Cloak.`
+      : t`Mardas Cloak can't reach the internet. ${ONLINE_HOW}`;
     const still = cut ? (o.tries ? t`Still cut off.` : t`Waiting for it to come back…`) : o.tries ? t`Still offline.` : t`Waiting for the internet…`;
     const then = cut
-      ? where ? t`Foxhole connects to ${where} as soon as it's back.` : t`Foxhole connects as soon as it's back.`
-      : where ? t`Foxhole connects to ${where} as soon as you're back online.` : t`Foxhole connects as soon as you're back online.`;
+      ? where ? t`Mardas Cloak connects to ${where} as soon as it's back.` : t`Mardas Cloak connects as soon as it's back.`
+      : where ? t`Mardas Cloak connects to ${where} as soon as you're back online.` : t`Mardas Cloak connects as soon as you're back online.`;
     $("#offline-note").innerHTML = o.checking ? t`Checking…` : `${still} ${then}`;
     $("#offline-retry").disabled = !!o.checking;
     if (wasOpen && o.tries > offlineTries) replay($("#offline-modal .box"), "shake");
@@ -1373,15 +1379,18 @@ async function drawData() {
   if (openSheet !== "data" || document.hidden) return;
   const tf = await act("traffic", showHidden);
   if (openSheet !== "data" || document.hidden) return;
-  const u = S.usage;
+  const balance = quotaView(configBalance(S));
+  const u = balance || S.active?.startsWith("cfg-") ? null : S.usage;
   const on = tf.counting === "on"; // Usage monitor: not on, no list (controller.js traffic)
   $("#data-left").innerHTML = !u ? t`Not known yet <small>till connected</small>` : u.unlimited ? t`Unlimited` : t`${esc(u.left)} left <small>of ${esc(u.max)}${u.reset ? t` · resets ${esc(u.reset)}` : ""}</small>`;
+  if (balance) $("#data-left").innerHTML = esc(balance.label) + " <small>" + esc(balance.info) + "</small>";
+  else if (S.active?.startsWith("cfg-")) $("#data-left").textContent = configWords("monitor");
   $("#data-pace").hidden = !!u?.unlimited;
   $("#data-pace").dataset.tone = u?.runsOut ? "warn" : "";
   $("#data-pace").textContent = u?.runsOut ? (on ? t`At this rate it runs out around ${u.runsOut}: send big sites direct below.` : t`At this rate it runs out around ${u.runsOut}.`) : u?.reset ? t`At this rate it lasts till it resets.` : "";
   $("#data-count").classList.toggle("on", on);
   $("#data-count").setAttribute("aria-checked", String(on));
-  $("#data-count-hint").textContent = on ? t`Which sites spend the VPN's data, kept on this computer for the month.` : tf.counting === "paused" ? t`Paused till Foxhole restarts.` : t`Off: Foxhole keeps no list of the sites.`;
+  $("#data-count-hint").textContent = on ? t`Which sites spend the VPN's data, kept on this computer for the month.` : tf.counting === "paused" ? t`Paused till Mardas Cloak restarts.` : t`Off: Mardas Cloak keeps no list of the sites.`;
   $("#data-sites-group").hidden = $("#data-fine").hidden = !on; // the fine print's of the list
   $("#data-since").textContent = t`since ${tr(tf.since)}`;
   const top = tf.sites[0]?.vpn || 1;
@@ -1552,7 +1561,7 @@ function renderShield() {
     // YouTube's ads (youtube.ts): in browsers trusting Foxhole's certificate
     const yt = sh.youtube;
     const [ytStatus, ytTone] = !yt ? [t`Allowing`, ""]
-      : !S.caOk ? [t`Needs Foxhole's certificate`, "warn"]
+      : !S.caOk ? [t`Needs Mardas Cloak's certificate`, "warn"]
       : [t`Blocking in your browsers`, "on"];
     $("#shield-youtube").innerHTML = `<div class="row-line shield-row${yt ? " on" : ""}">
       <span class="dot">${icon("play")}</span>
@@ -1746,11 +1755,11 @@ function renderNet() {
       b.setAttribute("aria-pressed", String(b.dataset.netRule === rule));
     }
     $("#net-hint").innerHTML = !net ? t`Not on a network.`
-      : !known ? t`Foxhole can't see this Wi-Fi's name, so it can't tell it from another.${showName()}`
+      : !known ? t`Mardas Cloak can't see this Wi-Fi's name, so it can't tell it from another.${showName()}`
       : `<b>${esc(tr(net))}</b>: ` + {
-        "": t`Foxhole can connect by itself when this ${DEVICE} joins it, or pause here (say, at home, where the router has a VPN) and connect again when it leaves.`,
-        connect: t`Foxhole connects when this ${DEVICE} joins it, in the mode last picked.`,
-        pause: t`Foxhole disconnects when this ${DEVICE} joins it, and connects again as before when it leaves.`,
+        "": t`Mardas Cloak can connect by itself when this ${DEVICE} joins it, or pause here (say, at home, where the router has a VPN) and connect again when it leaves.`,
+        connect: t`Mardas Cloak connects when this ${DEVICE} joins it, in the mode last picked.`,
+        pause: t`Mardas Cloak disconnects when this ${DEVICE} joins it, and connects again as before when it leaves.`,
       }[rule];
     const others = Object.entries(S.netRules).filter(([n]) => n !== net);
     $("#net-rules").innerHTML = others.length
@@ -1782,7 +1791,7 @@ function renderSettings() {
          ${s.username || s.password ? t`<div class="hint">Devices sign in with the username and password below.</div>` : t`<div class="warn-line">No password: anyone on this network can use it. Set one below.</div>`}`
       : "";
     // the phone app does what sharing can't: away from this Wi-Fi, with this computer off
-    if (s.share) $("#share-box").innerHTML += phoneHint(t`On an Android phone, Foxhole itself works away from this Wi-Fi too: <span class="link" data-phone>get it on your phone</span>.`);
+    if (s.share) $("#share-box").innerHTML += phoneHint(t`On an Android phone, Mardas Cloak itself works away from this Wi-Fi too: <span class="link" data-phone>get it on your phone</span>.`);
     $("#login-form").hidden = !s.share; // the login is asked of other devices only: shown with sharing on
     drawSmartDns();
     $("#give-group").hidden = !SHARE_FOXHOLE;
@@ -1792,15 +1801,21 @@ function renderSettings() {
     if (document.activeElement !== $("#username")) $("#username").value = s.username;
     if (document.activeElement !== $("#password")) $("#password").value = s.password;
     // the Bridge and Relay, a section each, in short: what's kept, and what needs doing; all of it in its Manage (#ways-modal, renderWays)
-    $("#bridge-about").textContent = t`Your own Cloudflare Worker carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Foxhole's updates where they're blocked. It's tried first.`;
-    $("#relay-zone-about").textContent = t`Your own Google script reaches Mozilla for Foxhole where neither Mozilla nor the bridge answers, and is a location of its own while it's on.`;
+    $("#bridge-about").textContent = t`Your own Cloudflare Worker carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Mardas Cloak's updates where they're blocked. It's tried first.`;
+    $("#relay-zone-about").textContent = t`Your own Google script reaches Mozilla for Mardas Cloak where neither Mozilla nor the bridge answers, and is a location of its own while it's on.`;
     drawWaysSum();
     $("#bridge-send").hidden = !s.bridge; // nothing to send yet
     $("#relay-send").hidden = !s.relay;
   });
-  const note = $("#settings-note");
-  put(note.dataset, "tone", S.settingsNote?.tone ?? "");
-  put(note, "textContent", S.settingsNote?.text ?? "");
+  section("setting-note", S.settingsNote, () => {
+    const panel = openSheet === "account" ? "account" : "settings";
+    for (const key of ["settings", "account"]) {
+      const note = $("#" + key + "-note");
+      const message = panel === key && S.settingsNote;
+      put(note.dataset, "tone", message?.tone ?? "");
+      put(note, "textContent", message?.text ?? "");
+    }
+  });
 }
 
 /** The Telegram step, on a Mac: its app has no proxy set in it, as the device has this computer as its router (gateway.ts). */
@@ -1815,7 +1830,7 @@ function routerStep(box) {
 /** What to do for a device on Smart DNS, step by step. */
 function dnsSteps(ip) {
   const box = t`<div class="addr"><span class="mono">${esc(ip)}</span><button class="mini" data-copy="${esc(ip)}" title="Copy">${icon("copy")}</button></div>`;
-  return `<ol class="steps">${S.active ? "" : t`<li><div><b>Connect Foxhole</b> here. Until you do, blocked sites and Telegram won't open on the device.</div></li>`}`
+  return `<ol class="steps">${S.active ? "" : t`<li><div><b>Connect Mardas Cloak</b> here. Until you do, blocked sites and Telegram won't open on the device.</div></li>`}`
     + t`<li><div><b>Set the device's DNS.</b> In its network settings, set DNS by hand to ${box}</div></li>`
     + t`<li><div><b>iPhone only: let its apps through.</b> Turn them on in <b>Settings → Privacy & Security → Local Network</b>. Only Safari works without this.</div></li>`
     + routerStep(box) + "</ol>";
@@ -1840,7 +1855,7 @@ function drawSmartDns() {
     : dnsSteps(ip)
       + t`<div class="hint">Only the web and WhatsApp's messages go through, not games or calls. An iPhone's Private Relay, and a browser's secure DNS, skip it. When this ${DEVICE} is off, set the device's DNS back to automatic.</div>`
       + (S.smartRouter || S.shareTg ? "" : t`<div class="hint">Telegram doesn't use DNS: turn on Share with devices on this network for its QR code.</div>`)
-      + phoneHint(t`An Android TV can run Foxhole itself, for all its apps: <span class="link" data-phone>get it from here</span>.`);
+      + phoneHint(t`An Android TV can run Mardas Cloak itself, for all its apps: <span class="link" data-phone>get it from here</span>.`);
 }
 
 // ── The administrator password ─────────────────────────────────────────────────────────────
@@ -1856,7 +1871,7 @@ function renderPassword() {
     const input = $("#pw-input");
     input.disabled = S.pw.checking;
     const f = S.pw.for ?? "global"; // what it's for: whole-system mode, a router, relay mode's certificate, or the DNS a session left
-    $("#pw-why").innerHTML = t`${f === "global" ? t`Whole-system mode routes all of this computer's traffic through the VPN, which needs` : f === "router" ? t`Making this computer a device's router needs` : f === "dns" ? t`Your DNS still points at Foxhole from a whole-system session that didn't end, so nothing opens. Putting it back needs` : t`${f === "trust" ? t`Trusting` : t`Removing`} Foxhole's certificate for the system and its browsers needs`} administrator rights. Enter your <b>login password</b> (used by sudo)${(f === "global" || f === "router") && S.helper === false ? t`, once: Foxhole sets up a small network helper with it, so it won't ask again` : ""}:`;
+    $("#pw-why").innerHTML = t`${f === "global" ? t`Whole-system mode routes all of this computer's traffic through the VPN, which needs` : f === "router" ? t`Making this computer a device's router needs` : f === "dns" ? t`Your DNS still points at Mardas Cloak from a whole-system session that didn't end, so nothing opens. Putting it back needs` : t`${f === "trust" ? t`Trusting` : t`Removing`} Mardas Cloak's certificate for the system and its browsers needs`} administrator rights. Enter your <b>login password</b> (used by sudo)${(f === "global" || f === "router") && S.helper === false ? t`, once: Mardas Cloak sets up a small network helper with it, so it won't ask again` : ""}:`;
     $("#pw-ok").innerHTML = S.pw.checking ? t`<span class="spin"></span><span>Checking…</span>` : `<span>${{ global: t`Go whole system`, router: t`Allow`, trust: t`Trust it`, untrust: t`Remove it`, dns: t`Put it back` }[f]}</span>`;
     $("#pw-ok").disabled = S.pw.checking;
     const note = $("#pw-note");
@@ -1877,8 +1892,8 @@ function renderTrust() {
     $("#trust-modal").classList.toggle("relay", !yt);
     $("#trust-modal .lock-orb").classList.toggle("relay", !yt);
     $("#trust-why").textContent = yt
-      ? t`To take out YouTube's ads, Foxhole opens YouTube's encryption here, with certificates from its own authority: made here, and never sent anywhere.`
-      : t`The relay can only fetch web pages, so Foxhole opens each site's encryption on this computer to carry it, with certificates from its own authority: made on this computer, and never sent anywhere.`;
+      ? t`To take out YouTube's ads, Mardas Cloak opens YouTube's encryption here, with certificates from its own authority: made here, and never sent anywhere.`
+      : t`The relay can only fetch web pages, so Mardas Cloak opens each site's encryption on this computer to carry it, with certificates from its own authority: made on this computer, and never sent anywhere.`;
     const how = { darwin: t`macOS asks for your password once`, win32: t`Windows asks you to confirm once: choose Yes` }[fh.platform] ?? t`It takes your login password once`;
     $("#trust-how").textContent = t`${how}, then restart your browser.`;
   });
@@ -1919,12 +1934,12 @@ function choices(email, { firefox = true } = {}) {
   const mac = fh.platform === "darwin";
   const ff = !firefox ? ""
     : `<button class="choice" type="button" data-act="addAccount" data-arg="firefox">${icon("external")}<span><b>${email ? t`Use Firefox's account, ${esc(email)}` : t`Use Firefox's sign-in`}</b>
-        <span>${email ? t`Firefox is signed in to it on this computer.` : mac ? t`macOS asks you to let Foxhole read Firefox's data (Full Disk Access).` : t`Firefox signed in to your Mozilla account, on this computer.`}</span></span></button>`;
+        <span>${email ? t`Firefox is signed in to it on this computer.` : mac ? t`macOS asks you to let Mardas Cloak read Firefox's data (Full Disk Access).` : t`Firefox signed in to your Mozilla account, on this computer.`}</span></span></button>`;
   // the sign-in of a device that's signed in already, sent here (tvModal)
   const from = `<button class="choice" type="button" data-from>${icon("phone")}<span><b>${t`Sign in from another device`}</b>
-      <span>${t`Foxhole on your computer, phone or TV, signed in, sends its sign-in here: with a QR code, or a 6-character code.`}</span></span></button>`;
+      <span>${t`Mardas Cloak on your computer, phone or TV, signed in, sends its sign-in here: with a QR code, or a 6-character code.`}</span></span></button>`;
   return t`<button class="choice primary" type="button" data-act="addAccount" data-arg="mozilla">${icon("user")}<span><b>Sign in to a Mozilla account</b>
-      <span>Mozilla's own page opens in Foxhole. Nothing to allow, and no Firefox needed.</span></span></button>${ff}` + from;
+      <span>Mozilla's own page opens in Mardas Cloak. Nothing to allow, and no Firefox needed.</span></span></button>${ff}` + from;
 }
 
 /** Asks before an account's signed out of Foxhole (logout-ok then does it). */
@@ -1934,23 +1949,26 @@ function askLogout(id) {
   const name = a.email || (a.firefox ? t`Firefox's account` : t`this account`);
   $("#logout-title").textContent = a.firefox ? t`Stop using Firefox's sign-in?` : t`Sign out of ${name}?`;
   $("#logout-why").textContent = a.firefox
-    ? t`Foxhole stops using ${name}. Firefox itself stays signed in, and you can add it again any time.`
-    : t`Foxhole signs out of it and forgets it. You can sign in again any time.`;
+    ? t`Mardas Cloak stops using ${name}. Firefox itself stays signed in, and you can add it again any time.`
+    : t`Mardas Cloak signs out of it and forgets it. You can sign in again any time.`;
   $("#logout-label").textContent = a.firefox ? t`Stop using it` : t`Sign out`;
   $("#logout-ok").dataset.arg = id;
   $("#logout-modal").classList.add("on");
 }
 
-/** Switched to another account (controller.js useAccount, signed in with it): Settings closes, the toast says so. */
+/** Switched to another account (controller.js useAccount, signed in with it): Account closes, the toast says so. */
 function renderSwitched() {
-  section("switched", [S.switched], () => S.switched && openSheet === "settings" && closeSheet());
+  section("switched", [S.switched], () => S.switched && openSheet === "account" && closeSheet());
 }
 
 let lowShown = ""; // the low-data warning shown for this account and amount: once, until it changes
 
 function renderAccounts() {
-  section("accounts", [S.accounts, S.firefoxEmail, Object.keys(avatars).length], () => {
+  section("accounts", [!!S.guest, S.accounts, S.firefoxEmail, Object.keys(avatars).length], () => {
     $("#accounts").innerHTML = S.accounts.map((a) => accountRow(a)).join("") || t`<div class="hint">None yet.</div>`;
+    $("#account-signin").hidden = !S.guest;
+    $("#add-account").hidden = !!S.guest;
+    $("#account-hint").hidden = !S.accounts.length;
     $("#tvsend-open").hidden = !S.accounts.length; // it sends an account's sign-in: none to send
     $("#add-choices").innerHTML = choices(S.firefoxEmail, { firefox: !S.accounts.some((a) => a.firefox) });
   });
@@ -1986,7 +2004,8 @@ function highlight(code) {
  * instead (signInHub). Relay isn't offered here: Fox Knocks Hub, through the same bridge, takes its place.
  */
 function signInWays(a) {
-  return a.stage === "checking" ? "" : signInHub();
+  const own = S.configs ? `<button class="btn cfg-onboard" data-signin-ways="configs">${icon("plug")}${configWords("mine")}</button>` : "";
+  return own + (a.stage === "checking" ? "" : signInHub());
 }
 
 /**
@@ -2018,7 +2037,7 @@ function renderOnboard() {
     if (a.stage === "ready") return;
     // closed, Foxhole's window is there (Relay needs no account); a connect to Firefox VPN brings it back
     const close = `<button class="icon-btn onboard-close" type="button" id="onboard-close" title="${t`Not now`}" aria-label="${t`Not now`}">${icon("close")}</button>`;
-    const fox = '<svg class="fox-hero"><use href="#fox"/></svg>';
+    const fox = '<svg class="fox-hero"><use href="#cloak"/></svg>';
     const err = a.error ? `<div class="err-box">${esc(a.error)}</div>` : "";
     const wait = (text) => `<div class="waiting"><span class="spin"></span>${text}</div>`;
     const mac = fh.platform === "darwin";
@@ -2026,7 +2045,7 @@ function renderOnboard() {
     const others = S.accounts.filter((x) => !x.current);
     const rest = others.length ? t`<p class="fine">Or use another account:</p><div class="accounts">${others.map((x) => accountRow(x, { remove: false })).join("")}</div>` : "";
     // settings from the family (share.ts): their bridge gets the sign-in through where Mozilla is blocked
-    const take = !SHARE_FOXHOLE ? "" : t`<p class="fine">Got Foxhole settings from your family? <span class="link" id="onboard-take">Import them</span>: a bridge in them gets through where Mozilla is blocked.</p>`;
+    const take = !SHARE_FOXHOLE ? "" : t`<p class="fine">Got Mardas Cloak settings from your family? <span class="link" id="onboard-take">Import them</span>: a bridge in them gets through where Mozilla is blocked.</p>`;
     // the user's own bridge, the way past a block; and where it may be one, though it isn't
     // known to be (the relay turned away says so), while none's kept
     const getBridge = (primary) => `<button class="btn${primary ? " primary cf" : ""}" type="button" data-signin-ways="setup-bridge">${icon("spark") + t`Set up a bridge`}</button>`;
@@ -2034,12 +2053,12 @@ function renderOnboard() {
     // instead of Firefox's sign-in: Foxhole's own
     const own = t`<p class="fine">Or <span class="link" data-act="addAccount" data-arg="mozilla">sign in to a Mozilla account here</span>, without Firefox.</p>`;
     // or a sign-in sent from a device that's signed in (tvModal)
-    const fromToo = t`<p class="fine">Or <span class="link" data-from>get the sign-in from another device</span> with Foxhole, signed in to it.</p>`;
+    const fromToo = t`<p class="fine">Or <span class="link" data-from>get the sign-in from another device</span> with Mardas Cloak, signed in to it.</p>`;
     $("#onboard-box").innerHTML = ({
       checking: () => t`${fox}<h2>Waking up the fox…</h2><p>Getting the VPN token from your Mozilla account.</p>${wait(t`One moment`)}`,
       // none yet: how to sign in (Firefox's account named where reading it asks nothing)
       choose: () => t`${fox}<h2>Sign in to your Mozilla account</h2>
-        <p>Foxhole uses Firefox's free VPN, which comes with a <b>Mozilla account</b>. Sign in with yours (or make one: it's free), or use the one Firefox is signed in to.</p>
+        <p>Mardas Cloak uses Firefox's free VPN, which comes with a <b>Mozilla account</b>. Sign in with yours (or make one: it's free), or use the one Firefox is signed in to.</p>
         ${err}<div class="choices">${choices(a.firefox?.email)}</div>${take}`,
       expired: () => t`${fox}<h2>Sign in again</h2>
         <p>The sign-in to <b>${esc(a.email || t`your account`)}</b> has ended: signed out elsewhere, or expired.</p>
@@ -2049,26 +2068,26 @@ function renderOnboard() {
       // Not the relay, which is for emergencies, and which Mozilla's account server turns away
       offline: () => a.blocked
         ? t`${fox}<h2>Mozilla's VPN service is blocked here</h2>
-          <p>It seems your government or internet provider blocks Mozilla's server for the VPN (<b>${esc(a.blocked)}</b>), so Foxhole can't get the VPN's token for <b>${esc(a.email || t`your account`)}</b>.</p>` +
-          `<p>${kept ? t`Your bridge didn't get through either: check it in Manage.` : t`Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Foxhole's updates past the block. Setting it up takes a few minutes, and Foxhole shows you each click.`}</p>` +
+          <p>It seems your government or internet provider blocks Mozilla's server for the VPN (<b>${esc(a.blocked)}</b>), so Mardas Cloak can't get the VPN's token for <b>${esc(a.email || t`your account`)}</b>.</p>` +
+          `<p>${kept ? t`Your bridge didn't get through either: check it in Manage.` : t`Your own Cloudflare bridge gets you through: a free Worker on your Cloudflare account that carries Firefox VPN, Mozilla's sign-in and Mardas Cloak's updates past the block. Setting it up takes a few minutes, and Mardas Cloak shows you each click.`}</p>` +
           `<div class="buttons">${kept ? `<button class="btn primary cf" type="button" data-signin-ways="setup-bridge">${icon("sliders") + t`Manage`}</button>` : getBridge(true)}
           <button class="btn" data-act="retrySignIn">${icon("refresh")}${t`Try again`}</button></div>
           ${wait(t`Trying again in a moment…`)}${take}${rest}`
         // no internet (controller.js #netOff): it signs in by itself once it's back
         : a.net ? `${fox}<h2>${a.net === "cut" ? t`International internet looks cut off` : t`You're offline`}</h2>
-          <p>${a.net === "cut" ? t`Your country's own sites open, but nothing abroad does, so Foxhole can't reach Mozilla for the VPN's token. It isn't your Wi-Fi, nor Foxhole.` : t`Foxhole can't reach the internet, so it can't get the VPN's token for <b>${esc(a.email || t`your account`)}</b> yet. ${ONLINE_HOW}`}</p>
+          <p>${a.net === "cut" ? t`Your country's own sites open, but nothing abroad does, so Mardas Cloak can't reach Mozilla for the VPN's token. It isn't your Wi-Fi, nor Mardas Cloak.` : t`Mardas Cloak can't reach the internet, so it can't get the VPN's token for <b>${esc(a.email || t`your account`)}</b> yet. ${ONLINE_HOW}`}</p>
           <div class="buttons"><button class="btn primary" data-act="retrySignIn">${icon("refresh")}${t`Try again`}</button></div>
-          ${wait(a.net === "cut" ? t`Waiting for it to come back… Foxhole signs in by itself as soon as it does.` : t`Waiting for the internet… Foxhole signs in by itself as soon as you're back online.`)}${take}${rest}`
+          ${wait(a.net === "cut" ? t`Waiting for it to come back… Mardas Cloak signs in by itself as soon as it does.` : t`Waiting for the internet… Mardas Cloak signs in by itself as soon as you're back online.`)}${take}${rest}`
         : t`${fox}<h2>Can't reach Mozilla</h2>
-        <p>Foxhole couldn't get the VPN's token for <b>${esc(a.email || t`your account`)}</b>.</p>${err + maybe}
+        <p>Mardas Cloak couldn't get the VPN's token for <b>${esc(a.email || t`your account`)}</b>.</p>${err + maybe}
         <div class="buttons"><button class="btn primary" data-act="retrySignIn">${icon("refresh")}Try again</button>${kept ? "" : getBridge(false)}</div>
         ${wait(t`Trying again in a moment…`)}${take}${rest}`,
       signin: () => t`${fox}<h2>Sign in to Firefox</h2>
-        <p>Foxhole uses Firefox's built-in VPN, so the <b>Firefox browser</b> must be signed in to your Mozilla account: inside the browser, not on a website.</p>
+        <p>Mardas Cloak uses Firefox's built-in VPN, so the <b>Firefox browser</b> must be signed in to your Mozilla account: inside the browser, not on a website.</p>
         ${err}
         <ol class="steps">
           <li><span>Firefox is opening its <b>Sync</b> settings: click <b>Sign in</b> there. Didn't open? In Firefox: menu <b>☰</b> → <b>Sign in</b>.</span></li>
-          <li><span><b>Sync is optional</b>: Foxhole only needs the sign-in, so you can turn off everything on the <b>Choose what to sync</b> screen.</span></li>
+          <li><span><b>Sync is optional</b>: Mardas Cloak only needs the sign-in, so you can turn off everything on the <b>Choose what to sync</b> screen.</span></li>
         </ol>
         <div class="buttons"><button class="btn primary" data-act="openFirefox">${icon("external")}Open Firefox sign-in</button><button class="btn" data-open="firefox">Get Firefox</button></div>
         ${wait(t`Waiting for Firefox to sign in…`)}${own}${rest}`,
@@ -2085,15 +2104,15 @@ function renderOnboard() {
         ${wait(t`Waiting for the token from Firefox…`)}
         <p class="fine">The token comes back over localhost only and is saved, readable only by you, for next time.</p>${own}${rest}`,
       blocked: () => fh.platform === "darwin"
-        ? t`${fox}<h2>Let Foxhole read your Firefox sign-in</h2>
-          <p>macOS keeps other apps out of Firefox's data until you allow it. Foxhole only reads the sign-in, to get your VPN token.</p>
+        ? t`${fox}<h2>Let Mardas Cloak read your Firefox sign-in</h2>
+          <p>macOS keeps other apps out of Firefox's data until you allow it. Mardas Cloak only reads the sign-in, to get your VPN token.</p>
           <ol class="steps">
             <li><span>Open <b>System Settings → Privacy & Security → Full Disk Access</b> (the button below goes there).</span></li>
             <li><span>Turn on <b>${esc(a.app)}</b>. Not in the list? Click <b>+</b> and pick ${esc(a.app)} in Applications.</span></li>
             ${a.app === "Foxhole"
               ? t`<li><span>Click <b>Quit & reopen</b> (here or in System Settings).</span></li>`
               // started from a terminal (or a development copy): macOS asks about that app, so it's the one to restart
-              : t`<li><span>Quit <b>${esc(a.app)}</b> completely (<kbd>⌘Q</kbd>), open it again, and start Foxhole from it.</span></li>`}
+              : t`<li><span>Quit <b>${esc(a.app)}</b> completely (<kbd>⌘Q</kbd>), open it again, and start Mardas Cloak from it.</span></li>`}
           </ol>
           <p class="fine">If macOS asks whether ${esc(a.app)} may access data from other apps, click <b>Allow</b>.</p>
           <div class="buttons"><button class="btn primary" data-open="fda">${icon("lock")}Open Full Disk Access</button>${a.app === "Foxhole" ? t`<button class="btn" data-act="relaunch">${icon("refresh")}Quit & reopen</button>` : ""}</div>
@@ -2118,7 +2137,7 @@ function tvPanel() {
   const qr = w.qr
     ? `<svg class="tv-qr" viewBox="0 0 ${w.qr.size} ${w.qr.size}" role="img" aria-label="${esc(t`The QR code to sign in with`)}"><rect width="100%" height="100%" fill="#fff"/><path d="${w.qr.path}"/></svg>`
     : "";
-  const where = t`<li><span>On your phone or TV, signed in, open <b>Foxhole</b>, then <b>Settings</b> → <b>Sign in a TV or phone</b>.</span></li>`;
+  const where = t`<li><span>On your phone or TV, signed in, open <b>Mardas Cloak</b>, then <b>Settings</b> → <b>Sign in a TV or phone</b>.</span></li>`;
   // a computer's firewall (Linux): the other device finds it once the port's open
   const fw = w.fw?.length
     ? t`<div class="hint">If the other device can't find this computer, open the port in its firewall:</div>` +
@@ -2189,7 +2208,7 @@ function drawGive() {
   if (g.bridge) what.push(t`<li class="warn">${icon("globe")}<span>Every device that takes your bridge uses the same Worker: together they get its 100,000 free requests a day.</span></li>`);
   const qr = g.host && g.qr && (g.link || g.apk)
     ? t`<svg class="give-qr" viewBox="0 0 ${g.qr.size} ${g.qr.size}" role="img" aria-label="The QR code to scan"><rect width="100%" height="100%" fill="#fff"/><path d="${g.qr.path}"/></svg>
-       <p>Scan it with the other phone's camera, on this ${DEVICE}'s Wi-Fi${g.apk ? t` or its hotspot` : ""}: ${g.apk ? (g.link ? t`it gets Foxhole from this phone, and these settings in it.` : t`it gets Foxhole from this phone, with no internet.`) : t`these settings open in its Foxhole.`}</p>`
+       <p>Scan it with the other phone's camera, on this ${DEVICE}'s Wi-Fi${g.apk ? t` or its hotspot` : ""}: ${g.apk ? (g.link ? t`it gets Mardas Cloak from this phone, and these settings in it.` : t`it gets Mardas Cloak from this phone, with no internet.`) : t`these settings open in its Mardas Cloak.`}</p>`
     : !g.host && (g.link || g.apk)
       ? t`<div class="tv-net warn">${icon("wifi")}<span>This ${DEVICE} isn't on a network: connect it to the Wi-Fi${g.apk ? t`, or turn its hotspot on,` : ""} for the QR code.</span></div>`
       : g.link && !g.qr
@@ -2199,7 +2218,7 @@ function drawGive() {
     ${g.link ? `<ul class="give-what">${what.join("")}</ul>` : t`<p>Nothing to share yet: no bridge or relay, and split tunneling as it comes.${g.apk ? "" : t` Set them up first.`}</p>`}
     ${g.hasRelay ? t`<div class="row-line"><div><div class="label">${icon("shield")}Bridge & Relay too</div><div class="hint">So the other device needs none of its own.</div></div>
       <button class="switch${giveRelay ? " on" : ""}" id="give-relay" role="switch" aria-checked="${giveRelay}" aria-label="Bridge & Relay too"></button></div>` : ""}
-    ${g.link ? t`<div class="hint">Elsewhere? Send this link, to paste in Foxhole's <b>Settings → Import settings</b>:</div>
+    ${g.link ? t`<div class="hint">Elsewhere? Send this link, to paste in Mardas Cloak's <b>Settings → Import settings</b>:</div>
       <div class="addr"><span class="mono">${esc(g.link)}</span><button class="mini" data-copy="${esc(g.link)}" title="Copy the link">${icon("copy")}</button></div>` : ""}`;
 }
 
@@ -2248,7 +2267,7 @@ $("#take-form").addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     await act("importSettings", $("#take-link").value.trim());
-    takeNote("ok", t`Imported: Foxhole uses them from now on.`);
+    takeNote("ok", t`Imported: Mardas Cloak uses them from now on.`);
     setTimeout(takeClose, 1800);
   } catch (err) {
     takeNote("error", why(err));
@@ -2300,9 +2319,9 @@ function drawFound(tvs) {
       ? t`${icon(relay ? "relay" : "tv")}<span>Nothing's waiting here yet. Is the TV or phone showing its code, on the same network as this ${DEVICE}?</span>`
       // ~20 s of nothing: an office's, café's or hotel's Wi-Fi often keeps its devices from reaching each other
       : sendMode === "relay"
-        ? t`${icon("relay")}<span>Still nothing. Some Wi-Fi networks (offices, cafés, hotels) keep devices from reaching each other: put both on another network for a minute, such as a phone's hotspot. Or type the relay in by hand: its Deployment ID and Auth key, from Settings → Relay here, go in the same place there.</span>`
+        ? t`${icon("relay")}<span>Still nothing. Some Wi-Fi networks (offices, cafés, hotels) keep devices from reaching each other: put both on another network for a minute, such as a phone's hotspot. Or type the relay in by hand: its Deployment ID and Auth key, from Account → Relay here, go in the same place there.</span>`
       : relay
-        ? t`${icon("relay")}<span>Still nothing. Some Wi-Fi networks (offices, cafés, hotels) keep devices from reaching each other: put both on another network for a minute, such as a phone's hotspot. Or paste the bridge's link by hand: from Settings → Bridge here, in the same place there.</span>`
+        ? t`${icon("relay")}<span>Still nothing. Some Wi-Fi networks (offices, cafés, hotels) keep devices from reaching each other: put both on another network for a minute, such as a phone's hotspot. Or paste the bridge's link by hand: from Account → Bridge here, in the same place there.</span>`
         : t`${icon("tv")}<span>Still nothing. Some Wi-Fi networks (offices, cafés, hotels) keep devices from reaching each other: put both on another network for a minute, such as a phone's hotspot.</span>`;
   $("#tvsend-found").classList.toggle("warn", !tvs.length);
   clearTimeout(tvLooking);
@@ -2336,10 +2355,10 @@ function tvSendOpen(mode = "signin") {
   $("#tvsend-orb").innerHTML = icon(relay ? "relay" : "tv");
   $("#tvsend-title").textContent = mode === "bridge" ? t`Send your bridge` : relay ? t`Send your relay` : t`Sign in a TV or phone`;
   $("#tvsend-intro").textContent = mode === "bridge"
-    ? t`On the TV or phone, open Foxhole, then Settings → Bridge → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.`
+    ? t`On the TV or phone, open Mardas Cloak, then Settings → Bridge → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.`
     : relay
-      ? t`On the TV or phone, open Foxhole, then Settings → Relay → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.`
-      : t`Open Foxhole on the TV: it shows a QR code and a 6-character code. On a phone or computer, pick Sign in from another device, where it asks to sign in. Scan the QR code, or type the code.`;
+      ? t`On the TV or phone, open Mardas Cloak, then Settings → Relay → Get it: it shows a QR code and a 6-character code. Scan the QR code, or type the code.`
+      : t`Open Mardas Cloak on the TV: it shows a QR code and a 6-character code. On a phone or computer, pick Sign in from another device, where it asks to sign in. Scan the QR code, or type the code.`;
   $("#tvsend-go").textContent = relay ? t`Send` : t`Sign in`;
   const accts = S.accounts.filter((a) => a.send);
   $("#tvsend-acct").innerHTML = accts.map((a) => `<option value="${esc(a.id)}"${a.current ? " selected" : ""}>${esc(a.email || t`Firefox's account`)}</option>`).join("");
@@ -2350,7 +2369,7 @@ function tvSendOpen(mode = "signin") {
   $("#tvsend-found").classList.remove("warn");
   tvEmpty = 0;
   $("#tvsend-code").value = "";
-  tvNote("", relay || accts.length ? "" : t`Sign in to a Mozilla account on this device first: Foxhole sends the other one a sign-in of it.`);
+  tvNote("", relay || accts.length ? "" : t`Sign in to a Mozilla account on this device first: Mardas Cloak sends the other one a sign-in of it.`);
   $("#tvsend-modal").classList.add("on");
   void findTvs();
   void (canScan ??= scanWorks()).then((ok) => ($("#tvsend-scan").hidden = !ok || !!camera));
@@ -2384,7 +2403,7 @@ async function tvSend(to) {
       ? both ? t`${got.name} has your bridge and VPN relay now.` : got.relay ? t`${got.name} has your VPN relay now.` : t`${got.name} has your bridge now.`
       : both ? t`${got.name} is signed in, with your bridge and VPN relay.` : got.relay ? t`${got.name} is signed in, with your VPN relay.` : got.bridge ? t`${got.name} is signed in, with your bridge.` : t`${got.name} is signed in.`)
       // an older Foxhole there took the relay (or the sign-in), and left the bridge
-      + (got.old ? ` ${t`Its Foxhole is older and left the bridge: update Foxhole there, then send again.`}` : ""));
+      + (got.old ? ` ${t`Its Mardas Cloak is older and left the bridge: update Mardas Cloak there, then send again.`}` : ""));
     // Foxhole on your phone, under it: done with too, once the phone's signed in (an older one's note: time to read it)
     setTimeout(() => (tvSendClose(), got.account && $("#phone-modal").classList.contains("on") && phoneClose()), got.old ? 8000 : 2500);
   } catch (err) {
@@ -2397,7 +2416,7 @@ async function startScan() {
   try {
     camera = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
   } catch (err) {
-    return tvNote("error", err.name === "NotAllowedError" ? t`Foxhole isn't allowed to use the camera. Type the code instead.` : t`No camera to scan with. Type the code instead.`);
+    return tvNote("error", err.name === "NotAllowedError" ? t`Mardas Cloak isn't allowed to use the camera. Type the code instead.` : t`No camera to scan with. Type the code instead.`);
   }
   const video = $("#tvsend-video");
   video.srcObject = camera;
@@ -2413,7 +2432,7 @@ async function startScan() {
       stopScan();
       return tvSend({ link });
     }
-    if (read.length && !warned) (warned = true), tvNote("warn", t`That isn't one of Foxhole's QR codes.`);
+    if (read.length && !warned) (warned = true), tvNote("warn", t`That isn't one of Mardas Cloak's QR codes.`);
   }
 }
 
@@ -2475,7 +2494,7 @@ function renderPhone() {
   const card = S.phoneApp && !seen && kept("phoneCard") !== "closed" && S.auth.stage === "ready" && connectedDays().length >= PHONE_DAYS;
   for (const c of ["#c-phone", "#l-phone"]) put($(c), "hidden", !card); // the cards' or the Locations', by the window's width (style.css)
   section("phonehint", [!!S.settings.relay, !!S.settings.bridge], () => {
-    $("#phone-hint").textContent = t`Install and sign in to Foxhole for Android over Wi-Fi${waysWith()}.`;
+    $("#phone-hint").textContent = t`Install and sign in to Mardas Cloak for Android over Wi-Fi${waysWith()}.`;
   });
   section("phone", [S.phone, S.net, S.accounts.map((a) => a.send), !!S.settings.relay, !!S.settings.bridge], () => $("#phone-modal").classList.contains("on") && drawPhone());
 }
@@ -2518,30 +2537,30 @@ function drawPhone() {
     : "";
   const send = S.accounts.some((x) => x.send); // an account here that can sign the phone in (controller.js tvSend)
   const relay = waysWith();
-  const steps = `<ol class="steps">${t`<li><span>Scan this QR code with your Android phone's camera, on the same Wi-Fi as this ${DEVICE}.</span></li>`}${t`<li><span>Download Foxhole on the phone and install it. It comes from this ${DEVICE}, so the phone needs no VPN to get it.</span></li>`}${send
-    ? t`<li><span>Open Foxhole on the phone and tap <b>Sign in from another device</b>. Then sign it in from here${relay}.</span></li>`
-    : t`<li><span>Open Foxhole on the phone and sign in to your Mozilla account there.</span></li>`}</ol>`;
+  const steps = `<ol class="steps">${t`<li><span>Scan this QR code with your Android phone's camera, on the same Wi-Fi as this ${DEVICE}.</span></li>`}${t`<li><span>Download Mardas Cloak on the phone and install it. It comes from this ${DEVICE}, so the phone needs no VPN to get it.</span></li>`}${send
+    ? t`<li><span>Open Mardas Cloak on the phone and tap <b>Sign in from another device</b>. Then sign it in from here${relay}.</span></li>`
+    : t`<li><span>Open Mardas Cloak on the phone and sign in to your Mozilla account there.</span></li>`}</ol>`;
   const on = [icon("wifi"), esc(tr(S.net) ?? t`a network`), esc(p.host), showName()];
   const net = !p.host
     ? t`<div class="tv-net warn">${icon("wifi")}<span>This ${DEVICE} isn't on a network: connect it to the Wi-Fi first.</span></div>`
     : t`<div class="tv-net">${on[0]}<span>This ${DEVICE} is on <b>${on[1]}</b> · ${on[2]}${on[3]}. The other device must be on it too.</span></div>`;
   // the app here: the newest, coming (by which way, how far), or why not; the page on the phone waits for it
   const via = a.via === "vpn" ? t`through Firefox VPN` : a.via === "bridge" ? t`through your bridge` : a.via === "relay" ? t`through your relay` : a.via === "direct" ? t`directly` : "";
-  const coming = a.version == null ? t`Looking for the newest Foxhole for Android…`
-    : a.progress == null ? t`Getting Foxhole ${esc(a.version)} for Android here…`
-    : via ? t`Getting Foxhole ${esc(a.version)} for Android here ${via} · ${a.progress}%`
-    : t`Getting Foxhole ${esc(a.version)} for Android here · ${a.progress}%`;
+  const coming = a.version == null ? t`Looking for the newest Mardas Cloak for Android…`
+    : a.progress == null ? t`Getting Mardas Cloak ${esc(a.version)} for Android here…`
+    : via ? t`Getting Mardas Cloak ${esc(a.version)} for Android here ${via} · ${a.progress}%`
+    : t`Getting Mardas Cloak ${esc(a.version)} for Android here · ${a.progress}%`;
   const status = a.ready
-    ? t`<div class="tv-net ok">${icon("check")}<span>Foxhole ${esc(a.version)} for Android is ready here · ${Math.round(a.size / 1e6)} MB</span></div>`
+    ? t`<div class="tv-net ok">${icon("check")}<span>Mardas Cloak ${esc(a.version)} for Android is ready here · ${Math.round(a.size / 1e6)} MB</span></div>`
     : a.getting ? `<div class="tv-net"><span class="spin"></span><span>${coming}</span></div>` : "";
   const failed = a.error && !a.getting
-    ? t`<div class="tv-net warn">${icon("wifi-off")}<span>Foxhole for Android: ${esc(tr(a.error))}. <span class="link" id="phone-retry">Try again</span></span></div>`
+    ? t`<div class="tv-net warn">${icon("wifi-off")}<span>Mardas Cloak for Android: ${esc(tr(a.error))}. <span class="link" id="phone-retry">Try again</span></span></div>`
     : "";
   // a computer's firewall (Linux), or Windows' question: the phone opens the page once the port's open
   const fw = p.fw?.length
     ? t`<div class="hint">If the phone can't open the page, open the port in the firewall:</div>` +
       p.fw.map((c) => `<div class="cmd"><span class="mono">${esc(c)}</span><button class="mini" data-copy="${esc(c)}" title="${t`Copy`}">${icon("copy")}</button></div>`).join("")
-    : WIN ? t`<div class="hint">If Windows asks whether Foxhole may use your networks, allow it: the phone gets the app from here.</div>` : "";
+    : WIN ? t`<div class="hint">If Windows asks whether Mardas Cloak may use your networks, allow it: the phone gets the app from here.</div>` : "";
   const signIn = send ? t`<button class="btn primary" type="button" id="phone-signin">${icon("user")}Sign the phone in</button>` : "";
   // an Android TV has no camera: its Downloader app opens the page by its address
   const tv = p.url ? t`<p class="fine">On an Android TV, type <span class="mono">${esc(p.url)}</span> into its <b>Downloader</b> app.</p>` : "";
@@ -2582,7 +2601,6 @@ async function wifiAsk(btn) {
 // ── Sheets ─────────────────────────────────────────────────────────────────────────────────
 
 let openSheet = null;
-let accountPanel = false;
 const sheetTriggers = document.querySelectorAll('[aria-controls^="sheet-"]');
 function syncSheetLayout() {
   const panel = openSheet && document.getElementById("sheet-" + openSheet);
@@ -2593,8 +2611,7 @@ function syncSheetLayout() {
   for (const trigger of sheetTriggers) {
     if (!trigger.hasAttribute("aria-controls")) continue;
     const controlsPanel = trigger.getAttribute("aria-controls") === panel?.id;
-    const matchesSettingsEntry = panel?.id !== "sheet-settings" || (trigger.id === "account") === accountPanel;
-    attr(trigger, "aria-expanded", String(controlsPanel && matchesSettingsEntry));
+    attr(trigger, "aria-expanded", String(controlsPanel));
   }
   $("#scrim").classList.toggle("on", !!S?.pw || (!!panel && !docked));
 }
@@ -2607,17 +2624,16 @@ function drawAutostart(on) {
   $("#autostart-group").hidden = on === null;
   $("#autostart").classList.toggle("on", !!on);
   $("#autostart").setAttribute("aria-checked", String(!!on));
-  $("#autostart-hint").textContent = t`Foxhole opens in the ${fh.platform === "darwin" ? t`menu bar` : t`tray`} and connects to your last location.`;
+  $("#autostart-hint").textContent = t`Mardas Cloak opens in the ${fh.platform === "darwin" ? t`menu bar` : t`tray`} and connects to your last location.`;
 }
 
 // .locations: a sheet in a narrow window (panels.css), the side panel elsewhere. The Logs `from` a dialog's See logs: over
 // it, which waits under them (the offline dialog's wait goes on), out of the keyboard's way till they close
-function showSheet(name, line, from, { account = false } = {}) {
+function showSheet(name, line, from) {
   for (const el of document.querySelectorAll(".sheet, .locations")) el.classList.toggle("on", el.id === `sheet-${name}`);
   if (openSheet === "logs" && name !== "logs") releaseLogs();
   if (openSheet === "data") clearTimeout(dataTimer);
   openSheet = name;
-  accountPanel = name === "settings" && account;
   if (S?.reports?.on) void act("opened", name); // counted (reports.ts)
   clearTimeout(logsOverTimer);
   logsUnder(false);
@@ -2628,14 +2644,13 @@ function showSheet(name, line, from, { account = false } = {}) {
   if (name === "settings") {
     act("openSettings");
     void act("autostart").then(drawAutostart);
-    if (accountPanel) {
-      const heading = $("#account-heading");
-      heading.scrollIntoView({ block: "start" });
-      heading.focus({ preventScroll: true });
-    } else {
-      $("#sheet-settings .scroll").scrollTop = 0;
-      $("#sheet-settings [data-close]").focus({ preventScroll: true });
-    }
+    $("#sheet-settings .scroll").scrollTop = 0;
+    $("#sheet-settings [data-close]").focus({ preventScroll: true });
+  }
+  if (name === "account") {
+    void act("refreshAccounts");
+    $("#sheet-account .scroll").scrollTop = 0;
+    $("#account-heading").focus({ preventScroll: true });
   }
   if (name === "split") act("openSplit");
   if (name === "locations") act("checkServers"); // which of them answer here, if not looked at lately
@@ -2649,7 +2664,6 @@ function closeSheet() {
   if (openSheet === "logs") releaseLogs();
   if (openSheet === "data") clearTimeout(dataTimer);
   openSheet = null;
-  accountPanel = false;
   syncSheetLayout();
   const from = logsFrom;
   if (!from) return;
@@ -2671,13 +2685,13 @@ function logsUnder(on) {
 /** The downloaded file and how to install it, when it didn't go in by itself (updater.js keeps it in Downloads). */
 function showManual(up) {
   const name = esc(up.file.split(/[\\/]/).pop());
-  $("#manual-why").innerHTML = t`Foxhole ${esc(up.version)} couldn't be installed automatically (${esc(up.error ?? "")}). It's saved in your Downloads folder as <b>${name}</b>.`;
+  $("#manual-why").innerHTML = t`Mardas Cloak ${esc(up.version)} couldn't be installed automatically (${esc(up.error ?? "")}). It's saved in your Downloads folder as <b>${name}</b>.`;
   const then = {
-    mac: [t`Foxhole quits and opens it.`, t`Drag <b>Foxhole</b> onto <b>Applications</b> and click <b>Replace</b>.`, t`Open Foxhole again.`],
-    win: [t`Foxhole quits, puts your network back, and opens the installer.`, t`Follow it: Foxhole starts again when it's done.`],
-    appimage: [t`Foxhole quits and starts the new version from your Downloads folder.`, t`Keep that file, or move it where the old one was and delete the old one.`],
-    deb: [t`Foxhole quits and opens it in your software center: click <b>Install</b>.`,
-      t`Or in a terminal: <code>sudo apt install "${esc(up.file)}"</code>`, t`Open Foxhole again.`],
+    mac: [t`Mardas Cloak quits and opens it.`, t`Drag <b>Mardas Cloak</b> onto <b>Applications</b> and click <b>Replace</b>.`, t`Open Mardas Cloak again.`],
+    win: [t`Mardas Cloak quits, puts your network back, and opens the installer.`, t`Follow it: Mardas Cloak starts again when it's done.`],
+    appimage: [t`Mardas Cloak quits and starts the new version from your Downloads folder.`, t`Keep that file, or move it where the old one was and delete the old one.`],
+    deb: [t`Mardas Cloak quits and opens it in your software center: click <b>Install</b>.`,
+      t`Or in a terminal: <code>sudo apt install "${esc(up.file)}"</code>`, t`Open Mardas Cloak again.`],
   }[up.kind] ?? [];
   $("#manual-steps").innerHTML = then.map((l) => `<li><span>${l}</span></li>`).join("");
   $("#manual-install").disabled = false;
@@ -2704,7 +2718,7 @@ const noteBlock = (b) => {
 /** A new version's changelog (updater.js notes: each version's, newest first), with the button that gets it. */
 function showNotes(up) {
   const many = up.notes?.length > 1;
-  $("#notes-title").textContent = t`Foxhole ${up.version} is out`;
+  $("#notes-title").textContent = t`Mardas Cloak ${up.version} is out`;
   $("#notes-body").innerHTML = up.notes?.some((n) => n.blocks.length)
     ? up.notes.map((n) => (many ? `<h3>${esc(n.version)}</h3>` : "") + n.blocks.map(noteBlock).join("")).join("")
     : t`<p>See what's new on the <span class="link" data-open="releases">download page</span>.</p>`;
@@ -2926,7 +2940,7 @@ function renderReports() {
   $("#reports-modal").classList.add("on");
 }
 
-$("#reports-yes").textContent = WORDS?.["Share (usage reports)"] ?? "Share"; // not Share Foxhole's "Share", in other languages
+$("#reports-yes").textContent = WORDS?.["Share (usage reports)"] ?? "Share"; // not Share Mardas Cloak's "Share", in other languages
 
 /** The question's answer; closed any other way (Esc), it's a no. */
 function reportsAnswer(on) {
@@ -3075,7 +3089,7 @@ function drawKept() {
       <span class="wz-ok">${icon("check")}</span>
       <h3>${t`Your bridge is ready`}</h3>
       <code>${esc(wz.kept)}</code>
-      <p>${t`Foxhole checked it: it answers. The locations this network blocks go through it by themselves from now on.`}</p>
+      <p>${t`Mardas Cloak checked it: it answers. The locations this network blocks go through it by themselves from now on.`}</p>
       ${n < 2 ? `<p class="hint">${t`Recommended for daily use: at least 2 Cloudflare accounts`}</p>` : ""}
       <div class="buttons">
         <button class="btn" type="button" id="wz-send">${icon("share")}${t`Send to a TV or phone`}</button>
@@ -3257,7 +3271,7 @@ document.addEventListener("click", async (e) => {
   if (btn.dataset.lang) return setLang(btn.dataset.lang);
   if (btn.dataset.act === "addAccount") $("#add-modal").classList.remove("on");
   if (btn.hasAttribute("data-from")) return $("#add-modal").classList.remove("on"), tvModal(true); // Sign in from another device
-  if (btn.hasAttribute("data-phone")) return phoneOpen(); // Foxhole on your phone, from a hint (sharing, Smart DNS)
+  if (btn.hasAttribute("data-phone")) return phoneOpen(); // Mardas Cloak on your phone, from a hint (sharing, Smart DNS)
   if (btn.dataset.logout !== undefined) return askLogout(btn.dataset.logout);
   if (btn.hasAttribute("data-wifi")) return askWifi();
   if (btn.hasAttribute("data-reports-more")) return fh.open(LANG === "en" ? "privacy" : `privacy-${LANG}`); // what usage reports send
@@ -3277,6 +3291,11 @@ document.addEventListener("click", async (e) => {
   // bridge setup (the wizard), or Foxhole's window
   if (btn.dataset.signinWays === "setup-bridge") return waysOpen("bridge");
   if (btn.dataset.signinWays === "bridge") return openWizard("bridge"); // Fox Knocks Hub's, over the sign-in screen
+  if (btn.dataset.signinWays === "configs") {
+    configPanel.show(true);
+    if (locationsSheet()) showSheet("locations");
+    return act("hideSignIn");
+  }
   if (btn.dataset.signinWays === "close") return act("hideSignIn");
   if (btn.hasAttribute("data-bridge-setup")) return closeSheet(), openWizard("bridge"); // the Locations', blocked here
   if (btn.hasAttribute("data-signin-show")) return closeSheet(), act("showSignIn"); // the Locations' invite: the sign-in screen
@@ -3374,13 +3393,8 @@ document.addEventListener("click", async (e) => {
       if (S.badges?.locations) void act("badgeClicked", "locations"); // its fifth click, and the badge is gone
       return showSheet("locations");
     case "loc-check": return locationsClicked(), act("checkServersAgain"); // the Locations' head: the look under way stopped, and all looked at again from the start
-    case "account": {
-      if (S.guest) return act("showSignIn");
-      if (openSheet === "settings" && accountPanel) return closeSheet();
-      return showSheet("settings", undefined, undefined, { account: true });
-    }
-    case "open-settings":
-      return openSheet === "settings" && accountPanel ? showSheet("settings") : toggleSheet("settings");
+    case "account": return toggleSheet("account");
+    case "open-settings": return toggleSheet("settings");
     case "open-logs": return toggleSheet("logs");
     case "open-news": return showSheet("news");
     case "post-close": return closePost();
@@ -3573,7 +3587,7 @@ function drawWaysSum() {
   const bad = bridges.find((x) => x.fault);
   const old = bridges.find((x) => x.old);
   const spent = bridges.length > 0 && bridges.every((x) => x.spent);
-  $("#bridge-warn").textContent = now?.need === "stop" ? t`${now.host}'s Worker must be updated before Foxhole uses it again: open Manage.`
+  $("#bridge-warn").textContent = now?.need === "stop" ? t`${now.host}'s Worker must be updated before Mardas Cloak uses it again: open Manage.`
     : now ? t`${now.host}'s Worker must be updated now: open Manage.`
     : bad ? t`${bad.host} doesn't work: ${tr(bad.fault)}.`
     : old ? t`${old.host}'s Worker is an older one: update it in Manage.`
@@ -3657,11 +3671,11 @@ function renderWays() {
     $("#ways-modal header .badge use").setAttribute("href", bridge ? "#i-cloudflare" : "#i-google");
     $("#ways-title").textContent = bridge ? t`Cloudflare Bridge` : t`Google Relay`;
     $("#ways-lead").textContent = bridge
-      ? t`A free Worker on your own Cloudflare account carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Foxhole's updates where they're blocked.`
-      : t`A free Apps Script on your own Google account reaches Mozilla for Foxhole where neither Mozilla nor the bridge answers, or Mozilla refuses your country.`;
+      ? t`A free Worker on your own Cloudflare account carries Firefox VPN to the locations this network blocks, and Mozilla's sign-in and Mardas Cloak's updates where they're blocked.`
+      : t`A free Apps Script on your own Google account reaches Mozilla for Mardas Cloak where neither Mozilla nor the bridge answers, or Mozilla refuses your country.`;
     $("#ways-points").innerHTML = bridge
       ? points([t`All of Firefox VPN, for every app: no certificate`, t`Firefox VPN's connection stays encrypted through it`, t`100,000 free requests a day for each account`])
-      : points([t`Web pages only, through Foxhole's own certificate`, t`Your script reads the pages it carries`, t`About 20,000 free fetches a day for each account`]);
+      : points([t`Web pages only, through Mardas Cloak's own certificate`, t`Your script reads the pages it carries`, t`About 20,000 free fetches a day for each account`]);
     $("#ways-setup").innerHTML = icon("spark") + (bridge ? (nb ? t`Set up another step by step` : t`Set up step by step`)
       : S.relayOld ? t`Update the script step by step` : nr ? t`Set up another step by step` : t`Set up step by step`);
     $("#bridge-table").hidden = !bridge;
@@ -3674,8 +3688,8 @@ function renderWays() {
     $("#relay-about").innerHTML = relayOn
       ? t`<strong>On:</strong> Firefox VPN goes through it when neither Mozilla nor the bridge answers, or Mozilla refuses your country, and <b>Relay</b> is in Locations.`
       : t`<strong>Off:</strong> your relays are kept, and not used. <b>Relay</b> isn't in Locations.`;
-    $("#bridge-foot").innerHTML = `${t`This device's requests and data through each today. Cloudflare gives each account 100,000 requests a day, from midnight UTC: with several, Foxhole shares the work between them.`} ${t`Cloudflare's terms don't allow a VPN or proxy on its services: the account is yours, and so is the call.`}`;
-    $("#relay-foot").textContent = t`This device's fetches and data through each today. Google gives each account about 20,000 fetches a day: with several, Foxhole shares the sites between them, and of three or more keeps the last as a spare.`;
+    $("#bridge-foot").innerHTML = `${t`This device's requests and data through each today. Cloudflare gives each account 100,000 requests a day, from midnight UTC: with several, Mardas Cloak shares the work between them.`} ${t`Cloudflare's terms don't allow a VPN or proxy on its services: the account is yours, and so is the call.`}`;
+    $("#relay-foot").textContent = t`This device's fetches and data through each today. Google gives each account about 20,000 fetches a day: with several, Mardas Cloak shares the sites between them, and of three or more keeps the last as a spare.`;
     // its certificate: for sites Relay opens here, or to remove it
     $("#cert-group").hidden = bridge || (!(nr && relayOn) && !S.caOk);
     $("#cert-state").className = S.caOk ? "ok" : "warn";
@@ -3809,7 +3823,7 @@ function fillRows(kind) {
     if (kind !== "bridge") continue;
     // why it doesn't work, where it doesn't; a Worker that must be updated now
     const bad = changed ? null : x?.fault ? t`It doesn't work: ${tr(x.fault)}.`
-      : x?.need === "stop" ? t`Its Worker must be updated before Foxhole uses it again: copy its code, and paste it over the old one at Cloudflare.`
+      : x?.need === "stop" ? t`Its Worker must be updated before Mardas Cloak uses it again: copy its code, and paste it over the old one at Cloudflare.`
       : x?.need === "urgent" ? t`Its Worker must be updated now: copy its code, and paste it over the old one at Cloudflare.` : null;
     const line = row.querySelector(".wt-fault");
     line.hidden = !bad;
@@ -4018,7 +4032,7 @@ for (const group of [$("#loc-sort"), $("#smart")]) {
 $("#sheet-locations").addEventListener("keydown", (e) => {
   if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const rows = [...$("#list").querySelectorAll("button.row")];
+  const rows = [...(configPanel?.activeList() ?? $("#list")).querySelectorAll("button.row")];
   const i = rows.indexOf(e.target);
   if (i < 0 && e.target !== $("#search")) return;
   if (i < 0 && e.key === "ArrowUp") return;
@@ -4028,7 +4042,7 @@ $("#sheet-locations").addEventListener("keydown", (e) => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.isComposing || e.defaultPrevented) return;
+  if (e.isComposing || e.defaultPrevented || $("dialog[open], [popover]:popover-open")) return;
   if (e.key === "Escape") {
     if ((e.target === $("#search") || e.target === $("#clear-search")) && $("#search").value) {
       e.preventDefault();
@@ -4071,7 +4085,7 @@ document.addEventListener("keydown", (e) => {
     if (verOpen) return toggleVer(false);
     if ($("#update-tip").classList.contains("on") && document.activeElement !== $("#search")) return closeTip();
   }
-  if (e.key === "/" && S && !S.guest && !e.ctrlKey && !e.metaKey && !e.altKey &&
+  if (e.key === "/" && S && (!S.guest || $("#sheet-locations.configs")) && !e.ctrlKey && !e.metaKey && !e.altKey &&
       !$(".modal.on, .overlay.on, .sheet.on") && !e.target.closest("input, textarea, [contenteditable]")) {
     e.preventDefault();
     if (locationsSheet() && openSheet !== "locations") showSheet("locations"); // a narrow window's: the search is in the sheet
@@ -4090,7 +4104,7 @@ addEventListener("resize", () => {
 // Platform-specific window actions.
 if (WIN) {
   $("#update-modal h2").textContent = t`The update is downloaded`;
-  $("#update-modal p").textContent = t`Foxhole closes and its installer opens. Once it's in, Foxhole starts again, connected if it was.`;
+  $("#update-modal p").textContent = t`Mardas Cloak closes and its installer opens. Once it's in, Mardas Cloak starts again, connected if it was.`;
   $("#up-restart").textContent = t`Install`;
 }
 

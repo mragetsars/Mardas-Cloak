@@ -11,7 +11,7 @@ behave as the window does on Android now, keeps the core as it is, and removes t
 ## Where it ends up
 
 - **Native screens:** every screen, on phones and TVs, is drawn by Compose.
-- **The core doesn't change:** Node runs `mobile/node/main.mjs` over the desktop Controller (`gui/controller.js`), on
+- **The core doesn't change:** Node runs `mobile/node/main.mjs` over the desktop Controller (`src/application/controller.js`), on
   the same lines of JSON.
 - **Gone:** React Native, the WebView window and the iOS app.
 - **One WebView stays:** Mozilla's sign-in page, which is Mozilla's own website.
@@ -182,7 +182,7 @@ How testing changes:
   - `mobile/ios/`, `native/nodejs-mobile-ios*`, `prepare.mjs`'s iOS branch and the `build-ios` script.
   - The iOS parts of `main.mjs` and of `main.test.mjs`: `fetch` over `node:http` for a Node without WebAssembly, and
     the certificate served to Safari.
-  - The iOS checks in `gui/controller.js` (`NO_RELAY`, `APPS`), `src/accounts.ts` and `src/proxy.ts`.
+  - The iOS checks in `src/application/controller.js` (`NO_RELAY`, `APPS`), `src/accounts.ts` and `src/proxy.ts`.
   - The README's lines about the iOS app. The ones about iPhones using Smart DNS or the proxy stay.
   - A version bump no longer touches `mobile/ios/…/project.pbxproj`.
 - **R8 on for release builds:** APK size, cold start and memory are measured on Android 9, before and after.

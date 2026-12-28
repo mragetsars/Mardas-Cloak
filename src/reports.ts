@@ -22,7 +22,7 @@ import { blocked, blockerOf } from "./blocker.js";
 import { RELAY_CODE } from "./connection.js";
 import { GuardianBlocked, GuardianError, tunnelFetch } from "./guardian.js";
 import { log } from "./log.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import { VpnCheckError } from "./proxy.js";
 import { REPORTS_URL } from "./reportsurl.js";
 import { HUB_CODE } from "./serverlist.js";

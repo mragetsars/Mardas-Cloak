@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 process.env.HOME = process.env.USERPROFILE = mkdtempSync(join(tmpdir(), "foxhole-gui-accounts-")); // userHome()
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const { loadAccounts } = await import("./dist/accounts.js");
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 const tok = (ch) => ch.repeat(64);
@@ -147,7 +147,7 @@ assert.deepEqual(disconnects, [inUse.uid], "disconnected first, while it was the
 assert.ok(!loadAccounts().own.some((x) => x.uid === inUse.uid), "off the list");
 assert.notEqual(loadAccounts().current, inUse.uid);
 assert.equal(c.state().notice.title, "Signed out");
-assert.equal(c.state().notice.text, `You're signed out of ${inUse.email}, and Foxhole has forgotten it. You can sign in again any time.`);
+assert.equal(c.state().notice.text, `You're signed out of ${inUse.email}, and Mardas Cloak has forgotten it. You can sign in again any time.`);
 for (let i = 0; !destroyed.length && i < 50; i++) await sleep(20);
 assert.deepEqual(destroyed, [inUse.sessionToken ?? inUse.refreshToken], "signed out at Mozilla");
 
@@ -156,7 +156,7 @@ disconnects.length = 0;
 await c.removeAccount("u1");
 assert.deepEqual(disconnects, [], "one not in use: nothing disconnected");
 assert.equal(loadAccounts().current, "u9");
-assert.match(c.state().notice.text, /^You're signed out of Me@Example\.com, and Foxhole has forgotten it\./);
+assert.match(c.state().notice.text, /^You're signed out of Me@Example\.com, and Mardas Cloak has forgotten it\./);
 
 for (const id of loadAccounts().own.map((x) => x.uid)) await c.removeAccount(id);
 assert.deepEqual(loadAccounts(), { current: null, firefox: false, own: [], lowSeen: {} });

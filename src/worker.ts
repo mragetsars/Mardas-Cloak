@@ -127,7 +127,7 @@ export function needOf(version: number | null): Need | null {
 export const workerWhy = (lang: Lang = "en"): string | null => textIn(file()?.why, lang)?.text ?? null;
 
 /** Calls `cb` when a newer worker.json comes in. */
-export const onWorker = (cb: () => void): void => remote.on(cb);
+export const onWorker = (cb: () => void) => remote.on(cb);
 
 const apply = (): void => stopWorkers(file()?.stop ?? 0);
 remote.on(apply); // first, before any other hears of it

@@ -8,13 +8,15 @@ import java.io.File
 class FoxTest {
   @Test
   fun brandAndNotificationUseTheSameCutouts() {
-    val source = File("../../../assets/brand/foxhole-black.svg").readText()
-    val outline = source.substringAfter(" d=\"").substringBefore("\"")
+    val source = File("../../../assets/brand/Cloak.svg").readText()
+    val outline = Regex("""<path[^>]+ d="([^"]+)"""").find(source)!!.groupValues[1].replace(Regex("""\s+"""), " ")
     assertTrue(outline.startsWith("M"))
-    for (name in listOf("fox", "ic_notify", "ic_launcher_monochrome")) {
+    for (name in listOf("ic_cloak", "ic_notify", "ic_launcher_monochrome")) {
       val xml = File("src/main/res/drawable/$name.xml").readText()
       assertEquals(name, outline, xml.substringAfter("android:pathData=\"").substringBefore("\""))
-      assertTrue(name, xml.contains("android:fillType=\"evenOdd\""))
+      val viewport = if (name == "ic_launcher_monochrome") 108 else 1024
+      assertTrue(name, xml.contains("android:viewportWidth=\"$viewport\""))
+      assertTrue(name, xml.contains("android:viewportHeight=\"$viewport\""))
     }
   }
 }

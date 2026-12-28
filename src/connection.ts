@@ -19,7 +19,7 @@ export const RELAY_CODE = "RELAY";
 const anycast = (): Server => ({ hostname: "p.m1.fastly-masque.net", port: 2499, quarantined: false });
 
 /**
- * The longest a connect goes on, whatever it waits for: the window's and the phone's (gui/controller.js), the
+ * The longest a connect goes on, whatever it waits for: the window's and the phone's (src/application/controller.js), the
  * terminal's (tui.ts). Each of its steps has its own time (6-15 s); this is for what none of them covers. A phone said
  * "Connecting…" till Foxhole was force-stopped (2026-11-22), with nothing to tap, and no way to tell what it waited for:
  * its log pushed out by an app's retries (log.ts logCounted).
@@ -110,6 +110,18 @@ export class Connection {
     return this.#usage;
   }
 
+  selectPersonal(server: Server): void {
+    if (!server.personal) throw new Error("Missing personal transport");
+    this.#server = server;
+    this.#relay = this.#relayWorker = null;
+  }
+
+  clearPersonal(): void {
+    if (!this.#server?.personal) return;
+    this.#server.personal.close();
+    this.#server = null;
+  }
+
   get server(): Server | null {
     return this.#server;
   }
@@ -168,7 +180,7 @@ export class Connection {
    * global mode was this network's then).
    */
   get anyServer(): Server {
-    const { ip: _, ...server } = (!this.#relay && !this.#relayWorker && this.#server) || anycast();
+    const { ip: _, ...server } = (!this.#relay && !this.#relayWorker && !this.#server?.personal && this.#server) || anycast();
     return server;
   }
 

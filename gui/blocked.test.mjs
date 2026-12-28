@@ -47,7 +47,7 @@ https.request = (o, ...rest) => {
   return Object.assign(new EventEmitter(), { end() {}, destroy() {} });
 };
 
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const guardian = await import("./dist/guardian.js");
 guardian.useDirect((url, init) => fetch(url, init));
 let dialled = 0; // vpn.mozilla.org, never let through: the VPN's pass, and the data left

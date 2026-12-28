@@ -572,16 +572,19 @@ const child = `
   await refreshNews();
   assert.equal(news().issued, ${JSON.stringify(newer.issued)});
   assert.deepEqual(postList(reader).map((p) => [p.id, p.fresh]), [["youtube", true], ["telegram", false], ["hello", false]]);
-  assert.equal(newsState(reader).popup, null, "the last one was closed just now");
-  assert.equal(newsState(reader, () => {}, Date.now() + GAP_MS).popup.id, "youtube");
-  assert.deepEqual(readdirSync(${JSON.stringify(join(config, "news"))}), [${JSON.stringify(pics["media/tg.png"].sha256)}], "the poster no post shows any more is gone");
-  // it was given as the one to bring up: closed, the next waits from then, though by this clock it isn't the one to bring up (as when a newer feed came while it was open)
+  // The parent simulates another client writing a later timestamp. Measure
+  // the exact cooldown from that persisted instant, independently of clock adjustments.
   const seenFile = ${JSON.stringify(join(config, "news-seen.json"))};
   const before = JSON.parse(readFileSync(seenFile, "utf8")).at;
-  await new Promise((r) => setTimeout(r, 20));
-  postSeen("youtube", reader);
+  assert.equal(before, ${kept.at + 5});
+  assert.equal(newsState(reader, () => {}, before).popup, null, "the last one was closed just now");
+  assert.equal(newsState(reader, () => {}, before + GAP_MS - 1).popup, null);
+  assert.equal(newsState(reader, () => {}, before + GAP_MS).popup.id, "youtube");
+  assert.deepEqual(readdirSync(${JSON.stringify(join(config, "news"))}), [${JSON.stringify(pics["media/tg.png"].sha256)}], "the poster no post shows any more is gone");
+  // it was given as the one to bring up: closed, the next waits from then, though by this clock it isn't the one to bring up (as when a newer feed came while it was open)
+  postSeen("youtube", reader, before + 20);
   const after = JSON.parse(readFileSync(seenFile, "utf8"));
-  assert.ok(after.at > before && after.ids.includes("youtube"), "the wait begins at its closing");
+  assert.ok(after.at === before + 20 && after.ids.includes("youtube"), "the wait begins at its closing");
   console.log("ok");
 `;
 /** A script in a Node of its own, while the stand-in mirror here goes on answering: what it printed. */

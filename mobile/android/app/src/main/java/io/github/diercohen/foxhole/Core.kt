@@ -38,10 +38,10 @@ object Core {
   fun start(context: Context) {
     if (mine != null) return
     val ctx = context.applicationContext
-    Status.live = true // what the core says from now on holds (the tile's, the widget's)
     val project = unpack(ctx)
     // where the core keeps its settings, the sign-in and relay mode's certificate (as ~ on a computer)
     Os.setenv("HOME", File(ctx.filesDir, "home").apply { mkdirs() }.path, true)
+    Os.setenv("FOXHOLE_XRAY", File(ctx.applicationInfo.nativeLibraryDir, "libxray.so").path, true)
     Os.setenv("TMPDIR", ctx.cacheDir.path, true)
     Os.setenv("FOXHOLE_APK", ctx.applicationInfo.sourceDir, true) // this app's own APK, for Share Foxhole to give a phone nearby (share.ts)
     // a debug build's updater looks for releases where files/releases says (updater.js FOXHOLE_RELEASES), a test server
@@ -58,7 +58,11 @@ object Core {
     // V8 wants a deep stack
     Thread(null, { Log.w(TAG, "Node ended: ${startNode(arrayOf("node", File(project, "main.mjs").path, "$fd"))}") }, "node", 16L shl 20).start()
     thread(name = "core-lines") {
-      FileInputStream(here.fileDescriptor).bufferedReader().forEachLine { received(ctx, it) }
+      try {
+        FileInputStream(here.fileDescriptor).bufferedReader().forEachLine { received(ctx, it) }
+      } finally {
+        Status.ended(ctx)
+      }
     }
   }
 

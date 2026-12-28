@@ -269,10 +269,11 @@ const ICON = { fill: "none", stroke: "currentColor", "stroke-width": "1.8", "str
 let icons = 0;
 for (const s of all(sprite, "symbol")) {
   const id = s.attrs.id;
-  const name = id === "fox" ? "fox" : `ic_${id.replace(/^i-/, "").replace(/-/g, "_")}`;
+  if (process.argv.includes("--brand") && id !== "cloak") continue;
+  const name = `ic_${id.replace(/^i-/, "").replace(/-/g, "_")}`;
   // a logo in its own colors (svg.brand: Cloudflare's, Google's), each of its shapes filled: drawn as it is, unstroked
   const logo = all(s, "path").length > 0 && all(s, "path").every((p) => p.attrs.fill && p.attrs.fill !== "none");
-  writeFileSync(join(out, `${name}.xml`), vector(s, id === "fox" || logo ? {} : ICON, gradients, id === "fox" ? 64 : 24, "gui/renderer/index.html"));
+  writeFileSync(join(out, `${name}.xml`), vector(s, logo ? {} : ICON, gradients, 24, "gui/renderer/index.html"));
   icons++;
 }
 
@@ -300,14 +301,31 @@ for (const awake of [false, true]) {
   writeFileSync(join(out, `connection_${state}.xml`), vector(face, {}, {}, [160, 138], "gui/renderer/index.html"));
 }
 
-// A3 is a single compound path. Use the same transparent eyes at every density.
-{
-  const path = all(sprite, "symbol").find((s) => s.attrs.id === "fox").kids[0].attrs.d;
-  const shape = `<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="${path}" />`;
-  const one = (size, body) => `${HEAD("gui/renderer/index.html")}<vector xmlns:android="http://schemas.android.com/apk/res/android"\n    android:width="${size}dp" android:height="${size}dp"\n    android:viewportWidth="${size === 24 ? 64 : size}" android:viewportHeight="${size === 24 ? 64 : size}">\n${body}</vector>\n`;
-  writeFileSync(join(out, "ic_notify.xml"), one(24, `  ${shape}\n`));
-  writeFileSync(join(out, "ic_launcher_monochrome.xml"), one(108, `  <group android:pivotX="32" android:pivotY="31" android:scaleX="0.82" android:scaleY="0.82" android:translateX="22" android:translateY="23">\n    ${shape}\n  </group>\n`));
+// Use exactly the same two layers, movement distance and palette as the desktop.
+const wire = html.match(/<svg class="connection-cable"[\s\S]*?<\/svg>/)?.[0];
+if (!wire) throw new Error("Missing connection cable");
+for (const state of ["off", "on"]) {
+  const tones = state === "on"
+    ? { wire: "#742bf4", case: "#742bf4", rim: "#5620b6", metal: "#bdbdbd", shine: "#ede5ff" }
+    : { wire: "#828282", case: "#999", rim: "#737373", metal: "#bdbdbd", shine: "#ededed" };
+  const art = parse(wire.replace(/var\(--(\w+)\)/g, (_, key) => tones[key])).kids[0];
+  for (const layer of art.kids) {
+    const part = layer.attrs.class;
+    writeFileSync(join(out, `cable_${part}_${state}.xml`), vector({ ...art, kids: [layer] }, {}, {}, [240, 140], "gui/renderer/index.html"));
+  }
 }
+
+const logo = all(sprite, "symbol").find(s => s.attrs.id === "cloak");
+const mono = { ...logo, kids: logo.kids.map(p => ({ ...p, attrs: { ...p.attrs, fill: "#fff" } })) };
+writeFileSync(join(out, "ic_notify.xml"), vector(mono, {}, {}, 24, "assets/brand/Cloak.svg"));
+// The central 62 dp matches the regular adaptive launcher foreground.
+const mask = { ...mono, attrs: { viewBox: "0 0 108 108" }, kids: [
+  {tag:"g",attrs:{transform:"translate(23 23)"},kids:[
+    {tag:"g",attrs:{transform:"scale(0.060546875)"},kids:mono.kids}
+  ]}
+]};
+writeFileSync(join(out, "ic_launcher_monochrome.xml"), vector(mask, {}, {}, 108, "assets/brand/Cloak.svg"));
+if (process.argv.includes("--brand")) process.exit(0);
 
 // the window's pictures of foxes (gui/renderer/img): Firefox's curious fox (Settings' Mozilla accounts), and Kit's head
 // and tail, over and out of the sign-in screen's Sign in. Each as big in dp as its view box is in pixels, as the window draws them

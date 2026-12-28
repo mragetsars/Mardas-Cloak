@@ -1,10 +1,11 @@
 <resources>
-    <string name="app_name">فاکس‌هول مینیمال</string>
+    <string name="app_name">Mardas Cloak</string>
     <!-- on a phone set to Persian, disguise mode's name in the launcher: its own calculator's -->
     <string name="calculator">ماشین‌حساب</string>
     <!-- Foxhole in Persian (Settings → Language, or a phone set to Persian): the tile, widget and notification -->
+    <string name="vpn_interrupted">اتصال قطع شده</string>
     <string name="widget_off">خاموش</string>
-    <string name="widget_description">حجم باقی‌ماندهٔ VPN در این ماه، و روشن بودن Foxhole</string>
+    <string name="widget_description">حجم باقی‌ماندهٔ VPN در این ماه، و روشن بودن Mardas Cloak</string>
     <string name="connecting">در حال اتصال…</string>
     <string name="on_at">روشن · %1$s</string>
     <string name="paused">مکث</string>
@@ -14,7 +15,7 @@
     <string name="starting">در حال شروع…</string>
     <string name="channel">اتصال</string>
     <string name="alerts">هشدارها</string>
-    <string name="allow_installs">اینجا Foxhole را روشن کنید، بعد برگردید</string>
+    <string name="allow_installs">اینجا Mardas Cloak را روشن کنید، بعد برگردید</string>
     <string name="connect">اتصال</string>
     <string name="cancel">لغو</string>
     <string name="vpn_disconnected">وی‌پی‌ان قطع است</string>
@@ -25,7 +26,7 @@
     <string name="rate_per_second">%1$s/ثانیه</string>
     <string name="quick_settings">تنظیمات سریع</string>
     <string name="tile_add">افزودن به تنظیمات سریع</string>
-    <string name="tile_help">برای افزودن دستی، پنل را پایین بکش، ویرایش را بزن و Foxhole Minimal را به دکمه‌های فعال منتقل کن.</string>
-    <string name="tile_available">Foxhole Minimal در تنظیمات سریع در دسترس است.</string>
+    <string name="tile_help">برای افزودن دستی، پنل را پایین بکش، ویرایش را بزن و Mardas Cloak را به دکمه‌های فعال منتقل کن.</string>
+    <string name="tile_available">Mardas Cloak در تنظیمات سریع در دسترس است.</string>
     <string name="tile_description">%1$s · %2$s</string>
 </resources>

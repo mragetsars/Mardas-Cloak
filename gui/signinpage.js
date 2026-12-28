@@ -28,7 +28,7 @@
 
   const API = "https://api.accounts.firefox.com/v1";
   const WAIT_MS = 20000; // "One moment…" with no word from Foxhole: Mozilla's page again (Foxhole can't reach Mozilla, say)
-  const words = { wait: "One moment…", done: "Signed in", doneText: "Foxhole is finishing up. This page closes by itself." };
+  const words = { wait: "One moment…", done: "Signed in", doneText: "Mardas Cloak is finishing up. This page closes by itself." };
   let rtl = false; // the words are Persian
   let calm = false; // Settings → Reduce Motion: show progress without rotation
   let state = "none"; // what covers Mozilla's page: none, wait ("One moment…"), done ("Signed in")

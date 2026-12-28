@@ -26,11 +26,13 @@ import { dialled, type HubLogin } from "./serverlist.js";
 // failure more than once every few seconds.
 let lastWarn = "";
 let lastWarnAt = 0;
-let sink = (msg: string) => console.error(red(`proxy: ${msg}`));
+const defaultWarning = (msg: string) => console.error(red(`proxy: ${msg}`));
+let sink = defaultWarning;
 
 /** Sends proxy warnings elsewhere; the TUI shows them in its status row, since writing to the terminal would scroll its screen. */
-export function onProxyWarning(fn: (msg: string) => void): void {
+export function onProxyWarning(fn: (msg: string) => void): () => void {
   sink = fn;
+  return () => { if (sink === fn) sink = defaultWarning; };
 }
 function warn(msg: string): void {
   logCounted(`proxy: ${msg}`); // always: the TUI's Logs popup shows these (the same one again within the minute, counted)
@@ -571,7 +573,7 @@ function heedHub(client: net.Socket, up: net.Socket): void {
 }
 
 /** Opens the VPN tunnel to `target`, or null (with a warning) if it can't. A hub proxy's (hub.ts) needs no pass: its own login. */
-async function dial(conn: Connection, target: Target): Promise<tls.TLSSocket | null> {
+async function dial(conn: Connection, target: Target): Promise<net.Socket | null> {
   const server = conn.server;
   if (!server) return null;
   // IPv6 through a hub proxy only once it's found to carry it (hubCarriesV6): till then the app is told at once
@@ -583,6 +585,7 @@ async function dial(conn: Connection, target: Target): Promise<tls.TLSSocket | n
   // Global mode with its bypass route gone (network change): our own upstream dial came
   // back through the tun. Dialing again would loop, a new connection each turn.
   if (target.host === server.ip) return null;
+  if (server.personal) return server.personal.dial(target).catch(() => null);
   if (await isGithubSsh(target)) target = GITHUB_SSH;
   else if (PUSH_PORTS.has(target.port)) target = { host: target.host, port: 443 };
   for (let again = true; ; again = false) {
@@ -617,8 +620,9 @@ async function dial(conn: Connection, target: Target): Promise<tls.TLSSocket | n
  * through here, so it can't wait for the new one. Null in relay mode, or with no pass that's still good; through a hub
  * proxy, on its own login, pass or none.
  */
-function ownTunnel(conn: Connection, target: Target): Promise<tls.TLSSocket | null> {
+function ownTunnel(conn: Connection, target: Target): Promise<net.Socket | null> {
   const server = conn.server, pass = conn.passInHand;
+  if (server?.personal) return dial(conn, target);
   if (server?.hub && !relayed(conn)) return openUpstream(server, "", target);
   return !server || relayed(conn) || !pass ? Promise.resolve(null) : openUpstream(server, pass.token, target);
 }
@@ -1150,7 +1154,7 @@ const HOME: Record<Country, string[]> = {
   ru: ["ya.ru", "vk.com"], // Russia's, on the list it keeps up through a cut
 };
 const WORLD = ["www.cloudflare.com", "www.microsoft.com"]; // abroad, and not filtered in Iran or Russia
-export const NET_CUT = "International internet looks cut off: your country's own sites open, the rest of the world doesn't. It isn't your Wi-Fi, nor Foxhole.";
+export const NET_CUT = "International internet looks cut off: your country's own sites open, the rest of the world doesn't. It isn't your Wi-Fi, nor Mardas Cloak.";
 export const NET_OFF = "No internet: not even your country's own sites open. Check the Wi-Fi or mobile data.";
 
 /** The sites at home: those of the country whose sites go direct (smart.ts), or with none picked both countries'. */
@@ -1302,8 +1306,9 @@ let netSaid: string | null = null;
 let netAt = 0;
 
 /** Tells `fn` when the VPN's connections fail for the network's state (netState's words), and null once they work again. */
-export function onNetState(fn: (said: string | null) => void): void {
+export function onNetState(fn: (said: string | null) => void): () => void {
   netSink = fn;
+  return () => { if (netSink === fn) netSink = null; };
 }
 
 let troubleSink: (() => void) | null = null;
@@ -1313,8 +1318,9 @@ let troubleSink: (() => void) | null = null;
  * use may be blocked here now, as Iran's filter does to some of them in the evening (controller.js and tui.ts look at
  * it: servercheck.ts trouble). Twice a minute at most, as the network's looked at.
  */
-export function onServerTrouble(fn: () => void): void {
+export function onServerTrouble(fn: () => void): () => void {
   troubleSink = fn;
+  return () => { if (troubleSink === fn) troubleSink = null; };
 }
 
 /** A dial's outcome: failures look at the network, twice a minute at most (a page fails many at once). */
@@ -1505,7 +1511,18 @@ async function handleSocks(socket: net.Socket, conn: Connection, greeting: Buffe
     // the relay carries only the web, and a hub proxy (hub.ts) only TCP: as before UDP was carried at all, an app's UDP
     // finds no way and it falls back
     if (relayed(conn) || conn.server?.hub) return void socket.end(Buffer.from([SOCKS_VERSION, 0x07, 0x00, ATYP_IPV4, 0, 0, 0, 0, 0, 0]));
-    return udpAssociate(socket, conn, pastTun);
+    // A native SOCKS client owns the association's TCP control socket. A
+    // tun2socks association has no original UDP process information.
+    const app = await appOf(socket, target);
+    return udpAssociate(socket, conn, async host => {
+      if (!allowDirect) return pastTun(host);
+      const ip = net.isIPv4(host) ? host : await lookup(host, { family:4 }).then(a => a.address, () => null);
+      if (!ip || !net.isIPv4(ip)) return null;
+      const how = await pastTun(ip);
+      if (!how) return null;
+      await allowDirect(ip);
+      return { ...how, ip };
+    }, app);
   }
   if (probing && target.host === PROBE.host && target.port === PROBE.port) return void ((probeSeen = true), socket.destroy());
   if (relayed(conn)) {
@@ -1658,11 +1675,12 @@ export async function startProxy(
   port = 1080,
   login: (address: string | undefined) => ProxyLogin | null = () => null,
   own = false,
+  probe?: { port: number; busy: Promise<boolean> },
 ): Promise<ProxyHandle> {
   // macOS and Windows let 127.0.0.1:port be taken while another program listens on *:port, which then silently
   // loses this computer's connections to us: refuse a port something already answers on
-  if (port && (await answers(port))) {
-    throw Object.assign(new Error(`port ${port} is already in use by another program (or another Foxhole)`), { code: "EADDRINUSE" });
+  if (port && (await (probe?.port === port ? probe.busy : answers(port)))) {
+    throw Object.assign(new Error(`port ${port} is already in use by another program (or another Mardas Cloak)`), { code: "EADDRINUSE" });
   }
   const sockets = new Set<net.Socket>();
   const accept = (socket: net.Socket) => {
@@ -1683,7 +1701,7 @@ export async function startProxy(
             door.on("error", () => res(0)); // (and whatever it says once it's open: a connection of the window's, lost)
             door.listen(0, "127.0.0.1", () => res((door.address() as net.AddressInfo).port));
           });
-      listsVia({ host: host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host, port: addr.port }); // smart's new lists come through the VPN
+      const releaseLists = listsVia({ host: host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host, port: addr.port }); // smart's new lists come through the VPN
       const tunnel = (h: string, p: number) => ownTunnel(conn, { host: h, port: p });
       useTunnel(tunnel); // Mozilla's calls too, while it runs
       resolve({
@@ -1695,6 +1713,7 @@ export async function startProxy(
           new Promise<void>((res) => {
             server.close(() => res());
             if (ownPort) door!.close();
+            releaseLists();
             if (tunnelInUse() === tunnel) useTunnel(null); // not a newer proxy's
             for (const s of sockets) s.destroy();
             closeWarm();

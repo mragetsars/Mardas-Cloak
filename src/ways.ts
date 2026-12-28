@@ -10,7 +10,7 @@ import { appendFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { Connection } from "./connection.js";
-import { httpsGet, type Tunnel } from "./global.js";
+import { httpsGet, type Tunnel } from "./download.js";
 import { log } from "./log.js";
 import { vpnTunnel } from "./proxy.js";
 import { bridgeCarries, openBridge } from "./bridge.js";

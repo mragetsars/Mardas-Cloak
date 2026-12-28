@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { writePrivateFile } from "./storage.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import type { ProxyLogin } from "./proxy.js";
 import { NO_SPLIT, appOf, parseApp, parseSite, type Split, type Via } from "./split.js";
 import { parseBlocker, type Blocker } from "./blocker.js";

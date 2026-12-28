@@ -20,6 +20,10 @@ RUN for m in deb.debian.org mirror.shatel.ir mirror.iranserver.com mirror.mobinh
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.json ./
 COPY src src
+COPY assets assets
+COPY gui/package.json gui/package.json
+COPY scripts/build-assets.mjs scripts/build-assets.mjs
+COPY hub-key.mjs reports-url.mjs ./
 RUN npm ci && npm run build && npm prune --omit=dev && ln -s /app/dist/cli.js /usr/local/bin/foxhole
 # foxhole's settings, last country and saved token
 VOLUME /root/.config/foxhole-vpn

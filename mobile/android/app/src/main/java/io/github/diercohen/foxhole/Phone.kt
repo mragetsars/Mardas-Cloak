@@ -40,15 +40,16 @@ object Phone {
   private val main = Handler(Looper.getMainLooper())
   // waits for Android's question whether Foxhole may be a VPN: told null once it may, else why not (main thread only)
   private var consent: ((String?) -> Unit)? = null
-  private var consentUp = false // the question's screen came up over Foxhole's: back to it unanswered, it's lost
+  private var consentUp = false // the question's screen came up over Mardas Cloak's: back to it unanswered, it's lost
 
   fun ask(ctx: Context, id: Int, cmd: String, args: JSONObject) {
     try {
       when (cmd) {
         "copy" -> main.post {
-          ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Foxhole", args.getString("text")))
+          ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Mardas Cloak", args.getString("text")))
           Core.answer(id, null)
         }
+        "profileKey" -> Core.answer(id, ConfigVault.open(ctx))
         "network" -> Core.answer(id, network(ctx))
         "wifiAccess" -> main.post { wifiAccess(ctx, id) }
         "device" -> Core.answer(
@@ -58,7 +59,7 @@ object Phone {
             .put("release", Build.VERSION.RELEASE), // Android's version, for usage reports (reports.ts)
         )
         "crashes" -> Core.answer(id, crashes(ctx, args.optLong("since")))
-        "disguise" -> { // Settings → Look like a calculator: its code, or null to be Foxhole again
+        "disguise" -> { // Settings → Look like a calculator: its code, or null to be Mardas Cloak again
           Disguise.set(ctx, if (args.isNull("code")) null else args.getString("code"))
           FoxholeService.refreshNotification(ctx)
           Core.answer(id, null)
@@ -139,7 +140,7 @@ object Phone {
 
   private fun network(ctx: Context): String? {
     val cm = ctx.getSystemService(ConnectivityManager::class.java)
-    val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return null) ?: return null // outside Foxhole's VPN: the real one
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork ?: return null) ?: return null // outside Mardas Cloak's VPN: the real one
     return when {
       caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi · ${wifiName(ctx) ?: "name hidden"}"
       caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
@@ -168,7 +169,7 @@ object Phone {
    * on screen, to turn it on there).
    */
   private fun wifiAccess(ctx: Context, id: Int) {
-    val activity = FoxholeActivity.shown ?: return Core.fail(id, "open Foxhole to allow it")
+    val activity = FoxholeActivity.shown ?: return Core.fail(id, "open Mardas Cloak to allow it")
     val prefs = ctx.getSharedPreferences("foxhole", Context.MODE_PRIVATE)
     fun open(action: String, data: Uri? = null) =
       try {
@@ -222,7 +223,7 @@ object Phone {
    */
   private fun vpnAllow(ctx: Context, id: Int) {
     val question = VpnService.prepare(ctx) ?: return Core.answer(id, null)
-    val activity = FoxholeActivity.shown ?: return Core.fail(id, "open Foxhole to allow its VPN")
+    val activity = FoxholeActivity.shown ?: return Core.fail(id, "open Mardas Cloak to allow its VPN")
     consented("asked again") // one still waiting: this one in its place
     consent = { why -> if (why == null) Core.answer(id, null) else Core.fail(id, why) }
     consentUp = false
@@ -313,7 +314,7 @@ object Phone {
     return "In Settings, open Trusted credentials (search for it), then User: tap Foxhole Relay CA, then Remove."
   }
 
-  // ── An update: the APK the core downloaded (gui/updater.js), to Android's installer ───────────────────────────
+  // ── An update: the APK the core downloaded (src/application/updater.js), to Android's installer ───────────────────────────
 
   private var waitingApk: File? = null // for Android's leave to install apps: opened once it's given (resumed)
 
@@ -322,10 +323,10 @@ object Phone {
     @Suppress("DEPRECATION") val flags = PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
     val pm = ctx.packageManager
     val apk = pm.getPackageArchiveInfo(path, flags) ?: error("the download isn't an Android app")
-    if (apk.packageName != ctx.packageName) error("the download isn't Foxhole")
+    if (apk.packageName != ctx.packageName) error("the download isn't Mardas Cloak")
     if (apk.versionName != version) error("the download isn't version $version")
     if (signers(apk) != signers(pm.getPackageInfo(ctx.packageName, flags))) {
-      error("it's signed with another key than this copy, so Android won't install it over this one: uninstall Foxhole first")
+      error("it's signed with another key than this copy, so Android won't install it over this one: uninstall Mardas Cloak first")
     }
     return null
   }
@@ -342,7 +343,7 @@ object Phone {
       val where = if (isTv(ctx)) "Device Preferences → Security & restrictions → Unknown sources" else "Settings → Apps → Special app access → Install unknown apps"
       if (!open(ctx, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)) && !open(ctx, Intent(Settings.ACTION_SECURITY_SETTINGS))) {
         waitingApk = null
-        error("Android needs Foxhole allowed to install apps first: in $where, turn on Foxhole, then try again")
+        error("Android needs Mardas Cloak allowed to install apps first: in $where, turn on Mardas Cloak, then try again")
       }
       Toast.makeText(ctx, Status.words(ctx).getString(R.string.allow_installs), Toast.LENGTH_LONG).show()
       return null

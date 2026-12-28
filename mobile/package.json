@@ -3,6 +3,7 @@
   "private": true,
   "description": "Foxhole for Android, phones and TVs: native screens (Kotlin, Compose) over the desktop app's core, in Node",
   "scripts": {
+    "test": "npm --prefix .. run build && node node/main.test.mjs",
     "prepare-android": "node scripts/prepare.mjs",
     "build": "node scripts/prepare.mjs && cd android && ./gradlew assembleRelease"
   }

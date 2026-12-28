@@ -32,7 +32,7 @@ writeFileSync(join(folder, "feed.json"), JSON.stringify({ data, sig: sign(null, 
 writeFileSync(join(folder, "media", "tg.png"), png);
 core.trustForTest(publicKey); // before the core reads anything
 
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const make = (android = null) => new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} }, ...(android && { android }) });
 const c = make();
 let changes = 0;

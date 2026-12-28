@@ -94,7 +94,7 @@ rmSync(launcher);
 // the system's Foxhole (the .deb): it's the menu's; ours goes as either copy starts
 assert.match(sync(), /put in/);
 const deb = write(join(system, "applications", DESKTOP_FILE), "[Desktop Entry]\nExec=/opt/Foxhole/foxhole-desktop %U\n");
-assert.equal(sync({ appImage: null, appDir: null, args: [] }), "menu entry taken out: the system's Foxhole is in the menu");
+assert.equal(sync({ appImage: null, appDir: null, args: [] }), "menu entry taken out: the system's Mardas Cloak is in the menu");
 assert.ok(!existsSync(entryFile) && !existsSync(icon("512x512")) && !existsSync(state));
 assert.equal(sync(), null, "the AppImage doesn't put it back");
 write(entryFile, copy);

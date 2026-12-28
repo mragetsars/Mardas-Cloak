@@ -1,16 +1,9 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { homedir } from "node:os";
+import { userHome } from "./paths.js";
+export { userHome } from "./paths.js";
 import { join } from "node:path";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-
-// When run under sudo, look in the invoking user's home, not root's.
-export function userHome(): string {
-  if (process.env.SUDO_USER && (process.env.HOME === "/root" || process.getuid?.() === 0)) {
-    return join(process.platform === "darwin" ? "/Users" : "/home", process.env.SUDO_USER);
-  }
-  return homedir();
-}
 
 // Firefox stores its profiles under one of these roots depending on the build.
 function profileRoots(): string[] {
@@ -239,7 +232,7 @@ export function startApart(cmd: string, args: string[], name: string) {
 
 /**
  * The session Firefox's profile has (as auth.ts FirefoxAuth reads it), to tell a new sign-in from one that's ended; null
- * if none's read. As the window's (gui/controller.js firefoxSession).
+ * if none's read. As the window's (src/application/controller.js firefoxSession).
  */
 export function firefoxSession(account: { profileDir: string }): string | null {
   try {

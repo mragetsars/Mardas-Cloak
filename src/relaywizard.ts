@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { inflateSync } from "node:zlib";
 import { STEPS, LIMITS, KEY_PLACEHOLDER, KEY_CHARS, keyOk, newAuthKey, relayScript, relayTemplate, highlightJs, deploymentId, relayAsset, type Token } from "./relaysetup.js";
 import { bold, dim, cyan, green, yellow, red, magenta, useColor, fit, pad, box, openUrl, copyText } from "./ui.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 export const IMG_W = 30, IMG_H = 9; // a 16:9 screenshot in cells: 30 × 18 pixels
 export const PIC_W = 40, PIC_H = 12; // a real picture: as wide as fits beside the text, 16:9 in cells about twice as tall as wide

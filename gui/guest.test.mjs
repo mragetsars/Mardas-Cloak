@@ -112,7 +112,7 @@ globalThis.fetch = async (url) => {
   return new Response("not here", { status: 503 });
 };
 
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const guardian = await import("./dist/guardian.js");
 guardian.useDirect((url, init) => fetch(url, init));
 // Reject the synthetic pass locally. Its delayed retry must not reopen sign-in

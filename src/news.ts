@@ -14,12 +14,13 @@
 // FOXHOLE_NEWS=<folder>: the news from that folder (the repo's news/, its feed.json signed as ever) in place of the
 // mirrors', and nothing kept of what's been shown, so its newest post comes up on each start: how a post is looked at
 // before it's pushed.
+import { subscribe } from "./subscriptions.js";
 import { createHash, type KeyObject } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KEY, mirrorsOf, signedData, signedFile } from "./hot.js";
 import { httpsUrl, markdownBlocks } from "./markdown.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import { fetchBytes } from "./smart.js";
 import { newer, VERSION, type Block } from "./update.js";
 import { COUNTRIES, whereHere } from "./where.js";
@@ -403,9 +404,9 @@ const view = (feed: Feed, post: Post, lang: Lang, fresh: boolean): PostView => {
   return { ...views.get(k)!, fresh };
 };
 
-const listeners: (() => void)[] = [];
+const listeners = new Set<() => void>();
 /** Calls `cb` when a newer feed comes in. */
-export const onNews = (cb: () => void): void => void listeners.push(cb);
+export const onNews = (cb: () => void) => subscribe(listeners, cb);
 feedFile.on(() => {
   tidy();
   for (const cb of listeners) cb();

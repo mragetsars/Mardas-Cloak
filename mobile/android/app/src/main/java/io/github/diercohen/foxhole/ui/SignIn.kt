@@ -150,7 +150,7 @@ true;"""
     } catch (e: org.json.JSONException) {
       // not a line of the core's: its words only
     }
-    m.put("words", JSONObject().put("wait", w.t("One moment…")).put("done", w.t("Signed in")).put("doneText", w.t("Foxhole is finishing up. This page closes by itself.")))
+    m.put("words", JSONObject().put("wait", w.t("One moment…")).put("done", w.t("Signed in")).put("doneText", w.t("Mardas Cloak is finishing up. This page closes by itself.")))
     m.put("rtl", w.rtl).put("calm", calm)
     return "window.foxholeSignInPage && window.foxholeSignInPage($m);"
   }
@@ -374,7 +374,7 @@ private fun NoPage(nav: Nav, retry: () -> Unit) {
   ) {
     CssText(w.t("Mozilla's sign-in page didn't open"), style = baseText().css(24f, 800, p.ink, lineHeight = 1.25f))
     CssText(
-      w.t("It may be blocked on this network. Sign in from another device that's signed in: its Cloudflare bridge comes along, and gets Foxhole through here."),
+      w.t("It may be blocked on this network. Sign in from another device that's signed in: its Cloudflare bridge comes along, and gets Mardas Cloak through here."),
       style = baseText().css(16f, color = p.ink.copy(alpha = 0.75f), lineHeight = 1.5f),
     )
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

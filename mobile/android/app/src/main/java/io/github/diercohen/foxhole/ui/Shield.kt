@@ -91,7 +91,7 @@ fun ColumnScope.Shield(s: State, nav: Nav) {
         val yt = sh.youtube
         val (status, tone) = when {
           !yt -> w.t("Allowing") to null
-          s.caOk != true -> w.t("Needs Foxhole's certificate") to p.amber
+          s.caOk != true -> w.t("Needs Mardas Cloak's certificate") to p.amber
           else -> w.t("Blocking in Chrome, not in YouTube's app") to p.mint
         }
         Rows(Modifier.padding(bottom = 10.dp)) {
@@ -336,7 +336,7 @@ private fun ColumnScope.Recent(s: State, nav: Nav, draft: ShieldDraft) {
       }
     }
     CssText(
-      w.t("A site that won't open may be here. Let through adds an Allow rule for it to your custom rules. Kept on this device only till Foxhole quits."),
+      w.t("A site that won't open may be here. Let through adds an Allow rule for it to your custom rules. Kept on this device only till Mardas Cloak quits."),
       Modifier.padding(top = 16.dp), style = baseText().css(12f, 400, p.ink3, lineHeight = 1.55f),
     )
   }

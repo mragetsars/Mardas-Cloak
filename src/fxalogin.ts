@@ -13,7 +13,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FxaError, sessionVerified } from "./auth.js";
-import { firefoxCommand, userHome } from "./profile.js";
+import { firefoxCommand } from "./profile.js";
+import { userHome } from "./paths.js";
 import { REPO_URL } from "./ui.js";
 
 /** A session signed in. */

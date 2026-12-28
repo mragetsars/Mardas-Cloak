@@ -48,7 +48,7 @@ https.request = (o, ...rest) => {
   setImmediate(() => (worldUp ? rest[0]?.({ resume() {} }) : req.emit("error", new Error("ENETUNREACH"))));
   return req;
 };
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 (await import("./dist/guardian.js")).useDirect((url, init) => fetch(url, init)); // Mozilla, directly: the fetch() stood in for above
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 

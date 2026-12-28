@@ -73,7 +73,12 @@ fun ColumnScope.Locations(s: State, nav: Nav) {
   val w = LocalWords.current
   val p = LocalPalette.current
   val screen = LocalScreen.current
-  val q = nav.search.trim().lowercase()
+  val mine = nav.profiles ?: ((s.active ?: s.selected)?.startsWith("cfg-") == true)
+  if (mine) {
+    ProfilesPanel(s, nav)
+    return
+  }
+  val q = searchKey(nav.search)
   // Relay, where its switch is on (Settings → Relay's Manage), set up or not; none on a TV (its apps don't trust relay
   // mode's certificate: controller.js NO_RELAY)
   val relay = if (screen.tv) null
@@ -88,7 +93,7 @@ fun ColumnScope.Locations(s: State, nav: Nav) {
   val heads = spots.filter { it.code == FASTEST } + (if (relay != null) spots.filter { it.code == HUB } + relay else emptyList())
   val all = heads + spots.filter { it !in heads }
   val focus = LocalFocusManager.current
-  val shown = all.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.en.lowercase().contains(q) || it.code.lowercase() == q }
+  val shown = all.filter { q.isEmpty() || searchKey(it.name).contains(q) || searchKey(it.en).contains(q) || it.code.lowercase() == q }
   // the line goes under the last of "Fastest here", "Fox Knocks Hub" and the relay (when they're at the top) shown, when countries follow
   val lastHead = shown.indexOfLast { it in heads }
   Column(
@@ -135,6 +140,7 @@ fun ColumnScope.Locations(s: State, nav: Nav) {
       }
       IconBtn(R.drawable.ic_close, w.t("Close")) { nav.close() }
     }
+    Btn(w.profile("mine") + "  ·  " + s.profiles.rows.size, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), icon = R.drawable.ic_plug) { nav.profiles = true }
     if (!guest) Search(nav)
     val list = rememberLazyListState()
     if (!guest) SortSeg(s, list)
@@ -597,7 +603,7 @@ private fun Tip() {
   val w = LocalWords.current
   val short = LocalScreen.current.short && !LocalScreen.current.phone
   val shape = RoundedCornerShape(8.dp)
-  val html = w.t("Claude, ChatGPT, Gemini, Netflix, YouTube Music, Spotify and banks often block shared VPN IPs: pick a <b>paid</b> location for them. Foxhole made the paid servers <em>free</em> for you.")
+  val html = w.t("Claude, ChatGPT, Gemini, Netflix, YouTube Music, Spotify and banks often block shared VPN IPs: pick a <b>paid</b> location for them. Mardas Cloak made the paid servers <em>free</em> for you.")
   val em = if (p.unentitled) p.rose else p.mint
   val text = remember(html, p.ink2, em) { tipText(html, p.ink2, em) }
   Row(

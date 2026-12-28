@@ -1,10 +1,12 @@
 // Foxhole's Mozilla accounts (accounts.json, readable only by the user): the ones it signed in to itself, their
 // sessions kept here, and Firefox's own sign-in, read from Firefox's profile as each token is made (as before there
 // was a list). One is in use, and stays so for the next start: the VPN's token comes from it.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writePrivateFile } from "./storage.js";
 import { join } from "node:path";
 import { FirefoxAuth, RefreshAuth, SessionAuth, destroyToken, fxaPost, type AccessToken, type Authenticator } from "./auth.js";
-import { findAccount, userHome } from "./profile.js";
+import { findAccount } from "./profile.js";
+import { userHome } from "./paths.js";
 
 /** Firefox's sign-in, in the list. */
 export const FIREFOX = "firefox";
@@ -94,10 +96,7 @@ export function loadAccounts(): Accounts {
 
 /** Private (0600): it holds the sessions. Throws if it can't be written. */
 export function saveAccounts(a: Accounts): void {
-  mkdirSync(configDir(), { recursive: true, mode: 0o700 });
-  const tmp = `${accountsFile()}.tmp`;
-  writeFileSync(tmp, JSON.stringify(a, null, 2) + "\n", { mode: 0o600 });
-  renameSync(tmp, accountsFile());
+  writePrivateFile(accountsFile(), JSON.stringify(a, null, 2) + "\n");
 }
 
 /** Adds (or renews) one Foxhole signed in to itself, and uses it. Pure. */
@@ -152,7 +151,7 @@ export interface Taken {
 export async function takeSent(a: Accounts, sent: Pick<OwnAccount, "uid" | "email" | "refreshToken"> & { access?: AccessToken | null }): Promise<Taken> {
   const acct = { uid: sent.uid, email: sent.email, refreshToken: sent.refreshToken };
   // as the file keeps one, and nothing a terminal would take for more than letters
-  if (!isOwn(acct) || /[\x00-\x1f\x7f-\x9f]/.test(acct.uid + acct.email)) throw new Error("that isn't a sign-in Foxhole can keep");
+  if (!isOwn(acct) || /[\x00-\x1f\x7f-\x9f]/.test(acct.uid + acct.email)) throw new Error("that isn't a sign-in Mardas Cloak can keep");
   const same = (x: { uid?: string; email?: string | null }) => x.uid === acct.uid || (!!x.email && x.email.toLowerCase() === acct.email.toLowerCase());
   const twin = a.own.find(same);
   // asked of Mozilla: a sent sign-in's kept token isn't proof (it outlives a sign-out at Mozilla by a day at most)

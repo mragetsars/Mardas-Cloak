@@ -1,5 +1,5 @@
 // node bridge.test.mjs: Settings' bridge (controller.js setBridge, bridgeCode; src/bridge.ts): a link is asked before
-// it's kept, and kept only when a Foxhole bridge answers there; the window has whose Worker it is, never the link; the
+// it's kept, and kept only when a Mardas Cloak bridge answers there; the window has whose Worker it is, never the link; the
 // Worker's code copied has a key, and that Worker's address alone, typed next, is its link; removed, it's gone from the
 // settings and from use. The bridge is a stand-in that answers as assets/bridge/worker.js does.
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"; // the stand-in's own certificate
@@ -40,7 +40,7 @@ await new Promise((r) => closed.listen(0, "127.0.0.1", r));
 const closedPort = closed.address().port;
 closed.close();
 
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const { bridgeInUse } = await import("./dist/serverlist.js");
 const copied = [];
 const c = new Controller({ copy: (text) => copied.push(text), updates: { state: () => ({}), on() {} } });
@@ -57,7 +57,7 @@ assert.equal(note().tone, "error");
 assert.match((await c.setBridge(`https://${AT}/another-key-000`)).why, /^The bridge isn't kept: the Worker doesn't take this key/);
 assert.match(note().text, /^The bridge isn't kept: the Worker doesn't take this key/);
 assert.equal((await c.setBridge(`https://127.0.0.1:${site.address().port}/${KEY}`)).line, 1);
-assert.equal(note().text, "The bridge isn't kept: it isn't a Foxhole bridge (it answered 200).");
+assert.equal(note().text, "The bridge isn't kept: it isn't a Mardas Cloak bridge (it answered 200).");
 assert.equal((await c.setBridge(`https://127.0.0.1:${closedPort}/${KEY}`)).line, 1);
 assert.equal(note().text, "The bridge isn't kept: it can't be reached (ECONNREFUSED).");
 assert.equal(c.state().settings.bridge, null);
@@ -89,7 +89,7 @@ assert.match(wrong.why, /^The bridge isn't kept: the Worker doesn't take this ke
 assert.match(note().text, /^Line 2's bridge isn't kept: the Worker doesn't take this key/);
 asked.length = 0;
 assert.equal(await c.setBridge(` https://${AT}/${KEY} \n\nhttps://${AT2}/${KEY}\nhttps://${AT}/${KEY}`), true);
-assert.deepEqual(note(), { tone: "ok", text: "The bridges answer, and are kept: Foxhole shares the work between them." });
+assert.deepEqual(note(), { tone: "ok", text: "The bridges answer, and are kept: Mardas Cloak shares the work between them." });
 assert.deepEqual(asked.sort(), [`/${KEY}`, `2/${KEY}`], "each asked, once");
 assert.deepEqual(c.state().settings.bridges.map((b) => b.link), [`https://${AT}/${KEY}`, `https://${AT2}/${KEY}`], "each once, in their order");
 const file = JSON.parse(readFileSync(join(process.env.HOME, ".config", "foxhole-vpn", "settings.json"), "utf8"));
@@ -103,7 +103,7 @@ assert.equal(JSON.parse(readFileSync(join(process.env.HOME, ".config", "foxhole-
 // to update: the code copied then has the link's own key, so pasted over the old code, the link stays
 VERSION = 1;
 assert.equal(await c.setBridge(`https://${AT}/${KEY}`), true);
-assert.deepEqual(note(), { tone: "ok", text: "The bridge answers, and is kept. Its Worker is an older one: update it, and Mozilla's sign-in and Foxhole's updates go through it too." });
+assert.deepEqual(note(), { tone: "ok", text: "The bridge answers, and is kept. Its Worker is an older one: update it, and Mozilla's sign-in and Mardas Cloak's updates go through it too." });
 assert.deepEqual(c.state().settings.bridge, { host: "127.0.0.1", set: true, old: true });
 assert.equal(c.bridgeCode(), true);
 assert.ok(copied.at(-1).includes(`const KEY = "${KEY}";`), "the update's code has the link's key");

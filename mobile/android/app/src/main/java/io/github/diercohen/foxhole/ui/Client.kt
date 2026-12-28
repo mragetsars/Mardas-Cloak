@@ -152,11 +152,15 @@ object Client {
   suspend fun act(name: String, vararg args: Any?): Any? {
     val id = seq.incrementAndGet()
     val answer = CompletableDeferred<Any?>()
-    waiting[id] = answer
     val list = JSONArray()
     for (a in args) list.put(json(a))
-    Core.send(JSONObject().put("t", "act").put("id", id).put("name", name).put("args", list).toString())
-    return answer.await()
+    waiting[id] = answer
+    try {
+      Core.send(JSONObject().put("t", "act").put("id", id).put("name", name).put("args", list).toString())
+      return answer.await()
+    } finally {
+      waiting.remove(id) // the screen can be dismissed before its reply arrives
+    }
   }
 
   /** An action whose answer isn't waited for; a failure is logged (the core says it in the state too, where it matters). */

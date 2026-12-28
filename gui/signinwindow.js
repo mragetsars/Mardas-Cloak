@@ -18,7 +18,7 @@ export const signInWords = (t) => ({
   title: t`Sign in to your Mozilla account`,
   wait: t`One moment…`,
   done: t`Signed in`,
-  doneText: t`Foxhole is finishing up. This page closes by itself.`,
+  doneText: t`Mardas Cloak is finishing up. This page closes by itself.`,
 });
 
 /** Firefox on Windows, a version of now (a new one comes every 4 weeks; 144 came out 2025-10-14). */
@@ -42,7 +42,7 @@ const SIGN_IN_HOSTS = /^https:\/\/([\w-]+\.)*(firefox\.com|mozilla\.org|mozilla\
 const MOZILLA = /^https:\/\/accounts\.firefox\.com(\/|$)/;
 let signInWin = null;
 let page = null; // what the window's page handed over (PageSignIn), till it's given to `done` and the window's closed
-let tell = () => {}; // Foxhole's word to its part in the window's page (signinpage.js foxholeSignInPage)
+let tell = () => {}; // Mardas Cloak's word to its part in the window's page (signinpage.js foxholeSignInPage)
 
 /**
  * Opens the sign-in window (or brings it up): `done` gets the session once Mozilla has confirmed it, as by a code from

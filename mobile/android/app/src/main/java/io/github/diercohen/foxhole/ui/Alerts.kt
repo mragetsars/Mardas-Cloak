@@ -113,7 +113,7 @@ fun AlertsFromState(s: State, nav: Nav) {
     if (nav.alert?.news == n && DialogId.NOTICE in nav.dialogs) return@LaunchedEffect
     if (nav.alert?.motion == true && DialogId.NOTICE in nav.dialogs) nav.motionSaid = false
     nav.cameUp = true
-    nav.alert = Alert("news", w.t("News from Foxhole"), n, news = n)
+    nav.alert = Alert("news", w.t("News from Mardas Cloak"), n, news = n)
     nav.show(DialogId.NOTICE)
   }
   // motion reduced by itself (renderMotion): once nothing else is in the dialog, till its OK (not again for a state
@@ -212,13 +212,13 @@ fun ColumnScope.NotesDialog(s: State, nav: Nav, first: FocusRequester) {
   val w = LocalWords.current
   val up = lastOf(s.update) ?: return
   LockOrb(R.drawable.ic_up)
-  Title(w.t("Foxhole {} is out", up.version), BlockLook.DIALOG)
+  Title(w.t("Mardas Cloak {} is out", up.version), BlockLook.DIALOG)
   val notes = up.notes.orEmpty()
   if (notes.any { it.blocks.isNotEmpty() }) Notes(notes)
   else Rich(w.t("""<p>See what's new on the <span class="link" data-open="releases">download page</span>.</p>"""), Modifier.fillMaxWidth(), style = blockText(BlockLook.DIALOG, null), onTap = { t -> t.open?.let(Client::open) })
   // Foxhole's Telegram channel (.notes-tg): a .fine line, centered
   Rich(
-    w.t("""Foxhole's news on Telegram: <span class="link" data-open="telegram">Fox Knocks</span>"""),
+    w.t("""Mardas Cloak's news on Telegram: <span class="link" data-open="telegram">Fox Knocks</span>"""),
     Modifier.fillMaxWidth().padding(top = 2.dp),
     style = baseText().css(12f, 400, LocalPalette.current.ink3, lineHeight = 1.55f).copy(textAlign = TextAlign.Center),
     onTap = { t -> t.open?.let(Client::open) },
@@ -390,7 +390,7 @@ fun ColumnScope.UpdateDialog(s: State, nav: Nav) {
   LockOrb(R.drawable.ic_up)
   Title(w.t("The update is downloaded"), BlockLook.DIALOG)
   val err = lastOf(s.update)?.error
-  Para(if (err != null) w.t("It didn't install: {}.", err) else w.t("Android asks you to install it. Foxhole closes while it does, and the VPN with it: open Foxhole again after."))
+  Para(if (err != null) w.t("It didn't install: {}.", err) else w.t("Android asks you to install it. Mardas Cloak closes while it does, and the VPN with it: open Mardas Cloak again after."))
   Actions { m ->
     Btn(w.t("Later"), m) { nav.hide(DialogId.UPDATE) }
     // Android's installer asks first: the dialog goes, to come back if the user says no there
@@ -420,13 +420,13 @@ fun ColumnScope.OfflineDialog(s: State, nav: Nav, first: FocusRequester) {
   val cut = o.why == "cut"
   Title(if (cut) w.t("International internet looks cut off") else w.t("You're offline"), BlockLook.DIALOG)
   val how = if (tv) w.t("Check the TV's Wi-Fi or its cable.") else w.t("Turn on Wi-Fi or mobile data.")
-  Para(if (cut) w.t("Your country's own sites open, but nothing abroad does, so the VPN can't connect. It isn't your Wi-Fi, nor Foxhole.") else w.t("Foxhole can't reach the internet. {}", how))
+  Para(if (cut) w.t("Your country's own sites open, but nothing abroad does, so the VPN can't connect. It isn't your Wi-Fi, nor Mardas Cloak.") else w.t("Mardas Cloak can't reach the internet. {}", how))
   val c = s.country(o.code)
   val where = if (c == null) "" else if (c.code == RELAY) w.t("your relay") else where(c)
   val still = if (cut) (if (o.tries > 0) w.t("Still cut off.") else w.t("Waiting for it to come back…")) else if (o.tries > 0) w.t("Still offline.") else w.t("Waiting for the internet…")
   val then = if (cut) {
-    if (where.isNotEmpty()) w.t("Foxhole connects to {} as soon as it's back.", where) else w.t("Foxhole connects as soon as it's back.")
-  } else if (where.isNotEmpty()) w.t("Foxhole connects to {} as soon as you're back online.", where) else w.t("Foxhole connects as soon as you're back online.")
+    if (where.isNotEmpty()) w.t("Mardas Cloak connects to {} as soon as it's back.", where) else w.t("Mardas Cloak connects as soon as it's back.")
+  } else if (where.isNotEmpty()) w.t("Mardas Cloak connects to {} as soon as you're back online.", where) else w.t("Mardas Cloak connects as soon as you're back online.")
   // .waiting: centered, its words from the start; the spinner amber
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     Spinner(color = p.amber)
@@ -731,18 +731,18 @@ fun ColumnScope.ReportsDialog(nav: Nav, first: FocusRequester) {
   val w = LocalWords.current
   val p = LocalPalette.current
   LockOrb(R.drawable.ic_chart)
-  Title(w.t("Help improve Foxhole?"), BlockLook.DIALOG)
-  Para(w.t("Help us decide what to improve next. While you're connected, Foxhole can send small usage reports to Google Analytics, through the VPN."))
+  Title(w.t("Help improve Mardas Cloak?"), BlockLook.DIALOG)
+  Para(w.t("Help us decide what to improve next. While you're connected, Mardas Cloak can send small usage reports to Google Analytics, through the VPN."))
   Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
     WhatSent(
       R.drawable.ic_check, p.mint, w.t("What it sends"),
-      w.t("Foxhole's version, your device and system, which features you use, how often and for how long, and how well it works, such as failed connections or crashes."),
+      w.t("Mardas Cloak's version, your device and system, which features you use, how often and for how long, and how well it works, such as failed connections or crashes."),
     )
     WhatSent(R.drawable.ic_close, p.rose, w.t("What it never sends"), w.t("The sites you visit, your account or your real IP address."))
   }
   Actions { m ->
     Btn(w.t("No thanks"), m.focusRequester(first)) { reportsAnswer(nav, false) }
-    val yes = "Share (usage reports)" // not Share Foxhole's "Share", in other languages
+    val yes = "Share (usage reports)" // not Share Mardas Cloak's "Share", in other languages
     Btn(w.t(yes).takeIf { it != yes } ?: "Share", m) { reportsAnswer(nav, true) }
   }
   FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -793,12 +793,12 @@ fun ColumnScope.RelayTestDialog(s: State, nav: Nav, first: FocusRequester) {
   Para(
     when (r.via) {
       "device" -> if (r.bridge) {
-        if (r.from != null) w.t("Your bridge and VPN relay came from {}. First, Foxhole checks that the relay works, and how steadily.", r.from)
-        else w.t("Your bridge and VPN relay came from another device. First, Foxhole checks that the relay works, and how steadily.")
-      } else if (r.from != null) w.t("Your VPN relay came from {}. First, Foxhole checks that it works, and how steadily.", r.from)
-      else w.t("Your VPN relay came from another device. First, Foxhole checks that it works, and how steadily.")
-      "import" -> w.t("Your VPN relay came with the settings you imported. First, Foxhole checks that it works, and how steadily.")
-      else -> w.t("Your VPN relay is set up. First, Foxhole checks that it works, and how steadily.")
+        if (r.from != null) w.t("Your bridge and VPN relay came from {}. First, Mardas Cloak checks that the relay works, and how steadily.", r.from)
+        else w.t("Your bridge and VPN relay came from another device. First, Mardas Cloak checks that the relay works, and how steadily.")
+      } else if (r.from != null) w.t("Your VPN relay came from {}. First, Mardas Cloak checks that it works, and how steadily.", r.from)
+      else w.t("Your VPN relay came from another device. First, Mardas Cloak checks that it works, and how steadily.")
+      "import" -> w.t("Your VPN relay came with the settings you imported. First, Mardas Cloak checks that it works, and how steadily.")
+      else -> w.t("Your VPN relay is set up. First, Mardas Cloak checks that it works, and how steadily.")
     },
   )
   // #relaytest-modal .relay-steps: in a faint box, as wide as the dialog

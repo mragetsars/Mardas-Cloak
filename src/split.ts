@@ -2,7 +2,7 @@
 // foxhole's own proxy, which global mode's tun2socks feeds as well, so both modes agree.
 import net from "node:net";
 import { domainToASCII } from "node:url";
-import { knownBlocked, local, refreshLists, sanctioned, type Country } from "./smart.js";
+import { canonicalHost, knownBlocked, local, refreshLists, sanctioned, type Country } from "./smart.js";
 
 export type Via = "vpn" | "direct";
 /** How a connection goes: as a rule or the default says, or (save data) direct if it opens that way, else the VPN. */
@@ -89,11 +89,11 @@ export function parseSite(input: string): string | null {
     return /^\d{1,3}$/.test(bits) && Number(bits) <= (net.isIPv4(addr) ? 32 : 128) ? `${addr}/${Number(bits)}` : null;
   }
   const wild = /^\*?\./.test(s);
-  const domain = domainToASCII(s.replace(/^\*?\./, ""));
+  const domain = domainToASCII(s.replace(/^\*?\./, "")).replace(/\.$/, "");
   if (!domain || domain.length > 253 || !domain.split(".").every((l) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(l))) return null;
   // A lone label is a whole top-level domain: a country's ("ir"), else written "*.x", so a site
   // typed without its ending ("digikala") isn't taken for one.
-  if (!wild && !domain.includes(".") && !/^[a-z]{2}$/.test(domain)) return null;
+  if (!wild && !domain.includes(".") && !/^(?:[a-z]{2}|xn--[a-z0-9-]+)$/.test(domain)) return null;
   return wild ? `*.${domain}` : domain;
 }
 
@@ -126,7 +126,7 @@ export function ruleFor<R extends { match: string }>(split: { rules: R[] }, name
   if (mine) return mine;
   let best: R | null = null;
   let len = -1;
-  const host = name?.toLowerCase().replace(/\.$/, "");
+  const host = name && canonicalHost(name);
   if (host && !net.isIP(host)) {
     for (const r of split.rules) {
       if (isAddr(r.match) || appOf(r.match) !== null) continue;
@@ -148,9 +148,27 @@ export function ruleFor<R extends { match: string }>(split: { rules: R[] }, name
 let current: () => Split = () => NO_SPLIT;
 
 /** Where the rules come from, read live: a change applies to the next connection. */
-export function useSplit(get: () => Split): void {
+export function useSplit(get: () => Split): () => void {
   current = get;
+  routesChanged();
+  return () => {
+    if (current !== get) return;
+    current = () => NO_SPLIT;
+    routesChanged();
+  };
 }
+
+// UDP associations outlive edits to Split and Shield. Invalidate once per edit,
+// not per packet (a settings provider may return a fresh object on every read).
+// Android's VPN may contain *only* apps explicitly selected for the VPN.
+// Those packets no longer carry a process ID when they reach SOCKS.
+let vpnAppsOnly = false;
+export function setVpnAppsOnly(on: boolean): void {
+  if (vpnAppsOnly !== on) { vpnAppsOnly = on; routesChanged(); }
+}
+let generation = 0;
+export const routesChanged = () => { generation++; };
+export const routeVersion = () => generation;
 
 /** The rules in force now. */
 export const currentSplit = (): Split => current();
@@ -187,7 +205,7 @@ export function route(name?: string, ip?: string, app?: string): Route {
     recentSites.unshift(n);
     recentSites.length = Math.min(recentSites.length, 50);
   }
-  return r?.via ?? smart ?? s.default;
+  return r?.via ?? smart ?? (vpnAppsOnly ? "vpn" : s.default);
 }
 
 /** Smart's way for a site no rule names (smartOn): the country's direct; else, saving data (Iran's), a try unless that's no use. */

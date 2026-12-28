@@ -477,13 +477,13 @@ fun Btn(
   val fg = ink ?: when {
     done -> p.mint
     accent != null -> if (relay && !p.dark) Color.White else Color(0xFF171717)
-    primary -> p.onInk
+    primary -> Color.White
     else -> p.ink
   }
   val ground = when {
     done -> p.mint.copy(alpha = 0.12f)
     accent != null -> accent
-    primary -> p.contrast
+    primary -> p.cloak
     else -> p.surface
   }
   Row(
@@ -514,7 +514,7 @@ fun Switch(on: Boolean, label: String, modifier: Modifier = Modifier, enabled: B
       .semantics { toggleableState = ToggleableState(on) },
     contentAlignment = Alignment.Center,
   ) {
-    Box(Modifier.size(38.dp, 22.dp).background(if (on) p.violet else p.ink4, CircleShape)) {
+    Box(Modifier.size(38.dp, 22.dp).background(if (on) p.cloak else p.ink4, CircleShape)) {
       Box(Modifier.padding(3.dp).graphicsLayer { translationX = at * 16.dp.toPx() * if (rtl) -1 else 1 }
         .size(16.dp).background(if (on && p.dark) Color(0xFF171717) else Color.White, CircleShape))
     }

@@ -30,7 +30,7 @@ export const BRIDGE_STEPS = [
     lines: [
       "Cloudflare runs small programs, Workers, for free on its network. Your bridge will be one, on your own Cloudflare account.",
       "Open **dash.cloudflare.com** and sign up for free, or log in. Cloudflare may ask you to confirm your email first.",
-      "If it doesn't open on this network, connect Foxhole to a location first.",
+      "If it doesn't open on this network, connect Mardas Cloak to a location first.",
     ],
     shots: ["step-1.png"], // Cloudflare's sign-up page
   },
@@ -77,7 +77,7 @@ export const BRIDGE_STEPS = [
     short: "Finish",
     lines: [
       "Copy the Worker's address, the one ending in **.workers.dev**: Cloudflare shows it above the code, and on the Worker's page.",
-      "Paste it below. Foxhole puts your key after it, checks that the bridge answers, and keeps it: the locations this network blocks are then tried through it.",
+      "Paste it below. Mardas Cloak puts your key after it, checks that the bridge answers, and keeps it: the locations this network blocks are then tried through it.",
     ],
     shots: ["step-4.png"], // the Worker's .workers.dev address
   },

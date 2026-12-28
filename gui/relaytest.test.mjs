@@ -25,7 +25,7 @@ https.request = (o, ...rest) => {
 };
 globalThis.fetch = async () => new Response("not here", { status: 503 }); // Mozilla: nothing needed of it here
 
-const { Controller } = await import("./controller.js");
+const { Controller } = await import("./dist/application/controller.js");
 const c = new Controller({ copy: () => {}, updates: { state: () => ({}), on() {} } });
 const ID = "DEPLOY_ID_0123456789abcdefgh", KEY = "test-key-0123456789abcdef";
 

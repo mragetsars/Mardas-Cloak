@@ -14,7 +14,7 @@ let refuse = null, changes = 0;
 const tv = await waitForSignIn({
   name: "Living room TV",
   host: () => "127.0.0.1",
-  port: 47599,
+  port: 0,
   accept: async (a, from) => {
     if (refuse) throw new Error(refuse);
     got.push({ ...a, from });
@@ -29,7 +29,7 @@ assert.equal(normalizeCode("AB3X9"), null);
 const { code, link } = tv.waiting();
 assert.match(code, /^[2-9A-HJKMNP-Z]{6}$/);
 const fromLink = parseTvLink(link);
-assert.ok(fromLink && fromLink.host === "127.0.0.1" && fromLink.port === 47599 && fromLink.secret);
+assert.ok(fromLink && fromLink.host === "127.0.0.1" && fromLink.port > 0 && fromLink.secret);
 assert.equal(parseTvLink("http://127.0.0.1:47599/#nope"), null);
 assert.equal(parseTvLink("https://example.com/"), null);
 assert.equal((await askTv(fromLink)).want, "signin", "it says what it waits for");
@@ -38,7 +38,7 @@ assert.equal((await askTv(fromLink)).ways, true, "and that it takes a bridge and
 const elsewhere = { ...fromLink, host: "192.168.1.9" }, another = { ...fromLink, host: "192.168.1.7", pub: "another device's key" };
 assert.deepEqual(distinctTvs([fromLink, another, elsewhere]), [fromLink, another]);
 
-const byCode = { host: "127.0.0.1", port: 47599, name: "", pub: fromLink.pub };
+const byCode = { host: "127.0.0.1", port: fromLink.port, name: "", pub: fromLink.pub };
 assert.deepEqual(await sendToTv(byCode, { code: code.toLowerCase() }, { account }, "Laptop"), { account: true, relay: false, bridge: false });
 assert.deepEqual(got.pop(), { account, ...none, from: "Laptop" }, "by the code");
 await sendToTv(fromLink, {}, { account }, "Phone");
@@ -107,7 +107,7 @@ assert.equal(got.length, 0);
 
 // a phone (or a TV, later) waiting for a bridge and relay alone: a sign-in sent along isn't taken, and one with neither
 // is refused
-const phone = await waitForSignIn({ name: "Phone", want: "relay", host: () => "127.0.0.1", port: 47598, accept: async (a, from) => void got.push({ ...a, from }), changed: () => {} });
+const phone = await waitForSignIn({ name: "Phone", want: "relay", host: () => "127.0.0.1", port: 0, accept: async (a, from) => void got.push({ ...a, from }), changed: () => {} });
 const phoneLink = parseTvLink(phone.waiting().link);
 const there = await askTv(phoneLink);
 assert.equal(there.want, "relay", "it says it waits for a relay");

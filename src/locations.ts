@@ -1,7 +1,7 @@
 // Shared by the desktop controller and terminal without loading the terminal UI.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 import { codeNow, type Country } from "./serverlist.js";
 import { countryName } from "./ui.js";
 

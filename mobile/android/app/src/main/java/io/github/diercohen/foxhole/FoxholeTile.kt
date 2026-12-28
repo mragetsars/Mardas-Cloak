@@ -34,11 +34,11 @@ class FoxholeTile : TileService() {
 
   private fun toggle() {
     val s = Status.read(this)
-    if (s.on || s.busy || FoxholeService.shortcutStarting()) {
+    if (s.phase.disconnectable || FoxholeService.shortcutStarting()) {
       FoxholeService.quickDisconnect()
       return
     }
-    if (!s.signedIn) return openApp(connect = false)
+    if (!s.canConnect) return openApp(connect = false)
     if (VpnService.prepare(this) != null) return openApp(connect = true)
     try {
       FoxholeService.quickConnect(this)
@@ -59,15 +59,10 @@ class FoxholeTile : TileService() {
   private fun draw(starting: Boolean = FoxholeService.shortcutStarting()) {
     val tile = qsTile ?: return
     val s = Status.read(this)
-    val busy = starting || s.busy
+    val phase = if (starting) Status.Phase.BUSY else s.phase
     val w = Status.words(this)
-    val status = when {
-      busy -> w.getString(R.string.connecting)
-      s.on -> s.where.ifBlank { w.getString(R.string.vpn_connected) }
-      s.paused -> w.getString(R.string.paused)
-      else -> w.getString(R.string.widget_off)
-    }
-    tile.state = if (s.on || busy) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+    val status = if (phase == Status.Phase.ON) s.where.ifBlank { w.getString(R.string.vpn_connected) } else w.getString(phase.label)
+    tile.state = if (phase == Status.Phase.ON || phase == Status.Phase.BUSY) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
     tile.label = w.getString(R.string.app_name)
     tile.contentDescription = w.getString(R.string.tile_description, tile.label, status)
     if (Build.VERSION.SDK_INT >= 29) tile.subtitle = status

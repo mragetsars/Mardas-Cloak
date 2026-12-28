@@ -16,7 +16,7 @@ import { chmodSync, chownSync, mkdirSync, readFileSync, rmSync, writeFileSync } 
 import { dirname, join } from "node:path";
 import { VPN_SCOPES } from "./auth.js";
 import { fetchEntitlement, GuardianError } from "./guardian.js";
-import { userHome } from "./profile.js";
+import { userHome } from "./paths.js";
 
 const MAX_BODY = 8192; // a token is ~1 KB; anything larger isn't ours
 export const TOKEN_PORT = 47380; // fixed so the URL is predictable; random if taken

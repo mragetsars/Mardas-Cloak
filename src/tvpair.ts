@@ -123,7 +123,7 @@ export async function waitForSignIn(opts: {
   changed: () => void;
   port?: number;
 }): Promise<TvSignIn> {
-  const port = opts.port ?? TV_PORT;
+  const requestedPort = opts.port ?? TV_PORT;
   const want = opts.want ?? "signin";
   const fresh = async () => {
     const { privateKey, publicKey } = generateKeyPairSync("x25519");
@@ -179,7 +179,7 @@ export async function waitForSignIn(opts: {
         const moreRelays = relay ? list(message.moreRelays).map(relayIn).filter((r): r is TvRelay => !!r && r.deploymentId !== relay.deploymentId) : [];
         const moreBridges = bridge ? list(message.moreBridges).map(parseBridge).filter((l): l is string => !!l && l !== bridge) : [];
         // an older Foxhole sends a sign-in only
-        if (want === "relay" && !relay && !bridge) return answer(res, 400, { error: "it's waiting for a bridge or a VPN relay, and none came: update Foxhole on this device, or set them up first" });
+        if (want === "relay" && !relay && !bridge) return answer(res, 400, { error: "it's waiting for a bridge or a VPN relay, and none came: update Mardas Cloak on this device, or set them up first" });
         if (!account && !relay && !bridge) return answer(res, 400, { error: "no account in it" });
         // the sender's name goes on this device's screen, a terminal's too: no control characters in it
         await opts.accept({ account, relay, relayOn, bridge, moreRelays, moreBridges }, typeof from === "string" ? from.replace(/[\x00-\x1f\x7f-\x9f]/g, "").slice(0, 80) : "");
@@ -191,7 +191,8 @@ export async function waitForSignIn(opts: {
       }
     });
   });
-  await new Promise<void>((resolve, reject) => server.once("error", reject).listen(port, "0.0.0.0", () => resolve()));
+  await new Promise<void>((resolve, reject) => server.once("error", reject).listen(requestedPort, "0.0.0.0", () => resolve()));
+  const { port } = server.address() as import("node:net").AddressInfo;
   return {
     waiting: () => {
       const host = opts.host();
