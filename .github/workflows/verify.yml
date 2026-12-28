@@ -30,4 +30,9 @@ jobs:
       - run: npm test
       - run: npm test --prefix gui
       - run: node mobile/node/main.test.mjs
-      - run: xvfb-run -a npm run test:window --prefix gui
+      - name: Test Electron windows with Xvfb
+        run: |
+          sandbox=gui/node_modules/electron/dist/chrome-sandbox
+          sudo chown root:root "$sandbox"
+          sudo chmod 4755 "$sandbox"
+          xvfb-run -a npm run test:window --prefix gui
