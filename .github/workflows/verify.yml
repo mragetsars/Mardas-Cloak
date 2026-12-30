@@ -36,3 +36,36 @@ jobs:
           sudo chown root:root "$sandbox"
           sudo chmod 4755 "$sandbox"
           xvfb-run -a npm run test:window --prefix gui
+
+  native-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            gui/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix gui
+      - run: npm run core --prefix gui
+      - name: Check native paths, controller, storage and sockets
+        shell: bash
+        run: |
+          for suite in architecture artifacts auth badges contracts darwin global log markdown motion netinfo profile-session profiles reach restore settings share ui update win32; do
+            node "test/$suite.test.mjs"
+          done
+          cd gui
+          for suite in app-icons autostart configs controls motion nointl signin signinpage updates; do
+            node "$suite.test.mjs"
+          done
+      - run: npm run test:window --prefix gui
