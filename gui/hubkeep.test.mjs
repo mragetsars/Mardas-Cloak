@@ -35,6 +35,7 @@ const keys = { key: readFileSync(join(pem, "k.pem")), cert: readFileSync(join(pe
 const page = await listen(http.createServer((_, res) => res.end("ip=203.0.113.7\n")));
 const google = await listen(https.createServer(keys, (_, res) => res.end("in")));
 const down = new Set();
+const rejected = new Set();
 const ports = {};
 const tunnels = new Map(); // how many are open through each
 const proxies = [["hub-1", "Netherlands", "NL"], ["hub-2", "Germany", "DE"], ["hub-3", "Netherlands", "NL"]];
@@ -45,7 +46,10 @@ for (const [name] of proxies) {
       s.on("error", () => {});
       s.once("data", (d) => {
         const host = /^CONNECT (\S+?):\d+ /.exec(String(d))[1];
-        if (down.has(name)) return void s.end("HTTP/1.1 503 Service Unavailable\r\n\r\n");
+        if (down.has(name)) {
+          rejected.add(name);
+          return void s.end("HTTP/1.1 503 Service Unavailable\r\n\r\n");
+        }
         const t = net.connect(host === "analytics.google.com" ? google : page, "127.0.0.1", () => (s.write("HTTP/1.1 200 OK\r\n\r\n"), s.pipe(t).pipe(s)));
         tunnels.set(name, tunnels.get(name) + 1);
         s.on("close", () => (tunnels.set(name, tunnels.get(name) - 1), t.destroy()));
@@ -144,13 +148,22 @@ const inUse = () => [...logLines].reverse().map((l) => /hub's prox(?:y|ies), (hu
 
 // ── one that carries nothing as it's picked: another, with no word of it
 for (const [name] of proxies) if (name !== "hub-1") down.add(name);
-for (let i = 0; i < 4; i++) {
-  await c.connect("HUB");
-  assert.equal(c.state().active, "HUB", `connected: ${text()}`);
-  assert.equal(inUse(), "hub-1", "through the one that carries");
-  assert.equal(text(), "connected through the hub's proxy");
-  await c.disconnect();
+// Keep the fixture order and pick the last eligible proxy. Otherwise the first
+// successful connection can leave one or both failed proxies untested.
+const random = Math.random;
+Math.random = () => 1 - Number.EPSILON;
+try {
+  for (let i = 0; i < 4; i++) {
+    await c.connect("HUB");
+    assert.equal(c.state().active, "HUB", `connected: ${text()}`);
+    assert.equal(inUse(), "hub-1", "through the one that carries");
+    assert.equal(text(), "connected through the hub's proxy");
+    await c.disconnect();
+  }
+} finally {
+  Math.random = random;
 }
+assert.deepEqual(rejected, new Set(["hub-2", "hub-3"]), "both failures were observed before recovery");
 assert.deepEqual(notes, [], "as it's picked: no notification");
 down.clear();
 
