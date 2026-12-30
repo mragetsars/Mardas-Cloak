@@ -2,96 +2,100 @@
 
 ![Mardas Cloak](./assets/readme/mardas-cloak.svg)
 
-> VPN and proxy connections for desktop, Android and the terminal
+> Personal profiles, subscriptions, and traffic routing for desktop, Android, and the terminal
 
-![Language](https://img.shields.io/badge/Language-TypeScript-742bf4?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Electron-742bf4?style=flat-square&labelColor=292929) ![Android](https://img.shields.io/badge/Android-Kotlin-742bf4?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v2.2.8-742bf4?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-742bf4?style=flat-square&labelColor=292929)
-
-[Quick start](#quick-start) · [Profile compatibility](docs/guides/PROFILES.fa.md) · [Development](#architecture) · [Testing](#testing)
+![Language](https://img.shields.io/badge/TypeScript-7.0-742bf4?style=flat-square&labelColor=292929) ![Desktop](https://img.shields.io/badge/Desktop-Electron-742bf4?style=flat-square&labelColor=292929) ![Android](https://img.shields.io/badge/Android-Kotlin-742bf4?style=flat-square&labelColor=292929) ![Version](https://img.shields.io/badge/Version-v2.2.8-742bf4?style=flat-square&labelColor=292929) ![License](https://img.shields.io/badge/License-MIT-742bf4?style=flat-square&labelColor=292929)
 
 ## Overview
 
-**Mardas Cloak** lets you choose a connection, decide which traffic should use it and check the result. The desktop app runs on Windows, macOS and Linux. The Android app supports phones and TVs. A terminal client exposes the shared core for interactive use and scripting.
+This repository contains **Mardas Cloak**, a network client for Windows, macOS, Linux, Android, and Android TV. You can import connection profiles, manage subscriptions, and decide which apps and sites use a connection. A shared TypeScript core powers the desktop, Android, and terminal clients.
 
-Use a personal profile from a provider you trust, or sign in with an eligible Mozilla account for Firefox IP Protection. The desktop and Android apps show which profiles the installed engines can run before you connect.
+A personal profile can come from a link, a file, or a subscription. Before you connect, Cloak identifies the protocol and transport, checks which engine can run the profile, and shows any compatibility issues.
 
-### Choose a starting point
+```text
+Profile or subscription -> Compatibility check -> Connection engine -> Traffic routing
+```
 
-| Goal | Start here |
-| --- | --- |
-| Try the desktop client | [Build and open the app](#desktop-application), then open **Locations**. |
-| Import a profile | Open **My configs** under **Locations** and select **Add config**. Check the preview before saving. |
-| Check an unfamiliar file offline | Use the [command line](#command-line) to list protocol and engine requirements. |
-| Build for a phone or TV | Follow the [Android build](#android) and choose an APK for your device. |
-| Work on the client | Start with [architecture](#architecture) and the [verification commands](#testing). |
+Cloak also offers a **built-in VPN** for users with an eligible Mozilla account. It uses Guardian, the service behind Firefox’s built-in VPN. This integration builds on work from the [Foxhole VPN project](./docs/NOTICE.md). You can use personal profiles without a Mozilla account.
 
 ## Design
 
-Cloak uses Geist typography, light and dark surfaces and a violet mark. Connection state is shown in the main window and tray. The desktop and Android interfaces support English, Persian with right-to-left layout, and Russian. On Android TV, navigation uses the remote's directional controls.
+Cloak uses Geist typography, neutral surfaces, and a violet accent across light and dark themes. The main window shows the selected connection and its current state. On desktop, the tray keeps connection controls available when the window is closed.
+
+The desktop and Android interfaces support English, Persian, and Russian. Persian uses a right-to-left layout. On Android TV, you can navigate with the directional buttons on the remote.
 
 ## Features
 
-- **Personal profiles.** Preview supported links, JSON, YAML and HTTPS subscriptions. Refresh a subscription and inspect individual connections.
-- **Routing.** On desktop, choose a system tunnel or a local SOCKS5 and HTTP proxy. A local proxy serves applications configured to use it.
-- **Split tunneling.** Select sites or applications for routing exceptions where the platform supports them.
-- **Connection controls.** Use the desktop tray, Android Quick Settings tile or the app itself. A desktop kill switch is available on supported systems.
-- **Engine selection.** Standard builds include Xray. Extended builds add sing-box for profiles that require it. Check the protocol and transport together.
+- **Profile imports.** Preview links, JSON, and YAML before saving a connection. Check the import summary for unsupported entries.
+- **Subscriptions.** Refresh a subscription over HTTPS and review the connections it provides.
+- **Engine selection.** Standard builds include Xray. Extended builds add sing-box for profiles that require it.
+- **Traffic routing.** Route the whole system through a tunnel or point individual desktop applications at a local SOCKS5 or HTTP proxy.
+- **Split tunneling.** Include or exclude sites and applications where the platform supports it.
+- **Connection controls.** Connect or disconnect from the desktop tray or the Android Quick Settings tile. A kill switch is available on supported desktop systems.
+- **Offline inspection.** Check a profile file from the command line to see its format and engine requirements before importing it.
 
 ## Architecture
 
-```text
-Electron desktop     Android / TV       Terminal
-      |                   |                 |
-   preload           Node host            CLI / TUI
-      +-------------------+-----------------+
-                          |
-                Shared TypeScript core
-                          |
-            Connection, routing and session state
-```
+### Profile processing
 
-### Shared core
+The [profile modules](./src/profiles/) parse links and files into a common representation. The [capability checks](./src/profiles/capabilities.js) match each profile’s protocol and transport to an engine. This lets the clients explain an unsupported combination before starting a session.
 
-The [command definitions](src/commands.ts) and [application controller](src/application/controller.js) coordinate client requests. The [profile modules](src/profiles/) parse inputs and identify engine requirements. The [profile session](src/profile-session.ts) manages the selected connection.
+### Connections and routing
+
+The [application controller](./src/application/controller.js) handles [client commands](./src/commands.ts). The [profile session](./src/profile-session.ts) keeps the current connection active while it prepares a replacement. The [routing layer](./src/routing.ts) selects endpoints and defines which networks bypass the system tunnel.
 
 ### Interfaces
 
-| Client | Entry points | Responsibility |
-| --- | --- | --- |
-| Desktop | [Main process](gui/main.js) · [Preload](gui/preload.cjs) · [Renderer](gui/renderer/) | Native windows, tray, local controls and settings |
-| Android | [Kotlin app](mobile/android/app/) · [Node host](mobile/node/main.mjs) | Compose screens, VPN service and device controls |
-| Terminal | [CLI](src/cli.ts) · [TUI](src/tui.ts) | Commands, interactive navigation and offline profile inspection |
+| Interface | Entry points | Purpose |
+| :--- | :--- | :--- |
+| Desktop application | [Main process](./gui/main.js), [preload](./gui/preload.cjs), [renderer](./gui/renderer/) | Electron windows, tray controls, and settings |
+| Android and TV | [Android app](./mobile/android/app/), [Node host](./mobile/node/main.mjs) | Jetpack Compose screens, VPN service, and device controls |
+| Command line | [CLI](./src/cli.ts) | Scripted commands and offline profile inspection |
+| Interactive terminal | [TUI](./src/tui.ts) | Keyboard navigation and connection management |
 
 ## Quick Start
 
-Use Git, Node.js 24 and npm. Run the following commands in a terminal from the directory where you want the checkout.
+### Desktop application
 
-```sh
+Check [GitHub Releases](https://github.com/mragetsars/Mardas-Cloak/releases) for a package that matches your system. The version badge above identifies the source version.
+
+| Platform | Package |
+| :--- | :--- |
+| Windows | `Mardas-Cloak-X.Y.Z-setup.exe` |
+| macOS | `Mardas-Cloak-X.Y.Z-arm64.dmg` for Apple silicon or `Mardas-Cloak-X.Y.Z-x64.dmg` for Intel |
+| Linux | AppImage or Debian package (`.deb`) |
+
+Open **Locations** to choose a connection. To add a personal profile, select **My configs** → **Add config**, review the import summary, and save the profile. If an entry is unsupported, check the [profile guide](./docs/guides/PROFILES.fa.md) for the required engine.
+
+### Building from source
+
+Install Git, Node.js 24, and npm. Clone the repository and install the core dependencies.
+
+```bash
 git clone https://github.com/mragetsars/Mardas-Cloak.git
 cd Mardas-Cloak
 npm ci
 ```
 
-### Desktop application
+To launch the desktop application, install its dependencies and start Electron from the repository root.
 
-```sh
+```bash
 npm ci --prefix gui
 npm start --prefix gui
 ```
 
-The first launch builds the shared core and prepares the engine binaries. It requires network access. On Linux, use a graphical session with a working Electron sandbox.
-
-Open **Locations** and choose a connection. For a personal profile, review the import summary and check that its engine is available. If the preview reports unsupported entries, check the [profile guide](docs/guides/PROFILES.fa.md) before changing network settings.
+The first launch builds the shared core and downloads the engine binaries. On Linux, use a graphical session with a working Electron sandbox.
 
 ### Command line
 
-```sh
+```bash
 npm run build
 node dist/cli.js --help
 ```
 
 Run `node dist/cli.js` to open the terminal interface. To inspect a profile file you already have, replace `profiles.yaml` with its path.
 
-```sh
+```bash
 node dist/cli.js profiles < profiles.yaml
 ```
 
@@ -101,83 +105,117 @@ The command reads standard input and prints a JSON summary with the format, coun
 
 Use JDK 17, Android SDK Platform 37, Build Tools 37.0.0, NDK 27.1.12297006, CMake and `unzip`. From the repository root, run the following in Bash.
 
-```sh
+```bash
 npm run prepare-android --prefix mobile
 (cd mobile/android && ./gradlew testDebugUnitTest assembleDebug)
 ```
 
 Look in `mobile/android/app/build/outputs/apk/debug/` for the arm64-v8a, x86_64 and universal debug APKs. The universal APK includes both architectures.
 
-### Extended builds
-
-To include sing-box, set `MARDAS_EXTENDED=1` for the preparation or packaging command. For example, in Bash you can run `MARDAS_EXTENDED=1 npm start --prefix gui` or `MARDAS_EXTENDED=1 npm run prepare-android --prefix mobile`. Rebuild the APK after changing the Android engine set.
+For an extended build with sing-box, use `MARDAS_EXTENDED=1 npm run prepare-android --prefix mobile` before running Gradle. To try the same engine set on desktop, run `MARDAS_EXTENDED=1 npm start --prefix gui` in Bash.
 
 ## Repository Structure
 
+The following files and directories cover the shared core, client applications, and build tools.
+
 ```text
 Mardas-Cloak/
-├── .github/workflows/    Verification and release workflows
-├── assets/               Brand artwork, routing lists and setup resources
-├── docs/                 Guides, notices and the upstream web demo
-├── gui/                  Electron main process, preload and renderer
-├── mobile/
-│   ├── android/          Kotlin, Jetpack Compose and VPN service
-│   └── node/             Android host for the shared core
-├── scripts/              Build preparation, artifact checks and test runner
-├── src/
-│   ├── application/      Shared client commands and engine lifecycle
-│   ├── profiles/         Formats, protocol parsing and capabilities
-│   ├── cli.ts            Command-line entry point
-│   └── tui.ts            Interactive terminal
-└── test/                 Core regression tests and fixtures
+├── src/                        # Shared TypeScript and JavaScript core
+│   ├── application/            # Client commands and connection lifecycle
+│   │   ├── controller.js       # Coordinates accounts, profiles, and sessions
+│   │   ├── configs.js          # Personal profiles and subscriptions
+│   │   └── engine.js           # Starts and stops profile engines
+│   ├── profiles/               # Parsers and protocol support
+│   │   ├── import.js           # Profile import and validation
+│   │   └── capabilities.js     # Engine requirements
+│   ├── profile-session.ts      # Active profile and connection changes
+│   ├── commands.ts             # Shared client commands
+│   ├── connection.ts           # Connection state and server selection
+│   ├── guardian.ts             # Built-in VPN service client
+│   ├── routing.ts              # System routing and endpoint selection
+│   ├── split.ts                # Routing exceptions
+│   ├── cli.ts                  # Command-line interface
+│   └── tui.ts                  # Interactive terminal
+├── gui/                        # Electron desktop application
+│   ├── main.js                 # Windows, tray, and application lifecycle
+│   ├── preload.cjs             # Bridge between the renderer and main process
+│   ├── renderer/               # Desktop views, styles, and translations
+│   └── engine-build.mjs        # Desktop engine packaging
+├── mobile/                     # Android phone and TV clients
+│   ├── android/app/            # Kotlin, Jetpack Compose, and VPN service
+│   ├── node/main.mjs           # Android host for the shared core
+│   └── scripts/                # Android build preparation
+├── docs/                       # Guides, architecture, and third-party notices
+├── scripts/                    # Build tools, artifact checks, and test runner
+├── test/                       # Core regression tests and fixtures
+├── assets/readme/              # Repository artwork
+├── .github/workflows/          # Continuous integration and release automation
+├── package.json                # Core dependencies and commands
+├── LICENSE                     # MIT license
+└── README.md                   # Project overview and usage
 ```
 
 ## Documentation
 
-| Topic | Reference |
-| --- | --- |
-| Profile imports and supported combinations | [Profiles and subscriptions](docs/guides/PROFILES.fa.md) (Persian) |
-| Components and data flow | [Architecture and development](docs/development/ARCHITECTURE.fa.md) (Persian) |
-| Mozilla account integration | [Authentication notes](docs/development/AUTH.md) |
-| Fonts, flags, lists and external engines | [Third-party notices](docs/NOTICE.md) |
+Start with the profile guide to check whether a connection works with your build.
 
-## Builds and Releases
+- [Profiles and subscriptions](./docs/guides/PROFILES.fa.md) — supported formats, protocols, transports, and engine requirements (in Persian).
+- [Architecture and development](./docs/development/ARCHITECTURE.fa.md) — how the clients share connection state and routing logic (in Persian).
+- [Authentication](./docs/development/AUTH.md) — how the built-in VPN uses a Mozilla account.
+- [Third-party notices](./docs/NOTICE.md) — project credits, licenses, and sources for bundled components.
 
-Check [GitHub Releases](https://github.com/mragetsars/Mardas-Cloak/releases) for published packages. The version badge reflects the source version. If no compatible package is available, use the source instructions above.
+## Release Verification and Offline Bundles
 
-Run `npm run dist --prefix gui` to package the desktop client or `npm run build --prefix mobile` to assemble Android release APKs. Check the actual signing identity before distributing a build. Without a configured release keystore the Android build uses the debug signing configuration.
+The [release workflow](./.github/workflows/release.yml) runs verification before packaging the clients. To build a package locally, run the command for your target.
+
+```bash
+npm run dist --prefix gui       # Desktop installer or application package
+npm run build --prefix mobile   # Android release APKs
+```
+
+The build downloads and verifies the selected engines before bundling them. Standard packages include Xray. Set `MARDAS_EXTENDED=1` when packaging to include sing-box. Rebuild the APK after changing the Android engine set.
+
+Check the target architecture, included engines, and signing identity before distributing a build. Without a configured release keystore, Android uses the debug signing configuration.
 
 ## Testing
 
-Run the first three commands in order from the repository root after installing the core and desktop dependencies. The two npm suites rebuild shared files.
+After installing the core and desktop dependencies, run the checks in order. The two npm suites rebuild the same core files.
 
-| Command | What it checks |
-| --- | --- |
-| `npm test` | Core behavior, routing, profiles and session handling |
-| `npm test --prefix gui` | Desktop controls, localization and integration with the core |
-| `node mobile/node/main.test.mjs` | Commands and state transitions in the Android Node host |
-| `xvfb-run -a npm run test:window --prefix gui` | Electron windows on Linux with Xvfb and a working sandbox |
-| `(cd mobile/android && ./gradlew testDebugUnitTest)` | Android JVM tests after native preparation |
+```bash
+npm test                                     # Shared core and routing
+npm test --prefix gui                        # Desktop interface and controller
+node mobile/node/main.test.mjs               # Android host
+xvfb-run -a npm run test:window --prefix gui  # Electron windows on Linux
+```
 
-See the [verification workflow](.github/workflows/verify.yml) for the checks run on GitHub. A passing host test covers the host code. Device routing, network recovery and signed installers need separate verification.
+The window tests require Xvfb and a working Electron sandbox on Linux. For Android JVM tests, prepare the Android project using the [Android build instructions](#android), then run the following from the repository root.
+
+```bash
+(cd mobile/android && ./gradlew testDebugUnitTest)
+```
+
+The [verification workflow](./.github/workflows/verify.yml) runs the full Node suites on Linux, selected native tests on Windows and macOS, and Electron window tests on all three systems. Device routing, network recovery, and installer signatures require separate checks.
 
 ## Security Model
 
-- Treat profile links, subscription URLs, account data and QR codes as credentials. Use synthetic examples in reports and screenshots.
-- Review the route before connecting. A proxy applies only to configured applications. System routing may require administrator approval or Android VPN consent.
-- The build scripts check downloaded engine archives against pinned digests. See [artifact verification](scripts/artifacts.mjs) and [optional engine preparation](scripts/optional-engine.mjs).
+Treat profile links, subscription URLs, QR codes, and account data as credentials. Use synthetic profiles in bug reports and screenshots.
+
+Review the routing mode before connecting. A local proxy applies only to applications configured to use it. System routing may require administrator approval or Android VPN consent.
+
+The build scripts verify downloaded engine archives against pinned digests. See [artifact verification](./scripts/artifacts.mjs) and [optional engine preparation](./scripts/optional-engine.mjs).
 
 ## Limitations
 
-- The Android app requires Android 9 or newer. Supported ABIs depend on the package.
+- The Android app requires Android 9 or newer. The package determines which CPU architectures it supports.
 - The terminal exposes a subset of desktop features. Manage personal profiles and subscriptions in the desktop or Android app.
-- Availability of Firefox IP Protection depends on account eligibility and service availability. Personal profiles depend on their provider, transport and installed engine.
+- The built-in VPN depends on account eligibility and regional availability. Personal profiles depend on their provider, transport, and installed engine.
 
 ## Contributors
 
-- **[mragetsars](https://github.com/mragetsars)** — Mardas Cloak maintainer
-- **[Dier Cohen](https://github.com/DierCohen)** — author of [Foxhole VPN](https://github.com/DierCohen/foxhole-vpn), the original project
+This project is developed and maintained by
+
+- **[mragetsars](https://github.com/mragetsars)**
 
 ## License
 
-The source is distributed under the [MIT License](LICENSE). Bundled fonts, flags, routing data and other components retain their [respective licenses](docs/NOTICE.md).
+This project is licensed under the MIT License. See [LICENSE](./LICENSE) for details.
